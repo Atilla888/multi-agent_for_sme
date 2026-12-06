@@ -10,6 +10,8 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from platform_backend.api.configuration import HttpServices, configured_services
 from platform_backend.api.schemas import (
+    BusinessProfileDto,
+    BusinessRenameDto,
     ConversationDetailDto,
     ConversationMessageDto,
     ConversationPageDto,
@@ -95,6 +97,36 @@ def me(request: Request, scope: Principal, http: Services) -> PrincipalDto:
         business_name=business_name,
         expires_at=datetime.fromtimestamp(claims["exp"], UTC),
     )
+
+
+@router.get("/business", response_model=BusinessProfileDto)
+def business(scope: Principal, http: Services) -> BusinessProfileDto:
+    with http.database.transaction(scope.business_id) as repository:
+        require_business_access(scope, repository)
+        row = repository.get_business_profile()
+    if row is None:
+        raise DomainFailure(ErrorCode.NOT_ACCESSIBLE, "Resource is not accessible")
+    return BusinessProfileDto(**row)
+
+
+@router.patch("/business", response_model=BusinessProfileDto)
+def rename_business(
+    request: Request, scope: Principal, http: Services, body: BusinessRenameDto
+) -> BusinessProfileDto:
+    """Owners rename their own business. Version-checked, so a stale form never overwrites."""
+    if scope.staff_role is not StaffRole.OWNER:
+        raise DomainFailure(ErrorCode.FORBIDDEN, "Only the owner can rename the business")
+    name = " ".join(body.name.split())
+    if not 1 <= len(name) <= 120 or body.version < 1:
+        raise DomainFailure(ErrorCode.VALIDATION_ERROR, "Business name must be 1-120 characters")
+    with http.database.transaction(scope.business_id) as repository:
+        require_business_access(scope, repository)
+        row = repository.rename_business(
+            name, body.version, scope.actor_scope, UUID(request.state.request_id)
+        )
+    if row is None:
+        raise DomainFailure(ErrorCode.STALE_STATE, "The business changed; reload and try again")
+    return BusinessProfileDto(**row)
 
 
 @router.get("/products", response_model=ProductPageDto)

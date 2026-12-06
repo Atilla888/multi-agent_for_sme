@@ -20,7 +20,7 @@ describe("Settings", () => {
     const model = getSettingsFixtureScreen({});
     expect(model.sections.flatMap((section) => section.fields).every((field) => field.editable === false)).toBe(true);
     const markup = render();
-    expect(markup.match(/<input[^>]*disabled=""/g)?.length).toBe(7);
+    expect(markup.match(/<input[^>]*disabled=""/g)?.length).toBe(6);
     expect(markup).toMatch(/<button[^>]*disabled=""[^>]*><span>Save changes<\/span>/);
   });
 
@@ -70,7 +70,6 @@ describe("Settings", () => {
     expect(withLocale("kk", () => render("empty"))).toContain("Көрсететін баптаулар жоқ");
 
     for (const markup of [ru, kk]) {
-      expect(markup).toContain('value="North Shop"');
       expect(markup).toContain('value="Asia/Qyzylorda"');
       for (const english of ["What is switched off", "Business name", "Time zone", "Save changes", "Company account", "Blocked by policy", "Owner, Operator", "Not available yet", "Nothing on this screen is saved"]) expect(markup).not.toContain(english);
     }

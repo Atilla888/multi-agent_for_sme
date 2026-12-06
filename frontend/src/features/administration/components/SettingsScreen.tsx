@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button, Card, CardContent, CardHeader, CardTitle, Input, LoadingState, StateNotice } from "@/components/ui";
@@ -31,7 +32,7 @@ function SettingsBoundary({ model }: { readonly model: SettingsScreenModel }) {
 }
 
 /** Settings: business details, access and what is switched off. Read-only for now. */
-export function SettingsScreen({ model }: { readonly model: SettingsScreenModel }) {
+export function SettingsScreen({ model, profile }: { readonly model: SettingsScreenModel; readonly profile?: ReactNode }) {
   const shell = useTranslations("shell");
-  return <div className="feature-page admin-screen settings-screen"><PageHeader title={shell("nav.settings")} source="sample" /><SettingsBoundary model={model} /></div>;
+  return <div className="feature-page admin-screen settings-screen"><PageHeader title={shell("nav.settings")} source="sample" />{profile}<SettingsBoundary model={model} /></div>;
 }

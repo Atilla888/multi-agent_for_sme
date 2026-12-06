@@ -205,3 +205,65 @@ def test_cors_only_approved_origin_and_no_wildcard(http_case):
     assert refused.status_code == 400 and "access-control-allow-origin" not in refused.headers
     with pytest.raises(ValueError):
         trusted_url("*", True)
+
+
+def test_owner_renames_business_with_version_check_and_audit(http_case, admin_connection):
+    client, _, tenant, _, _, headers, _ = http_case
+    profile = client.get("/business", headers=headers).json()
+    assert profile["name"] == "Engineering tenant"
+    renamed = client.patch(
+        "/business",
+        headers=headers,
+        json={"name": "  Ромашка   Store ", "version": profile["version"]},
+    )
+    assert renamed.status_code == 200
+    assert renamed.json()["name"] == "Ромашка Store"
+    assert renamed.json()["version"] == profile["version"] + 1
+    assert client.get("/me", headers=headers).json()["business_name"] == "Ромашка Store"
+    stale = client.patch(
+        "/business", headers=headers, json={"name": "Other", "version": profile["version"]}
+    )
+    assert stale.status_code == 409
+    blank = client.patch("/business", headers=headers, json={"name": "   ", "version": 2})
+    assert blank.status_code == 422
+    audit = admin_connection.execute(
+        "SELECT count(*) FROM audit_logs WHERE business_id=%s AND event_type='BUSINESS_RENAMED'",
+        (tenant.business_id,),
+    ).fetchone()
+    assert audit[0] == 1
+
+
+def test_operator_cannot_rename_business(admin_connection, runtime_url, monkeypatch):
+    tenant = seed_tenant(admin_connection, role="OPERATOR")
+    private = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    public = private.public_key().public_numbers()
+    jwks = {
+        "keys": [
+            {
+                "kty": "RSA",
+                "kid": "engineering-key",
+                "use": "sig",
+                "alg": "RS256",
+                "n": _b64(public.n),
+                "e": _b64(public.e),
+            }
+        ]
+    }
+    http = HttpServices(
+        HttpSettings(
+            DATABASE_URL=runtime_url,
+            OIDC_ISSUER="https://issuer.example.invalid",
+            OIDC_AUDIENCE="business-api",
+        )
+    )
+    http.verifier = verifier(jwks)
+    http.identity = StaffIdentityService(http.database, http.verifier)
+    monkeypatch.setenv("OIDC_ALLOW_LOCAL_HTTP", "true")
+    monkeypatch.setenv("HTTP_CORS_ORIGINS", "http://127.0.0.1:3100")
+    client = TestClient(create_app(http))
+    headers = {
+        "Authorization": f"Bearer {token(private, tenant.user_id)}",
+        "X-Business-ID": str(tenant.business_id),
+    }
+    response = client.patch("/business", headers=headers, json={"name": "Mine", "version": 1})
+    assert response.status_code == 403

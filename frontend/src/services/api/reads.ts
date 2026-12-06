@@ -3,6 +3,7 @@ import { ApiError } from "./client";
 import { uuidPattern } from "@/services/auth/configuration";
 
 export interface PrincipalDto { subject: string; kind: "USER"; role: "OWNER" | "OPERATOR" | "PLATFORM_ADMIN"; business_id: string; business_name: string | null; expires_at: string; }
+export interface BusinessProfileDto { id: string; name: string; timezone: string; version: number; }
 export interface ProductDto { id: string; sku: string; name: string; unit_price: string; currency: string; active: boolean; version: number; }
 export interface ProductPageDto { items: ProductDto[]; next_name: string | null; next_id: string | null; }
 export interface InventoryDto { id: string; product_id: string; available_quantity: string; reserved_quantity: string; version: number; observed_at: string; }
@@ -31,6 +32,12 @@ export function parsePrincipal(value: unknown): PrincipalDto {
   const v = object(value);
   return { subject: uuid(v.subject), kind: literal(v.kind, ["USER"]), role: literal(v.role, ["OWNER", "OPERATOR", "PLATFORM_ADMIN"]), business_id: uuid(v.business_id), business_name: nullable(v.business_name), expires_at: date(v.expires_at) };
 }
+export function parseBusinessProfile(value: unknown): BusinessProfileDto {
+  const v = object(value);
+  if (typeof v.name !== "string" || typeof v.timezone !== "string") throw new Error("Unexpected business profile");
+  return { id: uuid(v.id), name: v.name, timezone: v.timezone, version: number(v.version) };
+}
+
 export function parseProduct(value: unknown): ProductDto {
   const v = object(value);
   if (typeof v.active !== "boolean") invalid();
@@ -80,6 +87,7 @@ export function parseConversationDetail(value: unknown): ConversationDetailDto {
 export function readApi(client: ApiClient) {
   return {
     me: async () => parsePrincipal(await client.request("/me")),
+    business: async () => parseBusinessProfile(await client.request("/business")),
     products: async (query: URLSearchParams) => parseProducts(await client.request(`/products?${query}`)),
     product: async (id: string) => parseProduct(await client.request(`/products/${encodeURIComponent(id)}`)),
     inventory: async (ids: readonly string[]) => parseInventory(await client.request(`/inventory?${new URLSearchParams(ids.map(id => ["product_id", id]))}`)),
@@ -88,5 +96,12 @@ export function readApi(client: ApiClient) {
     sales: async (query: URLSearchParams) => parseSales(await client.request(`/analytics/sales?${query}`)),
     conversations: async (status?: string) => parseConversations(await client.request(status ? `/conversations?${new URLSearchParams({ status })}` : "/conversations")),
     conversation: async (id: string) => parseConversationDetail(await client.request(`/conversations/${encodeURIComponent(id)}`)),
+  };
+}
+
+/** The few staff writes the backend allows; each is version-checked there. */
+export function writeApi(client: ApiClient) {
+  return {
+    renameBusiness: async (name: string, version: number) => parseBusinessProfile(await client.request("/business", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, version }) })),
   };
 }

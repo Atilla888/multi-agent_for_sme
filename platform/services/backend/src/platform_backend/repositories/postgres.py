@@ -623,6 +623,31 @@ class PostgresRepository:
         ).fetchone()
         return str(row["name"]) if row and row["name"] else None
 
+    def get_business_profile(self) -> dict[str, Any] | None:
+        row = self._connection.execute(
+            "SELECT id,name,timezone,version FROM businesses WHERE id=%s", (self.business_id,)
+        ).fetchone()
+        return dict(row) if row else None
+
+    def rename_business(
+        self, name: str, expected_version: int, actor_scope: str, correlation_id: UUID
+    ) -> dict[str, Any] | None:
+        """Rename the current business if it is still at the expected version; audited."""
+        row = self._connection.execute(
+            "UPDATE businesses SET name=%s, version=version+1, updated_at=now() "
+            "WHERE id=%s AND version=%s RETURNING id,name,timezone,version",
+            (name, self.business_id, expected_version),
+        ).fetchone()
+        if row is None:
+            return None
+        self._connection.execute(
+            "INSERT INTO audit_logs(business_id,id,correlation_id,actor_scope,event_type,"
+            "resource_type,resource_id,detail) "
+            "VALUES (%s,gen_random_uuid(),%s,%s,'BUSINESS_RENAMED','BUSINESS',%s,%s)",
+            (self.business_id, correlation_id, actor_scope, self.business_id, Jsonb({})),
+        )
+        return dict(row)
+
     def get_business_configuration(self) -> tuple[str, int] | None:
         row = self._connection.execute(
             "SELECT configuration_version,version FROM businesses WHERE id=%s",
