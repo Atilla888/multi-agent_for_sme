@@ -29,6 +29,7 @@ export const administration = defineMessages({
       connect: "Connect",
       testConnection: "Test connection",
       notConnected: "Not connected",
+      groups: { social: "Messengers and social networks", website: "Your website" },
       uses: {
         "customer-messages": { label: "Customer messages", impact: "Customers can't message you on {channel} yet." },
         "website-chat": { label: "Chat on your website", impact: "The chat window on your website can't send messages yet." },
@@ -170,6 +171,7 @@ export const administration = defineMessages({
       connect: "Подключить",
       testConnection: "Проверить подключение",
       notConnected: "Не подключено",
+      groups: { social: "Мессенджеры и соцсети", website: "Ваш сайт" },
       uses: {
         "customer-messages": { label: "Сообщения клиентов", impact: "Клиенты пока не могут написать вам в {channel}." },
         "website-chat": { label: "Чат на вашем сайте", impact: "Окно чата на вашем сайте пока не может отправлять сообщения." },
@@ -311,6 +313,7 @@ export const administration = defineMessages({
       connect: "Қосу",
       testConnection: "Қосылымды тексеру",
       notConnected: "Қосылмаған",
+      groups: { social: "Мессенджерлер мен әлеуметтік желілер", website: "Сіздің сайтыңыз" },
       uses: {
         "customer-messages": { label: "Клиент хабарламалары", impact: "Клиенттер сізге {channel} арқылы әлі жаза алмайды." },
         "website-chat": { label: "Сайтыңыздағы чат", impact: "Сайтыңыздағы чат терезесі әлі хабарлама жібере алмайды." },

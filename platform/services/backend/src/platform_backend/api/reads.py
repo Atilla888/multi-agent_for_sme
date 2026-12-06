@@ -82,16 +82,17 @@ def product_dto(item: Product) -> ProductDto:
 def me(request: Request, scope: Principal, http: Services) -> PrincipalDto:
     credentials = request.headers["authorization"].split(" ", 1)[1]
     claims = http.verifier.verify_access_token(credentials)
+    business_name: str | None = None
     if scope.staff_role in {StaffRole.OWNER, StaffRole.OPERATOR}:
         with http.database.transaction(scope.business_id) as repository:
             require_business_access(scope, repository)
+            business_name = repository.get_business_name()
     return PrincipalDto(
         subject=scope.subject_id,
         kind="USER",
         role=scope.staff_role,  # type: ignore[arg-type]
         business_id=scope.business_id,
-        # The existing configuration reader returns versions, not a display name.
-        business_name=None,
+        business_name=business_name,
         expires_at=datetime.fromtimestamp(claims["exp"], UTC),
     )
 

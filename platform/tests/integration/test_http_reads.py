@@ -83,7 +83,7 @@ def test_authenticated_reads_have_safe_schema_and_request_id(http_case, index):
     if index == 0:
         assert body["business_id"] == str(tenant.business_id)
         assert body["role"] == "OWNER" and body["kind"] == "USER"
-        assert body["business_name"] is None  # Configuration version is not a name.
+        assert body["business_name"] == "Engineering tenant"
     if index == 2:
         assert body["unit_price"] == "12.3400"
     if index == 3:

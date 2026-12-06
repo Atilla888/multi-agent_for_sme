@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Badge, StatusBadge } from "@/components/ui";
+import { ChannelBadge, StatusBadge } from "@/components/ui";
 import { avatarHue } from "@/components/ui/Avatar";
 import { Icon } from "@/components/ui/Icon";
 import { initials } from "@/components/layout/sessionDisplay";
@@ -18,7 +18,7 @@ export function ConversationList({ items, selectedId }: { readonly items: readon
         <span className={`avatar avatar--hue-${avatarHue(item.participant)} conversation-row__avatar`} aria-hidden="true">{initials(item.participant)}</span>
         <span className="conversation-row__top"><strong>{item.participant}</strong><time>{item.time === "Yesterday" ? t("yesterday") : item.time}</time></span>
         <span className="conversation-row__preview">{item.preview}</span>
-        <span className="conversation-row__meta"><Badge>{item.channel}</Badge><StatusBadge state={item.state} />{item.unread ? <span className="unread-label">{t("list.unread")}</span> : null}</span>
+        <span className="conversation-row__meta"><ChannelBadge channel={item.channel} /><StatusBadge state={item.state} />{item.unread ? <span className="unread-label">{t("list.unread")}</span> : null}</span>
       </Link></li>;
     })}</ul></nav>
   </aside>;

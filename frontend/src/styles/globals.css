@@ -1474,3 +1474,39 @@ ol.decision-sections { display: grid; grid-template-columns: minmax(0, 1fr); gap
   :root { --border: #b9b5ad; --border-strong: #8a867e; --foreground-muted: #4e4b46; }
   :root[data-theme="dark"] { --border: #4a4d54; --border-strong: #6f727a; --foreground-muted: #b4b6bc; }
 }
+
+/* Channel marks: tinted glyph plus the channel name. The name always carries the meaning. */
+.channel-icon { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; border-radius: 6px; color: var(--channel-fg, var(--foreground-muted)); background: var(--channel-bg, var(--surface-hover)); }
+.channel-icon--whatsapp { --channel-fg: #128c4a; --channel-bg: #e3f6ea; }
+.channel-icon--instagram { --channel-fg: #c1306b; --channel-bg: #fbe6ef; }
+.channel-icon--telegram { --channel-fg: #1d82b8; --channel-bg: #e2f1fa; }
+.channel-icon--web { --channel-fg: #5b5f66; --channel-bg: #eeece8; }
+:root[data-theme="dark"] .channel-icon--whatsapp { --channel-fg: #5fd48e; --channel-bg: #173323; }
+:root[data-theme="dark"] .channel-icon--instagram { --channel-fg: #f07aa8; --channel-bg: #3a1a28; }
+:root[data-theme="dark"] .channel-icon--telegram { --channel-fg: #6cc0ef; --channel-bg: #132d3d; }
+:root[data-theme="dark"] .channel-icon--web { --channel-fg: #b4b6bc; --channel-bg: #24262a; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .channel-icon--whatsapp { --channel-fg: #5fd48e; --channel-bg: #173323; }
+  :root:not([data-theme="light"]) .channel-icon--instagram { --channel-fg: #f07aa8; --channel-bg: #3a1a28; }
+  :root:not([data-theme="light"]) .channel-icon--telegram { --channel-fg: #6cc0ef; --channel-bg: #132d3d; }
+  :root:not([data-theme="light"]) .channel-icon--web { --channel-fg: #b4b6bc; --channel-bg: #24262a; }
+}
+.channel-badge { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; color: var(--foreground); font-size: var(--type-caption-size); white-space: nowrap; }
+
+/* Inbox channel filter: compact mark-plus-count chips; the channel name is read out and shown on hover. */
+.conversation-filters--channels { flex-wrap: nowrap; gap: 2px; }
+.conversation-filters--channels .filter-chip { gap: 4px; padding: 0 6px; }
+.conversation-filters + .conversation-filters { padding-top: 0; }
+
+/* Channels screen: grouped sections with a summary line. */
+.channel-section { display: grid; gap: var(--space-3); }
+.channel-section__title { color: var(--foreground-muted); font-size: var(--type-caption-size); font-weight: 600; letter-spacing: .02em; text-transform: uppercase; }
+.integration-card__title { display: flex; align-items: center; gap: var(--space-3); }
+
+/* Reports: quick periods above the form. */
+.period-presets { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.period-presets__label { color: var(--foreground-muted); font-size: var(--type-caption-size); }
+.integration-analytics-controls { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); align-items: end; }
+.integration-analytics-controls .period-presets { grid-column: 1 / -1; }
+/* Wide enough for the status and channel filters to fit on one line each. */
+@media (min-width: 1221px) { .conversation-layout { grid-template-columns: minmax(320px, 340px) minmax(0, 1fr) minmax(240px, 280px); } }

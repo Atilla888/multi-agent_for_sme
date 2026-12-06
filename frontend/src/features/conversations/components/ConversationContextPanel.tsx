@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Avatar, Badge, ContextHelper, StatusBadge } from "@/components/ui";
+import { Avatar, ChannelBadge, ContextHelper, StatusBadge } from "@/components/ui";
 import type { ContextFactFreshness, ContextFactValue, ConversationWorkspace } from "../types";
 import { actorKey, isAgent } from "../agents";
 
@@ -24,7 +24,7 @@ export function ConversationContextPanel({ workspace }: { readonly workspace: Co
       <dl className="details-grid">
         <div><dt>{t("details.status")}</dt><dd><StatusBadge state={workspace.state} /></dd></div>
         <div><dt>{t("details.handledBy")}</dt><dd className="details-grid__inline"><Avatar variant={isAgent(workspace.handler) ? "agent" : "person"} accessibleName={handler} colorKey={workspace.handler} initials={t("personInitials")} />{handler}</dd></div>
-        <div><dt>{t("details.channel")}</dt><dd><Badge>{workspace.channel}</Badge></dd></div>
+        <div><dt>{t("details.channel")}</dt><dd><ChannelBadge channel={workspace.channel} /></dd></div>
       </dl>
       {workspace.escalation ? <Link className="context-link" href={`/escalations?case=${workspace.escalation.id}`}>{t("details.openCase", { id: workspace.escalation.id })}</Link> : null}
     </section>

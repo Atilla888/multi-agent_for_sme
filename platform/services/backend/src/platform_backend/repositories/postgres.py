@@ -617,6 +617,12 @@ class PostgresRepository:
             (self.business_id, conversation_id, limit),
         ).fetchall()
 
+    def get_business_name(self) -> str | None:
+        row = self._connection.execute(
+            "SELECT name FROM businesses WHERE id=%s", (self.business_id,)
+        ).fetchone()
+        return str(row["name"]) if row and row["name"] else None
+
     def get_business_configuration(self) -> tuple[str, int] | None:
         row = self._connection.execute(
             "SELECT configuration_version,version FROM businesses WHERE id=%s",

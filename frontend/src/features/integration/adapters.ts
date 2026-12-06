@@ -11,7 +11,9 @@ export interface ProductsRead { readonly mode: "REAL"; readonly query: string; r
 export interface InventoryRead { readonly mode: "REAL"; readonly query: string; readonly products: readonly ProductDto[]; readonly items: readonly InventoryDto[]; }
 export interface CustomerRead { readonly mode: "REAL"; readonly customer: CustomerDto; }
 export interface OrderRead { readonly mode: "REAL"; readonly order: OrderDto; }
-export interface ConversationsRead { readonly mode: "REAL"; readonly items: readonly ConversationSummaryDto[]; readonly selected: ConversationDetailDto | null; readonly status: string; }
+export const channels = ["WHATSAPP", "INSTAGRAM", "TELEGRAM", "WEB"] as const;
+export type ConversationChannel = (typeof channels)[number];
+export interface ConversationsRead { readonly mode: "REAL"; readonly items: readonly ConversationSummaryDto[]; readonly selected: ConversationDetailDto | null; readonly status: string; readonly channel?: ConversationChannel | "all"; readonly channelCounts?: Readonly<Record<ConversationChannel, number>>; readonly total?: number; }
 export interface AnalyticsRead { readonly mode: "REAL"; readonly start: string; readonly end: string; readonly report: SalesDto; }
 
 export async function loadProducts(api: RealReadApi, query: Query): Promise<ProductsRead> {
@@ -39,11 +41,18 @@ export async function loadInventory(api: RealReadApi, query: Query): Promise<Inv
 export async function loadCustomer(api: RealReadApi, id: string): Promise<CustomerRead> { return { mode: "REAL", customer: await api.customer(checkedId(id)) }; }
 export async function loadOrder(api: RealReadApi, id: string): Promise<OrderRead> { return { mode: "REAL", order: await api.order(checkedId(id)) }; }
 
+const isoDay = /^\d{4}-\d{2}-\d{2}$/;
+/** A picked day as the instant it starts (UTC), or null when the value is not a plain date. */
+function dayStart(value: string): string | null { return isoDay.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00.000Z`)) ? `${value}T00:00:00.000Z` : null; }
+/** The instant right after a picked day ends, because the report's end is exclusive. */
+function dayAfter(value: string): string | null { const start = dayStart(value); return start ? new Date(Date.parse(start) + 86_400_000).toISOString() : null; }
+
 export async function loadAnalytics(api: RealReadApi, query: Query, now = new Date()): Promise<AnalyticsRead> {
   const endDefault = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   const startDefault = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
-  const start = first(query, "start") || startDefault.toISOString();
-  const end = first(query, "end") || endDefault.toISOString();
+  // Date pickers send whole days (`from`, `to` inclusive); older links send exact instants (`start`, `end`).
+  const start = dayStart(first(query, "from")) ?? (first(query, "start") || startDefault.toISOString());
+  const end = dayAfter(first(query, "to")) ?? (first(query, "end") || endDefault.toISOString());
   const params = new URLSearchParams({ start, end, granularity: first(query, "granularity") || "DAY", target: first(query, "metric") || "CONFIRMED_ORDER_UNITS" });
   if (first(query, "product")) params.set("product_id", checkedId(first(query, "product")));
   return { mode: "REAL", start, end, report: await api.sales(params) };
@@ -51,8 +60,11 @@ export async function loadAnalytics(api: RealReadApi, query: Query, now = new Da
 
 export async function loadConversations(api: RealReadApi, query: Query, selectedId?: string): Promise<ConversationsRead> {
   const status = ["OPEN", "ESCALATED", "CLOSED"].includes(first(query, "status")) ? first(query, "status") : "";
-  const items = await api.conversations(status || undefined);
+  const all = await api.conversations(status || undefined);
+  const channel = channels.find((candidate) => candidate === first(query, "channel")) ?? "all";
+  const items = channel === "all" ? all : all.filter((item) => item.channel === channel);
+  const channelCounts = Object.fromEntries(channels.map((candidate) => [candidate, all.filter((item) => item.channel === candidate).length])) as Record<ConversationChannel, number>;
   const id = selectedId ?? items[0]?.id;
   const selected = id ? await api.conversation(checkedId(id)) : null;
-  return { mode: "REAL", items, selected, status: status || "all" };
+  return { mode: "REAL", items, selected, status: status || "all", channel, channelCounts, total: all.length };
 }

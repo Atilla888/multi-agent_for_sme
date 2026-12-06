@@ -1,8 +1,10 @@
 import type { AuthenticatedSession } from "@/types/auth";
 
-/** The shop's name (or ID while the backend has no name), or the given fallback when there is no active business. */
+/** The shop's name (or a short ID while the backend has no name), or the given fallback when there is no active business. */
 export function businessLabel(session: AuthenticatedSession | undefined, fallback: string): string {
-  return session?.businessName ?? session?.activeBusinessId ?? fallback;
+  if (session?.businessName) return session.businessName;
+  const id = session?.activeBusinessId;
+  return id ? (id.length > 12 ? `${id.slice(0, 8)}…` : id) : fallback;
 }
 
 /** Two-letter initials for the avatar, e.g. "Aruzhan Kassym" → "AK". */

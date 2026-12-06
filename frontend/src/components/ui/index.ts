@@ -19,3 +19,4 @@ export * from "./StatusIcon";
 export * from "./Table";
 export * from "./Tabs";
 export * from "./Textarea";
+export * from "./ChannelIcon";
