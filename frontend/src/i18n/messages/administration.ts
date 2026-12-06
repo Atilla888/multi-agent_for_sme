@@ -29,6 +29,7 @@ export const administration = defineMessages({
       connect: "Connect",
       testConnection: "Test connection",
       notConnected: "Not connected",
+      groups: { social: "Messengers and social networks", website: "Your website" },
       uses: {
         "customer-messages": { label: "Customer messages", impact: "Customers can't message you on {channel} yet." },
         "website-chat": { label: "Chat on your website", impact: "The chat window on your website can't send messages yet." },
@@ -41,6 +42,7 @@ export const administration = defineMessages({
       empty: { title: "No settings to show", description: "There is nothing to configure for this account yet." },
       save: "Save changes",
       saveUnavailable: "Changing settings is not available yet. Nothing on this screen is saved.",
+      profile: { title: "Business profile", description: "The name your staff see in the workspace and customers see in chats.", name: "Business name", save: "Save name", saved: "Name saved", ownerOnly: "Only the owner can change the business name.", preview: "Demo mode: sign in to change the name.", errors: { stale: "Someone changed the name meanwhile. The latest name is shown; try again.", invalid: "Enter a name from 1 to 120 characters.", forbidden: "Only the owner can change the business name.", failed: "The name couldn't be saved. Try again later." } },
       sections: {
         "business-context": { title: "Business", description: "How your business appears across the workspace." },
         "effective-access": { title: "Access", description: "How people sign in and what roles exist." },
@@ -170,6 +172,7 @@ export const administration = defineMessages({
       connect: "Подключить",
       testConnection: "Проверить подключение",
       notConnected: "Не подключено",
+      groups: { social: "Мессенджеры и соцсети", website: "Ваш сайт" },
       uses: {
         "customer-messages": { label: "Сообщения клиентов", impact: "Клиенты пока не могут написать вам в {channel}." },
         "website-chat": { label: "Чат на вашем сайте", impact: "Окно чата на вашем сайте пока не может отправлять сообщения." },
@@ -182,6 +185,7 @@ export const administration = defineMessages({
       empty: { title: "Настроек пока нет", description: "Для этой учётной записи пока нечего настраивать." },
       save: "Сохранить изменения",
       saveUnavailable: "Изменять настройки пока нельзя. На этом экране ничего не сохраняется.",
+      profile: { title: "Профиль бизнеса", description: "Название, которое сотрудники видят в рабочем пространстве, а клиенты — в чатах.", name: "Название бизнеса", save: "Сохранить название", saved: "Название сохранено", ownerOnly: "Менять название бизнеса может только владелец.", preview: "Демо-режим: войдите, чтобы изменить название.", errors: { stale: "Кто-то уже изменил название. Показано актуальное, попробуйте ещё раз.", invalid: "Введите название длиной от 1 до 120 символов.", forbidden: "Менять название бизнеса может только владелец.", failed: "Не удалось сохранить название. Попробуйте позже." } },
       sections: {
         "business-context": { title: "Бизнес", description: "Как ваш бизнес отображается в рабочем пространстве." },
         "effective-access": { title: "Доступ", description: "Как сотрудники входят в систему и какие есть роли." },
@@ -311,6 +315,7 @@ export const administration = defineMessages({
       connect: "Қосу",
       testConnection: "Қосылымды тексеру",
       notConnected: "Қосылмаған",
+      groups: { social: "Мессенджерлер мен әлеуметтік желілер", website: "Сіздің сайтыңыз" },
       uses: {
         "customer-messages": { label: "Клиент хабарламалары", impact: "Клиенттер сізге {channel} арқылы әлі жаза алмайды." },
         "website-chat": { label: "Сайтыңыздағы чат", impact: "Сайтыңыздағы чат терезесі әлі хабарлама жібере алмайды." },
@@ -323,6 +328,7 @@ export const administration = defineMessages({
       empty: { title: "Көрсететін баптаулар жоқ", description: "Бұл есептік жазба үшін әзірге баптайтын ештеңе жоқ." },
       save: "Өзгерістерді сақтау",
       saveUnavailable: "Баптауларды өзгерту әзірге қолжетімсіз. Бұл экранда ештеңе сақталмайды.",
+      profile: { title: "Бизнес профилі", description: "Қызметкерлер жұмыс кеңістігінде, ал клиенттер чаттарда көретін атау.", name: "Бизнес атауы", save: "Атауын сақтау", saved: "Атауы сақталды", ownerOnly: "Бизнес атауын тек иесі өзгерте алады.", preview: "Демо режим: атауын өзгерту үшін кіріңіз.", errors: { stale: "Атауды біреу өзгертіп қойды. Соңғы атауы көрсетілген, қайта көріңіз.", invalid: "1-ден 120 таңбаға дейінгі атау енгізіңіз.", forbidden: "Бизнес атауын тек иесі өзгерте алады.", failed: "Атауын сақтау мүмкін болмады. Кейінірек қайталаңыз." } },
       sections: {
         "business-context": { title: "Бизнес", description: "Бизнесіңіз жұмыс кеңістігінде қалай көрсетіледі." },
         "effective-access": { title: "Қолжетімділік", description: "Адамдар жүйеге қалай кіреді және қандай рөлдер бар." },

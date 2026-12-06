@@ -2,14 +2,13 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { initials } from "@/components/layout/sessionDisplay";
-import { Avatar, Badge, ContextHelper, EmptyState, StatusBadge } from "@/components/ui";
+import { Avatar, ChannelBadge, ChannelIcon, ContextHelper, EmptyState, StatusBadge, channelNames } from "@/components/ui";
 import { avatarHue } from "@/components/ui/Avatar";
 import { intlLocale } from "@/i18n/locales";
 import type { ConversationMessageDto, ConversationSummaryDto } from "@/services/api/reads";
 import type { ProductState } from "@/types/states";
-import type { ConversationsRead } from "./adapters";
+import { channels, type ConversationsRead } from "./adapters";
 
-const channelLabel = { WHATSAPP: "WhatsApp", TELEGRAM: "Telegram", INSTAGRAM: "Instagram", WEB: "Web Chat" } as const;
 const filters = ["all", "OPEN", "ESCALATED", "CLOSED"] as const;
 const messageStatuses = ["PENDING_DELIVERY", "DELIVERED", "FAILED", "RECEIVED", "PROCESSING", "PROCESSED", "DELIVERY_UNKNOWN"] as const;
 
@@ -21,6 +20,15 @@ export function conversationState(item: Pick<ConversationSummaryDto, "status" | 
   if (item.run_status === "RUNNING") return "processing";
   if (item.status === "CLOSED") return "confirmed";
   return "success";
+}
+
+/** Inbox link that keeps the other filter: status and channel combine. */
+function inboxHref(status: string, channel: string): string {
+  const params = new URLSearchParams();
+  if (status !== "all") params.set("status", status);
+  if (channel !== "all") params.set("channel", channel);
+  const query = params.toString();
+  return query ? `/conversations?${query}` : "/conversations";
 }
 
 /** Time today, otherwise day and month, in the business time zone and the chosen language. */
@@ -73,19 +81,24 @@ export function RealConversationsScreen({ model }: { readonly model: Conversatio
   const customerName = (item: ConversationSummaryDto) => item.customer_name ?? t("inbox.customer");
   const filterLabel = (filter: (typeof filters)[number]) => filter === "ESCALATED" ? states("waiting-human.label") : t(`inbox.filters.${filter}`);
   const lastMessage = selected?.messages[selected.messages.length - 1];
+  const channel = model.channel ?? "all";
   return <div className="feature-page">
     <PageHeader title={t("titles.Inbox")} source="live" />
     <div className="conversation-layout">
       <aside className="conversation-list" aria-labelledby="conversation-list-title">
         <header className="conversation-list__header"><h2 id="conversation-list-title">{t("inbox.conversations")}</h2><span className="conversation-count">{model.items.length}</span></header>
-        <nav className="filter-chips conversation-filters" aria-label={t("inbox.filterLabel")}>{filters.map((filter) => <Link key={filter} className={`filter-chip ${model.status === filter ? "filter-chip--active" : ""}`} href={filter === "all" ? "/conversations" : `/conversations?status=${filter}`} aria-current={model.status === filter ? "true" : undefined}>{filterLabel(filter)}</Link>)}</nav>
+        <nav className="filter-chips conversation-filters" aria-label={t("inbox.filterLabel")}>{filters.map((filter) => <Link key={filter} className={`filter-chip ${model.status === filter ? "filter-chip--active" : ""}`} href={inboxHref(filter, channel)} aria-current={model.status === filter ? "true" : undefined}>{filterLabel(filter)}</Link>)}</nav>
+        <nav className="filter-chips conversation-filters conversation-filters--channels" aria-label={t("inbox.channelFilterLabel")}>
+          <Link className={`filter-chip ${channel === "all" ? "filter-chip--active" : ""}`} href={inboxHref(model.status, "all")} aria-current={channel === "all" ? "true" : undefined}>{t("inbox.allChannels")}</Link>
+          {channels.map((key) => <Link key={key} className={`filter-chip ${channel === key ? "filter-chip--active" : ""}`} href={inboxHref(model.status, key)} aria-current={channel === key ? "true" : undefined} title={channelNames[key]}><ChannelIcon channel={key} size={12} /><span className="sr-only">{channelNames[key]}</span>{model.channelCounts ? <span className="filter-chip__count">{model.channelCounts[key]}</span> : null}</Link>)}
+        </nav>
         {model.items.length ? <nav aria-label={t("inbox.listLabel")}><ul className="conversation-items">{model.items.map((item) => {
           const active = item.id === selected?.conversation.id;
           return <li key={item.id}><Link className={`conversation-row ${active ? "conversation-row--selected" : ""}`.trim()} href={`/conversations/${item.id}`} aria-current={active ? "page" : undefined}>
             <span className={`avatar avatar--hue-${avatarHue(customerName(item))} conversation-row__avatar`} aria-hidden="true">{initials(customerName(item))}</span>
             <span className="conversation-row__top"><strong>{customerName(item)}</strong><time>{when(item.last_at ?? item.updated_at, locale)}</time></span>
             <span className="conversation-row__preview">{item.last_message ?? t("inbox.noMessages")}</span>
-            <span className="conversation-row__meta"><Badge>{item.channel ? channelLabel[item.channel] : t("inbox.channel")}</Badge><span className="conversation-row__handler">{handler(t, item)}</span><StatusBadge state={conversationState(item)} /></span>
+            <span className="conversation-row__meta"><ChannelBadge channel={item.channel} fallback={t("inbox.channel")} /><span className="conversation-row__handler">{handler(t, item)}</span><StatusBadge state={conversationState(item)} /></span>
           </Link></li>;
         })}</ul></nav> : <EmptyState title={t("inbox.empty")} description={t("inbox.emptyDescription")} />}
       </aside>
@@ -93,7 +106,7 @@ export function RealConversationsScreen({ model }: { readonly model: Conversatio
         <section className="conversation-workspace" aria-labelledby="conversation-title">
           <header className="conversation-workspace__header">
             <span className={`avatar avatar--hue-${avatarHue(customerName(selected.conversation))}`} aria-hidden="true">{initials(customerName(selected.conversation))}</span>
-            <div><h2 id="conversation-title">{customerName(selected.conversation)}</h2><p>{selected.conversation.channel ? channelLabel[selected.conversation.channel] : t("inbox.connectedChannel")} · {t("inbox.messageCount", { count: selected.messages.length })}</p></div>
+            <div><h2 id="conversation-title">{customerName(selected.conversation)}</h2><p className="details-grid__inline"><ChannelBadge channel={selected.conversation.channel} fallback={t("inbox.connectedChannel")} /> · {t("inbox.messageCount", { count: selected.messages.length })}</p></div>
             <StatusBadge state={conversationState(selected.conversation)} />
           </header>
           <div className="message-thread" aria-label={t("inbox.messages")}>{selected.messages.map((message) => <TimelineEntry key={message.id} message={message} customer={customerName(selected.conversation)} agent={agentName(t, selected.conversation.active_agent)} />)}</div>
@@ -105,7 +118,7 @@ export function RealConversationsScreen({ model }: { readonly model: Conversatio
             <dl className="details-grid">
               <div><dt>{t("columns.status")}</dt><dd><StatusBadge state={conversationState(selected.conversation)} /></dd></div>
               <div><dt>{t("inbox.handledBy")}</dt><dd className="details-grid__inline"><Avatar variant={selected.conversation.status === "ESCALATED" ? "person" : "agent"} accessibleName={handler(t, selected.conversation)} colorKey="Human Operator" initials={initials(t("inbox.humanOperator"))} />{handler(t, selected.conversation)}</dd></div>
-              <div><dt>{t("inbox.channel")}</dt><dd><Badge>{selected.conversation.channel ? channelLabel[selected.conversation.channel] : t("inbox.unknownChannel")}</Badge></dd></div>
+              <div><dt>{t("inbox.channel")}</dt><dd><ChannelBadge channel={selected.conversation.channel} fallback={t("inbox.unknownChannel")} /></dd></div>
               <div><dt>{t("inbox.customer")}</dt><dd><span className="details-grid__value">{customerName(selected.conversation)}</span><Link className="context-link" href={`/customers/${selected.conversation.customer_id}`}>{t("openCustomer")}</Link></dd></div>
               <div><dt>{t("inbox.lastMessage")}</dt><dd><span className="details-grid__value">{when(selected.conversation.last_at, locale)}</span>{lastMessage ? <span className="details-grid__source">{deliveryState(t, lastMessage.status)}</span> : null}</dd></div>
             </dl>

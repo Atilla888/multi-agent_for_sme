@@ -2,7 +2,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { ApiError, createApiClient } from "@/services/api/client";
-import { readApi } from "@/services/api/reads";
+import { readApi, writeApi } from "@/services/api/reads";
 import { oidcEnvironment, safeReturnTo } from "./configuration";
 import { sessionCookie, sessions } from "./store";
 import { localPreviewEnabled, localPreviewIdentity } from "./localPreview";
@@ -36,4 +36,11 @@ export async function authenticatedReadApi() {
   if (!session) redirect("/login?state=session-expired");
   const env = oidcEnvironment();
   return readApi(createApiClient({ baseUrl: env.backendUrl, businessId: env.businessId, getAccessToken: async () => session.accessToken }));
+}
+
+export async function authenticatedWriteApi() {
+  const session = await currentServerSession();
+  if (!session) redirect("/login?state=session-expired");
+  const env = oidcEnvironment();
+  return writeApi(createApiClient({ baseUrl: env.backendUrl, businessId: env.businessId, getAccessToken: async () => session.accessToken }));
 }

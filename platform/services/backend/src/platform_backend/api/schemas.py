@@ -22,6 +22,18 @@ class PrincipalDto(ReadDto):
     expires_at: datetime
 
 
+class BusinessProfileDto(ReadDto):
+    id: UUID
+    name: str
+    timezone: str
+    version: int
+
+
+class BusinessRenameDto(ReadDto):
+    name: str
+    version: int
+
+
 class ProductDto(ReadDto):
     id: UUID
     sku: str

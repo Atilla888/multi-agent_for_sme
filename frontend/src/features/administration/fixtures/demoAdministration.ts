@@ -10,7 +10,6 @@ export const demoIntegrations: readonly IntegrationView[] = [
 
 export const demoSettings: readonly SettingsSectionView[] = [
   { id: "business-context", fields: [
-    { id: "business-name", value: { kind: "text", text: "North Shop" }, editable: false },
     { id: "business-timezone", value: { kind: "text", text: "Asia/Qyzylorda" }, editable: false },
     { id: "configuration-version", value: { kind: "text", text: "7" }, editable: false },
   ] },
