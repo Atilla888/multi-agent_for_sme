@@ -39,7 +39,7 @@ T = {
   api="API gateway", apis="FastAPI · Keycloak OIDC · RBAC",
   ner="NER", ners="BiLSTM-CRF, trained from scratch",
   router="Agent router", routers="intent + calibrated confidence, from scratch",
-  agents="Sales / Support / Analytics agents", agentss="Qwen3 + own LoRA adapter → JSON decision",
+  agents="Sales / Support / Analytics agents", agentss="Qwen3.5-4B + own LoRA adapter → JSON decision",
   exe="Tool executor", exes="10 validated tools · permissions · confirmation",
   db="PostgreSQL + RLS", dbs="catalog, stock, orders",
   brain="Business Brain + RAG", brains="pgvector, MinIO documents",
@@ -68,15 +68,15 @@ T = {
   stage="Stage", weeks=["Dec","Jan","Feb","Mar","Apr","May"],
   stages=[("0 Agreement with examiners",0,1,'o'),("1 Dataset and hand-written test set",0,4,'b'),("2 Router and NER",3,7,'b'),("3 LLM + LoRA",4,9,'b'),("4 Own orchestrator",6,11,'b'),("5 Experiments (protocol fixed by 1 Mar)",10,15,'r'),("6 Forecast and UI",4,18,'b'),("6b Social channels",7,16,'o'),("7 Explanatory note",2,22,'g'),("8 Defence preparation",20,24,'r')],
   own_t="Own contribution", reuse_t="Reused / open components",
-  owns=["Retail dialogue dataset RU/KZ/EN + hand-written test set","Agent router trained from scratch + calibration","NER (BiLSTM-CRF) trained from scratch","LoRA adapter for Qwen3 on own tool-calling data","Sales forecast model (XGBoost) + backtest","Orchestrator with SINGLE / STATIC / ADAPTIVE modes","Controlled experiment and statistics"],
-  reuses=["Qwen3 base weights (Apache-2.0)","PostgreSQL, pgvector, Keycloak, MinIO","FastAPI, Next.js, React","bge-small embeddings for RAG","Open datasets (Bitext, MASSIVE, KazNERD…)"],
+  owns=["Retail dialogue dataset RU/KZ/EN + hand-written test set","Agent router trained from scratch + calibration","NER (BiLSTM-CRF) trained from scratch","LoRA adapter for Qwen3.5 on own tool-calling data","Sales forecast model (XGBoost) + backtest","Orchestrator with SINGLE / STATIC / ADAPTIVE modes","Controlled experiment and statistics"],
+  reuses=["Qwen3.5-4B base weights (Apache-2.0)","PostgreSQL, pgvector, Keycloak, MinIO","FastAPI, Next.js, React","bge-small embeddings for RAG","Open datasets (Bitext, MASSIVE, KazNERD…)"],
  ),
  'ru': dict(
   ch="Каналы клиентов", chs="WhatsApp · Telegram · Instagram · веб-чат",
   api="API-шлюз", apis="FastAPI · Keycloak OIDC · RBAC",
   ner="NER", ners="BiLSTM-CRF, обучена с нуля",
   router="Маршрутизатор", routers="намерение + калиброванная уверенность",
-  agents="Агенты Sales / Support / Analytics", agentss="Qwen3 + свой LoRA → решение в JSON",
+  agents="Агенты Sales / Support / Analytics", agentss="Qwen3.5-4B + свой LoRA → решение в JSON",
   exe="Исполнитель", exes="10 инструментов · права · подтверждение",
   db="PostgreSQL + RLS", dbs="каталог, склад, заказы",
   brain="Business Brain + RAG", brains="pgvector, документы в MinIO",
@@ -105,8 +105,8 @@ T = {
   stage="Этап", weeks=["дек","янв","фев","мар","апр","май"],
   stages=[("0 Согласование с экзаменаторами",0,1,'o'),("1 Датасет и ручной тест",0,4,'b'),("2 Маршрутизатор и NER",3,7,'b'),("3 LLM + LoRA",4,9,'b'),("4 Свой оркестратор",6,11,'b'),("5 Эксперименты (протокол к 1 марта)",10,15,'r'),("6 Прогноз и интерфейс",4,18,'b'),("6б Каналы соцсетей",7,16,'o'),("7 Пояснительная записка",2,22,'g'),("8 Подготовка к защите",20,24,'r')],
   own_t="Собственная разработка", reuse_t="Готовые / открытые компоненты",
-  owns=["Датасет диалогов ритейла RU/KZ/EN + ручной тест","Маршрутизатор агентов с нуля + калибровка","NER (BiLSTM-CRF) с нуля","LoRA-адаптер Qwen3 на своих вызовах инструментов","Модель прогноза продаж (XGBoost) + бэктест","Оркестратор: SINGLE / STATIC / ADAPTIVE","Контролируемый эксперимент и статистика"],
-  reuses=["Базовые веса Qwen3 (Apache-2.0)","PostgreSQL, pgvector, Keycloak, MinIO","FastAPI, Next.js, React","Эмбеддинги bge-small для RAG","Открытые датасеты (Bitext, MASSIVE, KazNERD…)"],
+  owns=["Датасет диалогов ритейла RU/KZ/EN + ручной тест","Маршрутизатор агентов с нуля + калибровка","NER (BiLSTM-CRF) с нуля","LoRA-адаптер Qwen3.5 на своих вызовах инструментов","Модель прогноза продаж (XGBoost) + бэктест","Оркестратор: SINGLE / STATIC / ADAPTIVE","Контролируемый эксперимент и статистика"],
+  reuses=["Базовые веса Qwen3.5-4B (Apache-2.0)","PostgreSQL, pgvector, Keycloak, MinIO","FastAPI, Next.js, React","Эмбеддинги bge-small для RAG","Открытые датасеты (Bitext, MASSIVE, KazNERD…)"],
  ),
 }
 
@@ -162,7 +162,7 @@ def d_policy(L):
 def d_data(L):
     left = '<div class="col">' + box(L['src'], '', 'data', 210) + V + box(L['gen'], L['gens'], 'own', 210) + '</div>'
     mid = '<div class="col">' + box(L['corpus'], L['corpuss'] + '<br>' + L['split'], 'own', 220) + '</div>'
-    right = '<div class="col">' + box(L['m1'], '', 'own', 150) + box(L['m2'], '', 'own', 150) + box(L['m3'], 'Qwen3 + LoRA', 'own', 150) + '</div>'
+    right = '<div class="col">' + box(L['m1'], '', 'own', 150) + box(L['m2'], '', 'own', 150) + box(L['m3'], 'Qwen3.5 + LoRA', 'own', 150) + '</div>'
     op = box(L['open_'], L['opens'], '', 210)
     test = box(L['test'], L['tests'], 'red', 300)
     return ('<div class="diagram" id="data"><div class="row" style="align-items:center">'
