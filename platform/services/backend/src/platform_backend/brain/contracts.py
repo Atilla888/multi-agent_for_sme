@@ -41,7 +41,7 @@ class SourceType(StrEnum):
 
 
 class ContextPurpose(StrEnum):
-    SALES = "SALES"
+    CONSULTANT = "CONSULTANT"
     SUPPORT = "SUPPORT"
     ANALYTICS = "ANALYTICS"
 

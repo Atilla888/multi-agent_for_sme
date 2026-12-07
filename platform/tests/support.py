@@ -31,7 +31,7 @@ class TenantFixture:
     def context(
         self,
         *,
-        agent: AgentRole = AgentRole.SALES,
+        agent: AgentRole = AgentRole.CONSULTANT,
         role: StaffRole = StaffRole.OWNER,
         operation_key: str | None = None,
     ) -> ExecutionContext:
@@ -121,7 +121,7 @@ def seed_tenant(
             "(business_id,id,message_id,mode,status,active_agent,resume_revision,step_count,"
             "handoff_count,retry_count,deadline,budget_state,execution_metadata,"
             "routing_confidence,reason_code,updated_at) "
-            "VALUES (%s,%s,%s,'SINGLE','RUNNING','Sales',0,0,0,0,now()+interval '1 hour',"
+            "VALUES (%s,%s,%s,'SINGLE','RUNNING','Consultant',0,0,0,0,now()+interval '1 hour',"
             "'{}'::jsonb,'{}'::jsonb,'UNKNOWN','CLEAR_INTENT',now())",
             (business_id, run_id, message_id),
         )

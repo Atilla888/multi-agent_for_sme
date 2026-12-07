@@ -10,9 +10,9 @@ export interface InventoryDto { id: string; product_id: string; available_quanti
 export interface CustomerDto { id: string; display_name: string | null; version: number; }
 export interface OrderItemDto { id: string; product_id: string; quantity: string; reserved_quantity: string; unit_price: string; version: number; }
 export interface OrderDto { id: string; customer_id: string; status: "CREATED" | "CONFIRMED" | "NEEDS_ATTENTION"; currency: string; version: number; created_at: string; delivery_reference: string | null; items: OrderItemDto[]; }
-export interface ConversationSummaryDto { id: string; customer_id: string; customer_name: string | null; channel: "TELEGRAM" | "WHATSAPP" | "INSTAGRAM" | "WEB" | null; status: "OPEN" | "ESCALATED" | "CLOSED"; last_message: string | null; last_direction: "INBOUND" | "OUTBOUND" | null; last_at: string | null; run_status: "RUNNING" | "WAITING_HUMAN" | "SUCCEEDED" | "FAILED" | null; active_agent: "Sales" | "Support" | "Analytics" | null; outcome: string | null; version: number; updated_at: string; }
+export interface ConversationSummaryDto { id: string; customer_id: string; customer_name: string | null; channel: "TELEGRAM" | "WHATSAPP" | "INSTAGRAM" | "WEB" | null; status: "OPEN" | "ESCALATED" | "CLOSED"; last_message: string | null; last_direction: "INBOUND" | "OUTBOUND" | null; last_at: string | null; run_status: "RUNNING" | "WAITING_HUMAN" | "SUCCEEDED" | "FAILED" | null; active_agent: "Consultant" | "Support" | "Analytics" | null; outcome: string | null; version: number; updated_at: string; }
 export interface ConversationMessageDto { id: string; direction: "INBOUND" | "OUTBOUND"; body: string; status: string; created_at: string; }
-export interface ConversationRunDto { id: string; status: "RUNNING" | "WAITING_HUMAN" | "SUCCEEDED" | "FAILED"; active_agent: "Sales" | "Support" | "Analytics" | null; outcome: string | null; handoff_count: number; created_at: string; }
+export interface ConversationRunDto { id: string; status: "RUNNING" | "WAITING_HUMAN" | "SUCCEEDED" | "FAILED"; active_agent: "Consultant" | "Support" | "Analytics" | null; outcome: string | null; handoff_count: number; created_at: string; }
 export interface ConversationDetailDto { conversation: ConversationSummaryDto; messages: ConversationMessageDto[]; runs: ConversationRunDto[]; }
 export interface SalesDto { series: { period: string; currency: string; value: string }[]; target_definition: "CONFIRMED_ORDER_UNITS" | "CONFIRMED_ORDER_VALUE"; included_statuses: ["CONFIRMED"]; event_timestamp: "orders.created_at"; cutoff: string; as_of: string; granularity: "DAY" | "WEEK" | "MONTH"; currency_scope: "PER_CURRENCY"; product_id: string | null; }
 
@@ -66,7 +66,7 @@ export function parseSales(value: unknown): SalesDto {
 
 const channels = ["TELEGRAM", "WHATSAPP", "INSTAGRAM", "WEB"] as const;
 const runStatuses = ["RUNNING", "WAITING_HUMAN", "SUCCEEDED", "FAILED"] as const;
-const agents = ["Sales", "Support", "Analytics"] as const;
+const agents = ["Consultant", "Support", "Analytics"] as const;
 function optional<T>(value: unknown, parse: (value: unknown) => T): T | null { return value === null || value === undefined ? null : parse(value); }
 function count(value: unknown): number { return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : invalid(); }
 

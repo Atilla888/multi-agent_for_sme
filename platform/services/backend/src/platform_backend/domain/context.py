@@ -13,7 +13,7 @@ class PrincipalKind(StrEnum):
 
 
 class AgentRole(StrEnum):
-    SALES = "Sales"
+    CONSULTANT = "Consultant"
     SUPPORT = "Support"
     ANALYTICS = "Analytics"
 

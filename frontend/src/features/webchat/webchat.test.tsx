@@ -23,9 +23,9 @@ describe("Customer Web Chat", () => {
   it("renders the customer and business sides with clear names", () => {
     const model = getWebChatFixtureScreen({ state: "confirmation" });
     const markup = renderToStaticMarkup(<CustomerWebChatScreen model={model} />);
-    expect(model.messages.map((message) => message.actor)).toEqual(["Customer", "Sales Agent"]);
+    expect(model.messages.map((message) => message.actor)).toEqual(["Customer", "Consultant Agent"]);
     expect(markup).toContain("You");
-    expect(markup).toContain("North Shop sales");
+    expect(markup).toContain("North Shop consultant");
   });
 
   it("keeps sending unavailable and performs no network call", () => {
@@ -116,7 +116,7 @@ describe("Customer Web Chat", () => {
     expect(markup).toContain("Чат с");
     expect(markup).toContain("Предпросмотр");
     expect(markup).toContain("<strong>Вы</strong>");
-    expect(markup).toContain("<strong>Отдел продаж North Shop</strong>");
+    expect(markup).toContain("<strong>Консультант North Shop</strong>");
     expect(markup).toContain('aria-label="Сообщение: Вы"');
     expect(markup).toContain("10:42 · Доставлено");
     expect(markup).toMatch(/<button[^>]*disabled=""[^>]*><span>Подтвердить заказ<\/span>/);
@@ -128,14 +128,14 @@ describe("Customer Web Chat", () => {
     expect(markup).toContain("Desk Lamp / Slate / standard size");
     expect(withLocale("ru", () => render("delivery-failure"))).toContain("Сообщение</span><strong>Не доставлено");
     expect(withLocale("ru", () => render("active"))).toContain('placeholder="Напишите сообщение…"');
-    for (const english of ["Chat with", "Preview", ">You<", "North Shop sales", "Delivered", "Please confirm", "Confirm order", "Change details", "Only your conversation", "Language"]) expect(markup).not.toContain(english);
+    for (const english of ["Chat with", "Preview", ">You<", "North Shop consultant", "Delivered", "Please confirm", "Confirm order", "Change details", "Only your conversation", "Language"]) expect(markup).not.toContain(english);
   });
 
   it("speaks Kazakh to the customer and keeps the conversation as written", () => {
     const markup = withLocale("kk", () => render("known-failure"));
     expect(markup).toContain("Алдын ала қарау");
     expect(markup).toContain("<strong>Сіз</strong>");
-    expect(markup).toContain("<strong>North Shop сату бөлімі</strong>");
+    expect(markup).toContain("<strong>North Shop кеңесшісі</strong>");
     expect(markup).toContain("ORD-1042 тапсырысы бұрыннан бар");
     expect(markup).toContain("Тауар резервтелмеді");
     expect(markup).toContain("Бұл тапсырысты қайта рәсімдемеңіз");
@@ -145,6 +145,6 @@ describe("Customer Web Chat", () => {
     expect(markup).toContain("There is an update about your order.");
     expect(withLocale("kk", () => render("loading"))).toContain("Диалогыңыз жүктелуде");
     expect(withLocale("kk", () => render("waiting-human"))).toContain("Мұны қызметкер қарап жатыр");
-    for (const english of ["Chat with", "Preview", ">You<", "North Shop sales", "already exists", "Item was not reserved", "Ask for help", "Only your conversation", "Language"]) expect(markup).not.toContain(english);
+    for (const english of ["Chat with", "Preview", ">You<", "North Shop consultant", "already exists", "Item was not reserved", "Ask for help", "Only your conversation", "Language"]) expect(markup).not.toContain(english);
   });
 });

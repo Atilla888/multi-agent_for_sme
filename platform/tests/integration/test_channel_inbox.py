@@ -104,7 +104,7 @@ def test_whatsapp_first_contact_runs_a_tool_and_replies(admin_connection, runtim
         rows = repository.list_conversations(10)
         mine = [row for row in rows if row["id"] == reply.conversation_id]
         assert mine and mine[0]["channel"] == "WHATSAPP" and mine[0]["customer_name"] == "Amina"
-        assert mine[0]["run_status"] == "SUCCEEDED" and mine[0]["active_agent"] == "Sales"
+        assert mine[0]["run_status"] == "SUCCEEDED" and mine[0]["active_agent"] == "Consultant"
         assert mine[0]["last_direction"] == "OUTBOUND"
         messages = repository.list_conversation_messages(reply.conversation_id, 10)
         assert [m["direction"] for m in messages] == ["INBOUND", "OUTBOUND"]

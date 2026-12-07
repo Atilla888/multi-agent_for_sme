@@ -28,7 +28,7 @@ export const conversations = defineMessages({
     actors: {
       customer: "Customer",
       humanOperator: "Human Operator",
-      salesAgent: "Sales Agent",
+      consultantAgent: "Consultant Agent",
       supportAgent: "Support Agent",
       analyticsAgent: "Analytics Agent",
       system: "System",
@@ -45,14 +45,14 @@ export const conversations = defineMessages({
     },
     events: {
       detailsChecked: "Product and stock details were checked for this conversation.",
-      handedToSales: "Support handed this conversation to Sales. The customer and order details were carried over; access rights were not.",
+      handedToConsultant: "Support handed this conversation to the Consultant. The customer and order details were carried over; access rights were not.",
       handedToPerson: "Automatic handling stopped. A person needs to review this before it can continue.",
       reservationFailed: "Order {orderId} exists. Stock could not be reserved for it.",
       reservationUnconfirmed: "The stock reservation may have gone through, but no confirmation came back.",
       orderComplete: "Stock reserved. The order is complete.",
     },
     notices: {
-      handoff: { title: "Handed over from Support to Sales", description: "The conversation details were carried over. Access rights stay the same; they do not transfer with the handover." },
+      handoff: { title: "Handed over from Support to the Consultant", description: "The conversation details were carried over. Access rights stay the same; they do not transfer with the handover." },
       waitingHuman: { title: "Waiting for a person", description: "Automatic handling stopped. Someone on your team needs to decide." },
       knownFailure: { title: "Stock was not reserved", description: "The order exists but no stock is held for it. Check current stock and choose what to do next." },
       outcomeUnknown: { title: "Reservation needs checking", description: "The reservation may have gone through, but no confirmation came back. Check the stock records before doing anything else, and do not try to reserve again." },
@@ -115,7 +115,7 @@ export const conversations = defineMessages({
     actors: {
       customer: "Клиент",
       humanOperator: "Сотрудник",
-      salesAgent: "Агент продаж",
+      consultantAgent: "Агент-консультант",
       supportAgent: "Агент поддержки",
       analyticsAgent: "Агент аналитики",
       system: "Система",
@@ -131,14 +131,14 @@ export const conversations = defineMessages({
     },
     events: {
       detailsChecked: "Для этого диалога проверены данные о товаре и остатках.",
-      handedToSales: "Агент поддержки передал диалог агенту продаж. Данные клиента и заказа перенесены, права доступа — нет.",
+      handedToConsultant: "Агент поддержки передал диалог агенту-консультанту. Данные клиента и заказа перенесены, права доступа — нет.",
       handedToPerson: "Автоматическая обработка остановлена. Чтобы продолжить, это должен проверить сотрудник.",
       reservationFailed: "Заказ {orderId} создан. Зарезервировать под него товар не удалось.",
       reservationUnconfirmed: "Возможно, товар зарезервирован, но подтверждение не пришло.",
       orderComplete: "Товар зарезервирован. Заказ оформлен.",
     },
     notices: {
-      handoff: { title: "Передано от агента поддержки агенту продаж", description: "Данные диалога перенесены. Права доступа остаются прежними: при передаче они не переходят." },
+      handoff: { title: "Передано от агента поддержки агенту-консультанту", description: "Данные диалога перенесены. Права доступа остаются прежними: при передаче они не переходят." },
       waitingHuman: { title: "Ждёт сотрудника", description: "Автоматическая обработка остановлена. Решение должен принять кто-то из вашей команды." },
       knownFailure: { title: "Товар не зарезервирован", description: "Заказ создан, но товар под него не зарезервирован. Проверьте текущие остатки и решите, что делать дальше." },
       outcomeUnknown: { title: "Резерв нужно проверить", description: "Возможно, резерв прошёл, но подтверждение не пришло. Прежде всего проверьте складские записи и не пытайтесь зарезервировать товар повторно." },
@@ -201,7 +201,7 @@ export const conversations = defineMessages({
     actors: {
       customer: "Клиент",
       humanOperator: "Қызметкер",
-      salesAgent: "Сату агенті",
+      consultantAgent: "Кеңесші агент",
       supportAgent: "Қолдау агенті",
       analyticsAgent: "Талдау агенті",
       system: "Жүйе",
@@ -217,14 +217,14 @@ export const conversations = defineMessages({
     },
     events: {
       detailsChecked: "Осы диалог үшін тауар мен қалдық деректері тексерілді.",
-      handedToSales: "Қолдау агенті бұл диалогты сату агентіне берді. Клиент пен тапсырыс деректері бірге берілді, ал рұқсаттар берілмеді.",
+      handedToConsultant: "Қолдау агенті бұл диалогты кеңесші агентке берді. Клиент пен тапсырыс деректері бірге берілді, ал рұқсаттар берілмеді.",
       handedToPerson: "Автоматты өңдеу тоқтады. Жалғастыру үшін мұны қызметкер қарап шығуы керек.",
       reservationFailed: "{orderId} тапсырысы жасалды. Оған тауар резервтеу мүмкін болмады.",
       reservationUnconfirmed: "Тауар резервтелген болуы мүмкін, бірақ растау келмеді.",
       orderComplete: "Тауар резервтелді. Тапсырыс рәсімделді.",
     },
     notices: {
-      handoff: { title: "Қолдау агентінен сату агентіне берілді", description: "Диалог деректері бірге берілді. Рұқсаттар өзгермейді: олар диалогпен бірге берілмейді." },
+      handoff: { title: "Қолдау агентінен кеңесші агентке берілді", description: "Диалог деректері бірге берілді. Рұқсаттар өзгермейді: олар диалогпен бірге берілмейді." },
       waitingHuman: { title: "Қызметкерді күтуде", description: "Автоматты өңдеу тоқтады. Шешімді командаңыздағы біреу қабылдауы керек." },
       knownFailure: { title: "Тауар резервтелмеді", description: "Тапсырыс бар, бірақ оған тауар резервтелмеген. Ағымдағы қалдықты тексеріп, әрі қарай не істейтініңізді таңдаңыз." },
       outcomeUnknown: { title: "Резервті тексеру керек", description: "Резерв өткен болуы мүмкін, бірақ растау келмеді. Алдымен қойма жазбаларын тексеріңіз және тауарды қайта резервтеуге тырыспаңыз." },

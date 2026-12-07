@@ -48,7 +48,7 @@ def test_backend_absolute_imports_resolve_in_source_tree() -> None:
 
 def test_migration_chain_and_approved_schema_digest() -> None:
     revisions = sorted((ROOT / "infra/migrations/versions").glob("*.py"))
-    assert len(revisions) == 5
+    assert len(revisions) == 7
     previous = None
     for path in revisions:
         module = ast.parse(path.read_text(encoding="utf-8"))
@@ -87,7 +87,7 @@ def test_frozen_ten_tool_names_and_role_scopes() -> None:
         assert len(call.args) == 1
         role_tools[key.attr] = set(ast.literal_eval(call.args[0]))
     assert role_tools == {
-        "SALES": {
+        "CONSULTANT": {
             "find_product",
             "check_inventory",
             "find_customer",

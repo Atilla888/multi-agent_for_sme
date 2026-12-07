@@ -88,7 +88,7 @@ export interface AuditScreenModel {
 }
 
 /** The AI agents by role. The screen words them (administration.runs.roles). */
-export type SafeAgentRole = "sales" | "support" | "analytics";
+export type SafeAgentRole = "consultant" | "support" | "analytics";
 /** Who has a run: one of the agents or a person on the team. */
 export type AgentRunHandler = SafeAgentRole | "human-operator";
 
@@ -99,7 +99,7 @@ export type AgentRunTool = "look-up-order" | "check-stock";
 export type AgentRunOutcome = "waiting-human" | "completed";
 export type AgentRunStopReason = "needs-decision" | "answered-from-records";
 export type AgentRunStepTitle = "look-up-order" | "access-checked" | "order-read" | "stopped-for-review" | "check-stock" | "stock-read" | "answer-prepared";
-export type AgentRunStepSummary = "support-asked-for-order" | "access-and-policy" | "order-read-unchanged" | "decision-with-person" | "sales-asked-for-stock" | "read-only-approved" | "count-as-last-checked" | "answer-kept-source";
+export type AgentRunStepSummary = "support-asked-for-order" | "access-and-policy" | "order-read-unchanged" | "decision-with-person" | "consultant-asked-for-stock" | "read-only-approved" | "count-as-last-checked" | "answer-kept-source";
 
 export interface AgentRunStepView {
   readonly id: string;

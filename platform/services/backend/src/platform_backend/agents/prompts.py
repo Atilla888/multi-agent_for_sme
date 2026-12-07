@@ -40,12 +40,12 @@ Confidence is a semantic signal, not a probability. Never reveal hidden reasonin
 )
 
 SPECIALISTS: dict[AgentRole, Prompt] = {
-    AgentRole.SALES: Prompt(
-        "sales-specialist",
+    AgentRole.CONSULTANT: Prompt(
+        "consultant-specialist",
         "dev-1",
         ("STATIC_MULTI", "ADAPTIVE_MULTI"),
-        "Sales",
-        "Handle product discovery, availability, and authorized orders. Use only Sales tools. "
+        "Consultant",
+        "Handle product discovery, availability, and authorized orders. Use only Consultant tools. "
         "An E02 unsupported order change requires human escalation; never claim a refund, "
         "release, cancellation, or exchange completed without a successful trusted result.",
         "2026-09-29",
@@ -56,7 +56,7 @@ SPECIALISTS: dict[AgentRole, Prompt] = {
         ("STATIC_MULTI", "ADAPTIVE_MULTI"),
         "Support",
         "Handle permitted order and delivery questions and policy evidence. "
-        "You cannot create, update, or reserve an order. Propose a handoff for sales writes "
+        "You cannot create, update, or reserve an order. Propose a handoff to the Consultant for order writes "
         "only where the architecture permits it.",
         "2026-09-29",
     ),

@@ -7,8 +7,8 @@ import { conversationState, RealConversationsScreen } from "./RealConversationsS
 
 const id = "00000000-0000-4000-8000-000000000011";
 const customer = "00000000-0000-4000-8000-000000000022";
-const summary = { id, customer_id: customer, customer_name: "Amina", channel: "WHATSAPP", status: "OPEN", last_message: "Yes, 8 in stock.", last_direction: "OUTBOUND", last_at: "2026-10-19T10:42:00Z", run_status: "SUCCEEDED", active_agent: "Sales", outcome: "AUTONOMOUS_SUCCESS", version: 2, updated_at: "2026-10-19T10:42:00Z" };
-const detail = { conversation: summary, messages: [{ id: "00000000-0000-4000-8000-000000000031", direction: "INBOUND", body: "Is the desk lamp available?", status: "PROCESSED", created_at: "2026-10-19T10:41:00Z" }, { id: "00000000-0000-4000-8000-000000000032", direction: "OUTBOUND", body: "Yes, 8 in stock.", status: "DELIVERED", created_at: "2026-10-19T10:42:00Z" }], runs: [{ id: "00000000-0000-4000-8000-000000000041", status: "SUCCEEDED", active_agent: "Sales", outcome: "AUTONOMOUS_SUCCESS", handoff_count: 0, created_at: "2026-10-19T10:41:30Z" }] };
+const summary = { id, customer_id: customer, customer_name: "Amina", channel: "WHATSAPP", status: "OPEN", last_message: "Yes, 8 in stock.", last_direction: "OUTBOUND", last_at: "2026-10-19T10:42:00Z", run_status: "SUCCEEDED", active_agent: "Consultant", outcome: "AUTONOMOUS_SUCCESS", version: 2, updated_at: "2026-10-19T10:42:00Z" };
+const detail = { conversation: summary, messages: [{ id: "00000000-0000-4000-8000-000000000031", direction: "INBOUND", body: "Is the desk lamp available?", status: "PROCESSED", created_at: "2026-10-19T10:41:00Z" }, { id: "00000000-0000-4000-8000-000000000032", direction: "OUTBOUND", body: "Yes, 8 in stock.", status: "DELIVERED", created_at: "2026-10-19T10:42:00Z" }], runs: [{ id: "00000000-0000-4000-8000-000000000041", status: "SUCCEEDED", active_agent: "Consultant", outcome: "AUTONOMOUS_SUCCESS", handoff_count: 0, created_at: "2026-10-19T10:41:30Z" }] };
 
 describe("live inbox", () => {
   it("parses conversation summaries and details strictly", () => {
@@ -35,7 +35,7 @@ describe("live inbox", () => {
     expect(markup).toContain("Live data");
     expect(markup).toContain("WhatsApp");
     expect(markup).toContain("Is the desk lamp available?");
-    expect(markup).toContain("Sales Agent");
+    expect(markup).toContain("Consultant Agent");
     expect(markup).not.toMatch(/AUTONOMOUS_SUCCESS|fixture|OUTCOME_UNKNOWN/);
   });
 
@@ -48,7 +48,7 @@ describe("live inbox", () => {
     expect(markup).not.toContain("What the assistant did");
     expect(markup).toContain("Runs");
     expect(markup).toContain("avatar--agent");
-    expect(markup).not.toMatch(/badge--(sales|support|analytics)/);
+    expect(markup).not.toMatch(/badge--(consultant|support|analytics)/);
   });
 
   it("shows an empty inbox without inventing conversations", async () => {
@@ -63,11 +63,11 @@ describe("live inbox", () => {
     const model = await loadConversations(api, {});
     const ru = withLocale("ru", () => renderToStaticMarkup(<RealConversationsScreen model={model} />));
     const kk = withLocale("kk", () => renderToStaticMarkup(<RealConversationsScreen model={model} />));
-    expect(ru).toContain("Входящие"); expect(ru).toContain("Диалоги"); expect(ru).toContain("ИИ-агент продаж"); expect(ru).toContain("Сотрудник"); expect(ru).toContain("2 сообщения"); expect(ru).toContain("Доставлено"); expect(ru).toContain("Обработал"); expect(ru).toContain("Нужен сотрудник"); expect(ru).toContain("Открытые"); expect(ru).toContain("19 окт.");
-    expect(kk).toContain("Кіріс хабарлар"); expect(kk).toContain("Диалогтар"); expect(kk).toContain("Сату ЖИ-агенті"); expect(kk).toContain("Қызметкер"); expect(kk).toContain("2 хабарлама"); expect(kk).toContain("Жеткізілді"); expect(kk).toContain("Өңдеген"); expect(kk).toContain("Қызметкер керек"); expect(kk).toContain("Ашық"); expect(kk).toContain("19 қаз.");
+    expect(ru).toContain("Входящие"); expect(ru).toContain("Диалоги"); expect(ru).toContain("ИИ-агент-консультант"); expect(ru).toContain("Сотрудник"); expect(ru).toContain("2 сообщения"); expect(ru).toContain("Доставлено"); expect(ru).toContain("Обработал"); expect(ru).toContain("Нужен сотрудник"); expect(ru).toContain("Открытые"); expect(ru).toContain("19 окт.");
+    expect(kk).toContain("Кіріс хабарлар"); expect(kk).toContain("Диалогтар"); expect(kk).toContain("Кеңесші ЖИ-агент"); expect(kk).toContain("Қызметкер"); expect(kk).toContain("2 хабарлама"); expect(kk).toContain("Жеткізілді"); expect(kk).toContain("Өңдеген"); expect(kk).toContain("Қызметкер керек"); expect(kk).toContain("Ашық"); expect(kk).toContain("19 қаз.");
     for (const markup of [ru, kk]) {
       expect(markup).toContain("Amina"); expect(markup).toContain("WhatsApp"); expect(markup).toContain("Is the desk lamp available?");
-      for (const english of ["Sales Agent", "Human Operator", "Conversations", "Handled by", "Last message", ">Runs<", ">Delivered<", ">Customer<", "2 messages", "Replies are sent by the assistant", "The assistant only proposes", "19 Oct", ">All<", ">Open<", ">Closed<", "Needs a person", "Filter conversations"]) expect(markup).not.toContain(english);
+      for (const english of ["Consultant Agent", "Human Operator", "Conversations", "Handled by", "Last message", ">Runs<", ">Delivered<", ">Customer<", "2 messages", "Replies are sent by the assistant", "The assistant only proposes", "19 Oct", ">All<", ">Open<", ">Closed<", "Needs a person", "Filter conversations"]) expect(markup).not.toContain(english);
     }
   });
 });

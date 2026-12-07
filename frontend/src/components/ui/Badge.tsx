@@ -2,7 +2,7 @@ import type { ComponentPropsWithoutRef } from "react";
 
 /**
  * Tag tones: neutral for metadata, status tones colour the words only.
- * @deprecated `sales`, `support` and `analytics` render exactly like `neutral`: agents are never colour-coded.
+ * @deprecated `consultant`, `support` and `analytics` render exactly like `neutral`: agents are never colour-coded.
  */
 export type BadgeTone =
   | "neutral"
@@ -10,7 +10,7 @@ export type BadgeTone =
   | "success"
   | "warning"
   | "danger"
-  | "sales"
+  | "consultant"
   | "support"
   | "analytics";
 

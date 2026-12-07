@@ -45,7 +45,7 @@ from platform_backend.tools.ports import (
 )
 
 ROLE_TOOLS: dict[AgentRole, frozenset[str]] = {
-    AgentRole.SALES: frozenset(
+    AgentRole.CONSULTANT: frozenset(
         {
             "find_product",
             "check_inventory",
