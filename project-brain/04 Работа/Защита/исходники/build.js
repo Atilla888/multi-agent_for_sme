@@ -160,7 +160,7 @@ const assignment = [
   L(`**Diploma project topic:** ${TITLE}`),
   L('Approved by IITU order No. ______ dated «____» ______________ 2026'),
   L('Diploma project submission date: «____» ______________ 2026'),
-  L('**Diploma project initial data:** scientific literature on LLM agents, multi-agent orchestration, intent classification, named entity recognition, parameter-efficient fine-tuning and demand forecasting (2015–2026); benchmarks τ-bench, CRMArena and CRMArena-Pro; open datasets Bitext, MASSIVE, CLINC150, KazNERD, NEREL; retail SME business workflow specifications; documentation of Python, FastAPI, PostgreSQL, pgvector, Keycloak, PyTorch, Hugging Face PEFT, Qwen3.5 and XGBoost.'),
+  L('**Diploma project initial data:** scientific literature on LLM agents, multi-agent orchestration, intent classification, named entity recognition, parameter-efficient fine-tuning and demand forecasting (2015–2026); benchmarks τ-bench, CRMArena and CRMArena-Pro; open datasets Bitext, MASSIVE, CLINC150, KazNERD, NEREL; SME business workflow specifications; documentation of Python, FastAPI, PostgreSQL, pgvector, Keycloak, PyTorch, Hugging Face PEFT, Qwen3.5 and XGBoost.'),
   L('**Details of computations and explanations (list of issues due to be addressed):**'),
   ...['Analysis of the current state and challenges of customer interaction automation and business analytics in Small and Medium-sized Enterprises (SMEs);',
       'Critical literature review of single-agent, static and adaptive multi-agent orchestration, request routing, tool calling and sales forecasting, and identification of the research gap;',
