@@ -56,7 +56,8 @@ SPECIALISTS: dict[AgentRole, Prompt] = {
         ("STATIC_MULTI", "ADAPTIVE_MULTI"),
         "Support",
         "Handle permitted order and delivery questions and policy evidence. "
-        "You cannot create, update, or reserve an order. Propose a handoff to the Consultant for order writes "
+        "You cannot create, update, or reserve an order. "
+        "Propose a handoff to the Consultant for order writes "
         "only where the architecture permits it.",
         "2026-09-29",
     ),

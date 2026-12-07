@@ -178,7 +178,7 @@ remove(s6, [7, 11, 15, 16, 17])
 set_text(by_id(s6, 4), 'Теоретическая база и общая архитектура (1/3)')
 picture(s6, D + 'archdoc_ru.png', 0.3, 0.92, 5.2, 4.45)
 card(s6, 5.7, 0.92, 4.0, 2.25, 'Роли агентов и каналы', ['• Клиент: Consultant (товар, заказ после подтверждения) и Support (заказ, доставка)', '• Владелец: Analytics (отчёты, прогноз) и SMM (черновики постов)', '• Маршрутизатор знает отправителя: клиенту агенты владельца недоступны', '• Возврат, жалоба, низкая уверенность → человек'], size=10.5)
-card(s6, 5.7, 3.3, 4.0, 2.05, 'Технологический стек', ['• FastAPI, Pydantic, SQLAlchemy · Next.js 16, React 19', '• PostgreSQL + pgvector + RLS, Redis, MinIO, Keycloak', '• PyTorch, PEFT / QLoRA, scikit-learn, XGBoost', '• Docker Compose · обучение на GPU Kaggle'], stripe=RED, size=10.5)
+card(s6, 5.7, 3.3, 4.0, 2.05, 'Технологический стек', ['• FastAPI, Pydantic, SQLAlchemy · Next.js 16, React 19', '• PostgreSQL + pgvector + RLS, Redis, Keycloak, Cloudflare R2', '• PyTorch, PEFT / QLoRA, scikit-learn, XGBoost', '• Docker Compose · обучение на GPU Kaggle'], stripe=RED, size=10.5)
 notes(s6, 'Путь сообщения: канал → API → NER → маршрутизатор → агент → исполнитель → БД. Синие блоки — наши модели. Маршрутизатор отправляет сообщение одному или двум агентам, уточняет или передаёт человеку.')
 
 # ---------------- new slides (appended, reordered later) ----------------

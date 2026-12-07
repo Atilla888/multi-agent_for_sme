@@ -57,7 +57,9 @@ def route(text: str, available: frozenset[AgentRole] = frozenset(AgentRole)) -> 
     preferred = AgentRole.SUPPORT if SUPPORT_HINTS.search(text) else AgentRole.CONSULTANT
     if preferred in available:
         return preferred
-    return AgentRole.CONSULTANT if AgentRole.CONSULTANT in available else next(iter(sorted(available)))
+    if AgentRole.CONSULTANT in available:
+        return AgentRole.CONSULTANT
+    return next(iter(sorted(available)))
 
 
 def customer_wording(outcome: AgentOutcome) -> str:

@@ -28,7 +28,9 @@ class ScriptedProvider:
         proposal = self.decisions.pop(0)
         return ModelReply(
             proposal,
-            ModelMetadata("scripted", "scripted", None, None, 1.0, ModelUsage(5, 2, 0, 1), 0, "stop", 0),
+            ModelMetadata(
+                "scripted", "scripted", None, None, 1.0, ModelUsage(5, 2, 0, 1), 0, "stop", 0
+            ),
         )
 
     def invoke_structured(self, *, system_prompt, payload, schema):
@@ -60,7 +62,9 @@ def _inbox(runtime_url, business_id, provider, sender):
     database = PostgresDatabase(runtime_url)
     executor = ToolExecutor(database, cursor_signing_key=b"k" * 32, limits=ToolLimits(30))
     specialists = make_specialists(provider, BusinessBrain(database), executor)
-    return ChannelInbox(database, specialists, sender, business_id=business_id, channel="WHATSAPP"), database
+    return ChannelInbox(
+        database, specialists, sender, business_id=business_id, channel="WHATSAPP"
+    ), database
 
 
 def test_whatsapp_first_contact_runs_a_tool_and_replies(admin_connection, runtime_url):
@@ -68,12 +72,19 @@ def test_whatsapp_first_contact_runs_a_tool_and_replies(admin_connection, runtim
     phone_number_id = f"pn-{uuid4().hex[:8]}"
     admin_connection.execute(
         "INSERT INTO integrations(business_id,id,channel,provider_account_id,secret_reference,mode,enabled,updated_at) "
-        "VALUES (%s,%s,'WHATSAPP',%s,'env',\'SANDBOX\',true,now())",
+        "VALUES (%s,%s,'WHATSAPP',%s,'env','SANDBOX',true,now())",
         (tenant.business_id, uuid4(), phone_number_id),
     )
     provider = ScriptedProvider(
         [
-            {"decision": "CALL_TOOL", "confidence": "UNKNOWN", "reason_code": "LOOKUP", "tool_name": "find_product", "tool_arguments": {"query": "Synthetic"}, "evidence_refs": []},
+            {
+                "decision": "CALL_TOOL",
+                "confidence": "UNKNOWN",
+                "reason_code": "LOOKUP",
+                "tool_name": "find_product",
+                "tool_arguments": {"query": "Synthetic"},
+                "evidence_refs": [],
+            },
             # The second decision must cite the tool result reference the runtime hands back.
             None,
         ]
@@ -84,14 +95,25 @@ def test_whatsapp_first_contact_runs_a_tool_and_replies(admin_connection, runtim
     def reply_with_evidence(payload):
         if provider.decisions[0] is None:
             reference = payload["previous_tool_results"][0]["reference"]
-            provider.decisions[0] = {"decision": "RESPOND", "confidence": "HIGH", "reason_code": "ANSWER", "response": "Yes, the synthetic product is available.", "evidence_refs": [reference]}
+            provider.decisions[0] = {
+                "decision": "RESPOND",
+                "confidence": "HIGH",
+                "reason_code": "ANSWER",
+                "response": "Yes, the synthetic product is available.",
+                "evidence_refs": [reference],
+            }
         return original(payload)
 
     provider._reply = reply_with_evidence
     sender = RecordingSender()
     inbox, database = _inbox(runtime_url, tenant.business_id, provider, sender)
 
-    reply = inbox.handle(phone_number_id, InboundMessage("wamid.in.1", "77010000001", "Amina", "Do you have the synthetic product?", "text"))
+    reply = inbox.handle(
+        phone_number_id,
+        InboundMessage(
+            "wamid.in.1", "77010000001", "Amina", "Do you have the synthetic product?", "text"
+        ),
+    )
 
     assert reply is not None and reply.delivered
     assert reply.text == "Yes, the synthetic product is available."
@@ -110,10 +132,18 @@ def test_whatsapp_first_contact_runs_a_tool_and_replies(admin_connection, runtim
         assert [m["direction"] for m in messages] == ["INBOUND", "OUTBOUND"]
         assert messages[1]["status"] == "PENDING_DELIVERY"
         runs = repository.list_conversation_runs(reply.conversation_id, 5)
-        assert runs[0]["status"] == "SUCCEEDED" and runs[0]["execution_metadata"]["outcome"] == "AUTONOMOUS_SUCCESS"
+        assert (
+            runs[0]["status"] == "SUCCEEDED"
+            and runs[0]["execution_metadata"]["outcome"] == "AUTONOMOUS_SUCCESS"
+        )
 
     # Same provider message id again: ignored, nothing new is sent.
-    assert inbox.handle(phone_number_id, InboundMessage("wamid.in.1", "77010000001", "Amina", "again", "text")) is None
+    assert (
+        inbox.handle(
+            phone_number_id, InboundMessage("wamid.in.1", "77010000001", "Amina", "again", "text")
+        )
+        is None
+    )
     assert len(sender.sent) == 1
 
 
@@ -125,10 +155,22 @@ def test_escalation_is_recorded_and_delivery_failure_is_separate(admin_connectio
         "VALUES (%s,%s,'WHATSAPP',%s,'env','SANDBOX',true,now())",
         (tenant.business_id, uuid4(), phone_number_id),
     )
-    provider = ScriptedProvider([{"decision": "ESCALATE", "confidence": "LOW", "reason_code": "POLICY", "evidence_refs": []}])
+    provider = ScriptedProvider(
+        [
+            {
+                "decision": "ESCALATE",
+                "confidence": "LOW",
+                "reason_code": "POLICY",
+                "evidence_refs": [],
+            }
+        ]
+    )
     sender = RecordingSender(fail=True)
     inbox, database = _inbox(runtime_url, tenant.business_id, provider, sender)
-    reply = inbox.handle(phone_number_id, InboundMessage("wamid.in.2", "77010000002", None, "I demand a refund", "text"))
+    reply = inbox.handle(
+        phone_number_id,
+        InboundMessage("wamid.in.2", "77010000002", None, "I demand a refund", "text"),
+    )
     assert reply is not None and reply.delivered is False
     assert reply.outcome.value == "CONTROLLED_ESCALATION"
     with database.transaction(tenant.business_id) as repository:

@@ -360,7 +360,10 @@ def test_first_contact_creates_customer_conversation_run_and_reply():
     )
     inbox = _inbox(
         database,
-        {AgentRole.CONSULTANT: consultant, AgentRole.SUPPORT: FakeSpecialist(AgentRole.SUPPORT, [])},
+        {
+            AgentRole.CONSULTANT: consultant,
+            AgentRole.SUPPORT: FakeSpecialist(AgentRole.SUPPORT, []),
+        },
         sender,
     )
     reply = inbox.handle(
@@ -377,7 +380,10 @@ def test_first_contact_creates_customer_conversation_run_and_reply():
         state["messages"][1]["status"] == "PENDING_DELIVERY"
         and state["messages"][1]["provider_message_id"] == "wamid.out.1"
     )
-    assert state["runs"][0]["status"] == "SUCCEEDED" and state["runs"][0]["active_agent"] == "Consultant"
+    assert (
+        state["runs"][0]["status"] == "SUCCEEDED"
+        and state["runs"][0]["active_agent"] == "Consultant"
+    )
     assert state["escalations"] == []
     request = consultant.requests[0]
     assert (
@@ -435,7 +441,11 @@ def test_write_confirmation_only_after_explicit_yes():
         [confirm_needed, _outcome(OutcomeStatus.AUTONOMOUS_SUCCESS, "Order placed.")],
     )
     inbox = _inbox(
-        database, {AgentRole.CONSULTANT: consultant, AgentRole.SUPPORT: FakeSpecialist(AgentRole.SUPPORT, [])}
+        database,
+        {
+            AgentRole.CONSULTANT: consultant,
+            AgentRole.SUPPORT: FakeSpecialist(AgentRole.SUPPORT, []),
+        },
     )
     first = inbox.handle(
         "123456", InboundMessage("wamid.1", "7701", None, "Order one desk lamp", "text")
@@ -495,7 +505,9 @@ def test_single_bounded_handoff_updates_run_and_reruns_target():
 
 def test_send_failure_marks_outbound_failed_but_keeps_run_result():
     database = FakeDatabase()
-    consultant = FakeSpecialist(AgentRole.CONSULTANT, [_outcome(OutcomeStatus.AUTONOMOUS_SUCCESS, "Done.")])
+    consultant = FakeSpecialist(
+        AgentRole.CONSULTANT, [_outcome(OutcomeStatus.AUTONOMOUS_SUCCESS, "Done.")]
+    )
     reply = _inbox(database, {AgentRole.CONSULTANT: consultant}, FakeSender(fail=True)).handle(
         "123456", InboundMessage("wamid.1", "7701", None, "hi", "text")
     )

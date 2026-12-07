@@ -42,7 +42,7 @@ T = {
   agents="Specialised agents", agentss="Sales · Support · Analytics · SMM<br>Qwen3.5-4B + own LoRA → JSON decision",
   exe="Tool executor", exes="validated tools · permissions · confirmation",
   db="PostgreSQL + RLS", dbs="catalogue, stock, orders",
-  brain="Business Brain + RAG", brains="pgvector, MinIO documents",
+  brain="Business Brain + RAG", brains="pgvector, documents in R2",
   fc="Sales forecast", fcs="XGBoost, own model",
   human="Human operator", humans="handoff with context",
   staff="Staff dashboard", staffs="Next.js · owner requests · inbox",
@@ -71,7 +71,7 @@ T = {
   stages=[("0 Agreement with examiners",0,1,'o'),("1 Dataset and hand-written test set",0,4,'b'),("2 Router, NER, RQ1",3,7,'b'),("3 LLM + LoRA",4,9,'b'),("4 Router and agents",6,11,'b'),("5 RQ2–RQ3 experiments (protocol by 1 Mar)",10,15,'r'),("6 Forecast and UI",4,18,'b'),("6b SMM agent and draft_post",7,16,'o'),("7 Explanatory note",2,22,'g'),("8 Defence preparation",20,24,'r')],
   own_t="Own contribution", reuse_t="Reused / open components",
   owns=["Dialogue dataset RU/KZ/EN + hand-written test set","Router (fine-tuned multilingual encoder) + calibration","NER (BiLSTM-CRF) trained from scratch","LoRA adapter for Qwen3.5 on own tool-calling data","Sales forecast model (XGBoost) + backtest","Consultant, Support, Analytics and SMM agents behind the router","Controlled experiment and statistics"],
-  reuses=["Qwen3.5-4B base weights (Apache-2.0)","PostgreSQL, pgvector, Keycloak, MinIO","FastAPI, Next.js, React","bge-small embeddings for RAG","Open datasets (Bitext, MASSIVE, KazNERD…)"],
+  reuses=["Qwen3.5-4B base weights (Apache-2.0)","PostgreSQL, pgvector, Keycloak, Cloudflare R2","FastAPI, Next.js, React","bge-small embeddings for RAG","Open datasets (Bitext, MASSIVE, KazNERD…)"],
  ),
  'ru': dict(
   ch="Каналы клиентов", chs="WhatsApp · веб-чат",
@@ -81,7 +81,7 @@ T = {
   agents="Специализированные агенты", agentss="Sales · Support · Analytics · SMM<br>Qwen3.5-4B + свой LoRA → решение в JSON",
   exe="Исполнитель", exes="инструменты · права · подтверждение",
   db="PostgreSQL + RLS", dbs="каталог, склад, заказы",
-  brain="Business Brain + RAG", brains="pgvector, документы в MinIO",
+  brain="Business Brain + RAG", brains="pgvector, документы в R2",
   fc="Прогноз продаж", fcs="XGBoost, своя модель",
   human="Оператор", humans="передача с контекстом",
   staff="Кабинет сотрудника", staffs="Next.js · запросы владельца · входящие",
@@ -110,7 +110,7 @@ T = {
   stages=[("0 Согласование с экзаменаторами",0,1,'o'),("1 Датасет и ручной тест",0,4,'b'),("2 Маршрутизатор, NER, RQ1",3,7,'b'),("3 LLM + LoRA",4,9,'b'),("4 Маршрутизатор и агенты",6,11,'b'),("5 Эксперименты RQ2–RQ3 (протокол к 1 марта)",10,15,'r'),("6 Прогноз и интерфейс",4,18,'b'),("6б Агент SMM и draft_post",7,16,'o'),("7 Пояснительная записка",2,22,'g'),("8 Подготовка к защите",20,24,'r')],
   own_t="Собственная разработка", reuse_t="Готовые / открытые компоненты",
   owns=["Датасет диалогов RU/KZ/EN + ручной тест","Маршрутизатор (дообученный многоязычный энкодер) + калибровка","NER (BiLSTM-CRF) с нуля","LoRA-адаптер Qwen3.5 на своих вызовах инструментов","Модель прогноза продаж (XGBoost) + бэктест","Агенты Consultant, Support, Analytics, SMM за маршрутизатором","Контролируемый эксперимент и статистика"],
-  reuses=["Базовые веса Qwen3.5-4B (Apache-2.0)","PostgreSQL, pgvector, Keycloak, MinIO","FastAPI, Next.js, React","Эмбеддинги bge-small для RAG","Открытые датасеты (Bitext, MASSIVE, KazNERD…)"],
+  reuses=["Базовые веса Qwen3.5-4B (Apache-2.0)","PostgreSQL, pgvector, Keycloak, Cloudflare R2","FastAPI, Next.js, React","Эмбеддинги bge-small для RAG","Открытые датасеты (Bitext, MASSIVE, KazNERD…)"],
  ),
 }
 
