@@ -3,16 +3,16 @@
 
 [[PH: Kazakh version: draft translation, to be checked by a native speaker before submission.]]
 
-Түсіндірме жазба {{PAGES}} беттен, {{FIGS}} суреттен, {{TABS}} кестеден, {{EQS}} формуладан, {{REFS}} дереккөзден және {{APPS}} қосымшадан тұрады.
+Түсіндірме жазбаның ұсынылған бөлігі (30 %) {{PAGES}} беттен, {{FIGS}} суреттен, {{TABS}} кестеден, {{EQS}} формуладан, {{REFS}} дереккөзден тұрады.
 
 **Түйін сөздер:** КӨПАГЕНТТІ ЖҮЙЕ, ҮЛКЕН ТІЛДІК МОДЕЛЬ, БЕЙІМДЕЛГЕН ОРКЕСТРЛЕУ, НИЕТТІ ЖІКТЕУ, АТАЛҒАН НЫСАНДАРДЫ ТАНУ, LORA, САТЫЛЫМДЫ БОЛЖАУ, ШАҒЫН ЖӘНЕ ОРТА БИЗНЕС.
 
-Дипломдық жоба шағын және орта бөлшек сауда кәсіпорындарында клиенттермен өзара әрекетті автоматтандыруға және бизнес-процестерді талдауға арналған зияткерлік көпагентті платформаны әзірлеуге арналған. WhatsApp, Telegram, Instagram және веб-чат арқылы келетін клиент өтініштерін сату, қолдау және талдау агенттері өңдейді. Оларды команданың өз модельдеріне негізделген бейімделген оркестратор басқарады: нөлден оқытылған ниет маршрутизаторы мен нысандарды анықтау моделі, өз орыс-қазақ-ағылшын деректер жиынында LoRA әдісімен қосымша оқытылған ашық Qwen3.5 тілдік моделі және XGBoost негізіндегі сатылымды болжау моделі. Дерекқордағы кез келген әрекетті құқықтарды, бизнес-ережелерді және клиенттің растауын тексеретін жеке орындаушы жүзеге асырады. Платформаның өзегі іске асырылды. Модельдерді оқыту және үш оркестрлеу режимін (SINGLE, STATIC, ADAPTIVE) салыстыру эксперименті 2027 жылдың ақпан–сәуір айларына жоспарланған.
+Дипломдық жоба шағын және орта бөлшек сауда кәсіпорындарында клиенттермен өзара әрекетті автоматтандыруға және бизнес-процестерді талдауға арналған зияткерлік көпагентті платформаны әзірлеуге арналған. WhatsApp, Telegram, Instagram және веб-чат арқылы келетін клиент өтініштерін сату, қолдау және талдау агенттері өңдейді. Оларды команданың өз модельдеріне негізделген бейімделген оркестратор басқарады: нөлден оқытылған ниет маршрутизаторы мен нысандарды анықтау моделі, өз орыс-қазақ-ағылшын деректер жиынында LoRA әдісімен қосымша оқытылған ашық Qwen3.5 тілдік моделі және XGBoost негізіндегі сатылымды болжау моделі. Дерекқордағы кез келген әрекетті құқықтарды, бизнес-ережелерді және клиенттің растауын тексеретін жеке орындаушы жүзеге асырады. Ұсынылған бөлікте пәндік сала талданып, ғылыми олқылық анықталды, зерттеу әдістемесі әзірленді, платформа архитектурасы, өз модельдері, үш оркестрлеу режимі (SINGLE, STATIC, ADAPTIVE) және технологиялар стегі негізделді, талаптар мен UML диаграммалары құрылды. Модельдерді оқыту және салыстырмалы эксперимент жобаның келесі кезеңінде (2027 жылдың ақпан–сәуірі) орындалады.
 
 !pagebreak
 #* ABSTRACT
 
-The explanatory note contains {{PAGES}} pages, {{FIGS}} figures, {{TABS}} tables, {{EQS}} formulas, {{REFS}} sources and {{APPS}} appendices.
+The presented part of the explanatory note (30 %) contains {{PAGES}} pages, {{FIGS}} figures, {{TABS}} tables, {{EQS}} formulas and {{REFS}} sources.
 
 **Keywords:** MULTI-AGENT SYSTEM, LARGE LANGUAGE MODEL, ADAPTIVE ORCHESTRATION, INTENT CLASSIFICATION, NAMED ENTITY RECOGNITION, LORA, SALES FORECASTING, SMALL AND MEDIUM-SIZED ENTERPRISES, CUSTOMER INTERACTION AUTOMATION.
 
@@ -22,7 +22,7 @@ The explanatory note contains {{PAGES}} pages, {{FIGS}} figures, {{TABS}} tables
 
 **Methods:** design science research, requirements engineering, object-oriented and UML modelling, supervised training of neural networks from scratch (intent router, BiLSTM-CRF entity recogniser), parameter-efficient fine-tuning (QLoRA) of an open language model, gradient-boosted sales forecasting with rolling-origin backtesting, and a controlled paired experiment with bootstrap confidence intervals, McNemar's test and Holm correction.
 
-**Results:** the platform core is implemented and covered by automated tests: a multi-tenant data model with row-level security, ten validated business tools, the Business Brain context service with document retrieval, the agent runtime, a staff dashboard and a WhatsApp demonstration channel. The own models, the three orchestration modes and the dataset are designed; their training and the comparative experiment are scheduled for February–April 2027. [[PH: Add the main experimental results (TSR of SINGLE, STATIC and ADAPTIVE with confidence intervals, LoRA gain, forecast MASE) after the experiments.]]
+**Results of the presented part:** the subject area and the related work are analysed and the research gap is formulated; the research methodology is designed, including the variables, hypotheses, the size of the evaluation set by power analysis, the statistical tests and the threats to validity; the architecture of the platform, the four own models, the three orchestration modes, the technology stack and the base language model are justified; the functional and non-functional requirements are specified and modelled in UML. The training of the models and the comparative experiment are the subject of the next stage of the project (February–April 2027).
 
 **Novelty:** a controlled comparison of single-agent, static and adaptive multi-agent orchestration on a small open model in a retail domain with state-changing tools and Russian–Kazakh messages; an adaptive orchestrator whose routing and escalation decisions are made by a calibrated router trained from scratch rather than by a proprietary LLM.
 
@@ -31,24 +31,11 @@ The explanatory note contains {{PAGES}} pages, {{FIGS}} figures, {{TABS}} tables
 !pagebreak
 #* АННОТАЦИЯ
 
-Пояснительная записка содержит {{PAGES}} с., {{FIGS}} рис., {{TABS}} табл., {{EQS}} формул, {{REFS}} источников и {{APPS}} приложения.
+Представленная часть пояснительной записки (30 %) содержит {{PAGES}} с., {{FIGS}} рис., {{TABS}} табл., {{EQS}} формул и {{REFS}} источников.
 
 **Ключевые слова:** МУЛЬТИАГЕНТНАЯ СИСТЕМА, БОЛЬШАЯ ЯЗЫКОВАЯ МОДЕЛЬ, АДАПТИВНАЯ ОРКЕСТРАЦИЯ, КЛАССИФИКАЦИЯ НАМЕРЕНИЙ, ИЗВЛЕЧЕНИЕ ИМЕНОВАННЫХ СУЩНОСТЕЙ, LORA, ПРОГНОЗ ПРОДАЖ, МАЛЫЙ И СРЕДНИЙ БИЗНЕС.
 
-Дипломный проект посвящён разработке интеллектуальной мультиагентной платформы для автоматизации взаимодействия с клиентами и аналитики бизнес-процессов на малых и средних предприятиях розничной торговли. Обращения клиентов из WhatsApp, Telegram, Instagram и веб-чата обрабатывают агенты продаж, поддержки и аналитики. Ими управляет адаптивный оркестратор, построенный на собственных моделях команды: маршрутизаторе намерений и извлекателе сущностей, обученных с нуля, открытой языковой модели Qwen3.5, дообученной методом LoRA на собственном русско-казахско-английском датасете, и модели прогноза продаж на основе XGBoost. Любое действие с базой данных выполняет отдельный исполнитель с проверкой прав, бизнес-правил и подтверждения клиента. Реализовано ядро платформы: многоарендная модель данных с изоляцией на уровне строк, десять бизнес-инструментов, сервис контекста Business Brain с поиском по документам, среда выполнения агентов, кабинет сотрудника и демонстрационный канал WhatsApp. Обучение моделей и сравнительный эксперимент трёх режимов оркестрации (SINGLE, STATIC, ADAPTIVE) запланированы на февраль–апрель 2027 года. [[PH: Дополнить основными результатами эксперимента.]]
-
-!pagebreak
-#* NORMATIVE REFERENCES
-
-This explanatory note uses references to the following standards:
-
-- GOST 7.32-2017 System of standards on information, librarianship and publishing. Research report. Structure and rules of presentation.
-- GOST 7.1-2003 System of standards on information, librarianship and publishing. Bibliographic record. Bibliographic description. General requirements and rules.
-- GOST 7.0.5-2008 System of standards on information, librarianship and publishing. Bibliographic reference. General requirements and rules of making.
-- GOST 2.105-95 Unified system for design documentation. General requirements for textual documents.
-- GOST 19.701-90 Unified system for program documentation. Schemes of algorithms, programs, data and systems. Conventional signs and rules of execution.
-- ISO/IEC 25010:2023 Systems and software engineering. Systems and software Quality Requirements and Evaluation (SQuaRE). Product quality model.
-- ISO/IEC/IEEE 29148:2018 Systems and software engineering. Life cycle processes. Requirements engineering.
+Дипломный проект посвящён разработке интеллектуальной мультиагентной платформы для автоматизации взаимодействия с клиентами и аналитики бизнес-процессов на малых и средних предприятиях розничной торговли. Обращения клиентов из WhatsApp, Telegram, Instagram и веб-чата обрабатывают агенты продаж, поддержки и аналитики. Ими управляет адаптивный оркестратор, построенный на собственных моделях команды: маршрутизаторе намерений и извлекателе сущностей, обученных с нуля, открытой языковой модели Qwen3.5, дообученной методом LoRA на собственном русско-казахско-английском датасете, и модели прогноза продаж на основе XGBoost. Любое действие с базой данных выполняет отдельный исполнитель с проверкой прав, бизнес-правил и подтверждения клиента. В представленной части проанализирована предметная область и сформулирован научный пробел, разработана методология исследования (переменные, гипотезы, объём тестовой выборки по анализу мощности, статистические критерии, угрозы валидности), обоснованы архитектура платформы, четыре собственные модели, три режима оркестрации (SINGLE, STATIC, ADAPTIVE), стек технологий и базовая языковая модель, специфицированы требования и построены UML-диаграммы. Обучение моделей и сравнительный эксперимент составляют следующий этап проекта (февраль–апрель 2027 года).
 
 !pagebreak
 #* LIST OF ABBREVIATIONS AND TERMS

@@ -11,6 +11,7 @@ E={
 'lora': r'$h=W_0x+\frac{\alpha}{r}BAx,\quad B\in\mathbb{R}^{d\times r},\ A\in\mathbb{R}^{r\times k},\ r\ll\min(d,k)$',
 'naive': r'$\hat{q}^{\,\mathrm{naive}}_{t+h}=q_t,\qquad \hat{q}^{\,\mathrm{snaive}}_{t+h}=q_{t+h-m\lceil h/m\rceil}$',
 'mase': r'$\mathrm{MASE}=\frac{\frac{1}{H}\sum_{h=1}^{H}|q_{t+h}-\hat{q}_{t+h}|}{\frac{1}{n-m}\sum_{t=m+1}^{n}|q_t-q_{t-m}|}$',
+'ss': r'$n=\frac{\left(z_{1-\alpha/2}\sqrt{\psi}+z_{1-\beta}\sqrt{\psi-\delta^{2}}\right)^{2}}{\delta^{2}}$',
 'save': r'$S_{\mathrm{year}}=12\cdot N_{\mathrm{req}}\cdot a\cdot \frac{t_{\mathrm{req}}}{60}\cdot w$',
 'npv': r'$\mathrm{NPV}=\sum_{t=1}^{T}\frac{S_t-C_t^{\mathrm{op}}}{(1+i)^t}-C_0$',
 'payback': r'$\mathrm{PP}=\frac{C_0}{S_{\mathrm{year}}-C^{\mathrm{op}}_{\mathrm{year}}}$',

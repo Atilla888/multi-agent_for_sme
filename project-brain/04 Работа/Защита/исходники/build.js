@@ -211,7 +211,7 @@ for (const b of blocks) {
   if (b.t === 'struct') {
     if (!['ABSTRACT', 'АННОТАЦИЯ', 'АҢДАТПА'].includes(b.text)) tocEntries.push({ text: b.text, level: 0 });
     const hp = P([new TextRun({ text: b.text, font: FONT, size: PT, bold: true })], { align: AlignmentType.CENTER, noIndent: true, after: 240, keepNext: true, pb, heading: HeadingLevel.HEADING_1 });
-    if (b.text === 'NORMATIVE REFERENCES') hp.__isNorm = true;
+    if (b.text === 'NORMATIVE REFERENCES' || b.text.startsWith('LIST OF ABBREVIATIONS')) hp.__isNorm = true;
     body.push(hp);
   } else if (b.t === 'app') {
     tocEntries.push({ text: `${b.label}. ${b.text}`, level: 0, find: b.label });
@@ -220,7 +220,7 @@ for (const b of blocks) {
     body.push(P([new TextRun({ text: b.text, font: FONT, size: PT, bold: true })], { align: AlignmentType.CENTER, noIndent: true, after: 240, keepNext: true }));
   } else if (b.t === 'h1' || b.t === 'h2' || b.t === 'h3') {
     const lvl = { h1: 0, h2: 1, h3: 2 }[b.t]; if (lvl === 0) b.text = b.text.toUpperCase();
-    if (lvl < 2) tocEntries.push({ text: `${b.num} ${b.text}`, level: lvl });
+    if (lvl < 3) tocEntries.push({ text: `${b.num} ${b.text}`, level: lvl });
     body.push(P([new TextRun({ text: `${b.num} ${b.text}`, font: FONT, size: PT, bold: true })], {
       align: AlignmentType.LEFT, before: lvl === 0 ? 0 : 240, after: 240, keepNext: true, pb,
       heading: [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3][lvl],
