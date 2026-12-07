@@ -1,0 +1,279 @@
+"""Fill the IITU defence template with the project content (Russian)."""
+import copy, sys
+from pptx import Presentation
+from pptx.util import Inches, Pt, Emu
+from pptx.dml.color import RGBColor
+from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
+from pptx.enum.shapes import MSO_SHAPE
+from PIL import Image
+
+TPL, OUT = sys.argv[1], sys.argv[2]
+D = '/home/user/work/diag/'
+SHOT = '/home/user/multi-agent_for_sme/docs/screenshots/ui-channels/'
+RED = RGBColor(0x92, 0x00, 0x00); BLUE = RGBColor(0x25, 0x63, 0xEB); NAVY = RGBColor(0x1B, 0x2A, 0x4A)
+GRAY = RGBColor(0x37, 0x41, 0x51); WHITE = RGBColor(0xFF, 0xFF, 0xFF)
+
+prs = Presentation(TPL)
+S = list(prs.slides)
+
+def by_id(slide, i):
+    return next(sh for sh in slide.shapes if sh.shape_id == i)
+
+def set_text(sh, paras, size=None, bold=None, color=None):
+    """Replace text keeping the formatting of the first run; paras: str or list of str."""
+    if isinstance(paras, str): paras = [paras]
+    tf = sh.text_frame
+    p0 = tf.paragraphs[0]
+    r0 = p0.runs[0] if p0.runs else None
+    rpr = copy.deepcopy(r0._r.find('{http://schemas.openxmlformats.org/drawingml/2006/main}rPr')) if r0 is not None else None
+    ppr = copy.deepcopy(p0._p.find('{http://schemas.openxmlformats.org/drawingml/2006/main}pPr'))
+    for p in list(tf.paragraphs)[1:]: p._p.getparent().remove(p._p)
+    for r in list(p0.runs): r._r.getparent().remove(r._r)
+    for k, text in enumerate(paras):
+        p = p0 if k == 0 else tf.add_paragraph()
+        if k > 0 and ppr is not None: p._p.insert(0, copy.deepcopy(ppr))
+        r = p.add_run(); r.text = text
+        if rpr is not None:
+            old = r._r.find('{http://schemas.openxmlformats.org/drawingml/2006/main}rPr')
+            if old is not None: r._r.remove(old)
+            r._r.insert(0, copy.deepcopy(rpr))
+        if size: r.font.size = Pt(size)
+        if bold is not None: r.font.bold = bold
+        if color is not None: r.font.color.rgb = color
+
+def remove(slide, ids):
+    for sh in [s for s in slide.shapes if s.shape_id in ids]: sh._element.getparent().remove(sh._element)
+
+def textbox(slide, x, y, w, h, paras, size=12, bold=False, color=GRAY, align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, italic=False):
+    tb = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h)); tf = tb.text_frame; tf.word_wrap = True
+    tf.vertical_anchor = anchor
+    for m in ('margin_left', 'margin_right'): setattr(tf, m, Inches(0.05))
+    if isinstance(paras, str): paras = [paras]
+    for k, t in enumerate(paras):
+        p = tf.paragraphs[0] if k == 0 else tf.add_paragraph(); p.alignment = align
+        b = bold
+        if isinstance(t, tuple): t, b = t
+        r = p.add_run(); r.text = t; f = r.font; f.size = Pt(size); f.bold = b; f.italic = italic; f.color.rgb = color; f.name = 'Calibri'
+        p.space_after = Pt(3)
+    return tb
+
+def rect(slide, x, y, w, h, fill, line=None):
+    s = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(x), Inches(y), Inches(w), Inches(h))
+    s.fill.solid(); s.fill.fore_color.rgb = fill
+    if line: s.line.color.rgb = line; s.line.width = Pt(0.75)
+    else: s.line.fill.background()
+    s.shadow.inherit = False
+    return s
+
+def card(slide, x, y, w, h, title, lines, stripe=BLUE, size=11):
+    rect(slide, x, y, w, h, WHITE, RGBColor(0xD1, 0xD5, 0xDB)); rect(slide, x, y, 0.06, h, stripe)
+    textbox(slide, x + 0.15, y + 0.06, w - 0.25, 0.3, title, size=12.5, bold=True, color=NAVY)
+    textbox(slide, x + 0.15, y + 0.38, w - 0.25, h - 0.42, lines, size=size)
+
+def picture(slide, path, x, y, w=None, h=None):
+    """Fit picture inside the (x, y, w, h) box, centred."""
+    iw, ih = Image.open(path).size
+    if w and h:
+        if iw / ih > w / h: pw, ph = w, w * ih / iw
+        else: ph, pw = h, h * iw / ih
+        x += (w - pw) / 2; y += (h - ph) / 2
+    elif w: pw, ph = w, w * ih / iw
+    else: ph, pw = h, h * iw / ih
+    return slide.shapes.add_picture(path, Inches(x), Inches(y), Inches(pw), Inches(ph))
+
+def bar(slide, y, label, text, h=0.62):
+    rect(slide, 0.3, y, 9.4, h, RED)
+    textbox(slide, 0.45, y, 1.9, h, label, size=12, bold=True, color=WHITE, anchor=MSO_ANCHOR.MIDDLE)
+    textbox(slide, 2.3, y, 7.3, h, text, size=11.5, color=WHITE, anchor=MSO_ANCHOR.MIDDLE)
+
+NOTES = {}
+def notes(slide, text):
+    NOTES[slide.slide_id] = text
+
+def header_slide(src_index, title):
+    """New slide with the template header bar (copied from a template slide), appended at the end."""
+    src = S[src_index]
+    new = prs.slides.add_slide(src.slide_layout)
+    for ph in list(new.placeholders): ph._element.getparent().remove(ph._element)
+    for sh in src.shapes:
+        if sh.shape_id in (2, 3, 4): new.shapes._spTree.append(copy.deepcopy(sh._element))
+    set_text(by_id(new, 4), title)
+    return new
+
+# ---------------- slide 1: title ----------------
+s = S[0]
+hd = by_id(s, 18); hd.top = Inches(0.22); hd.left = Inches(1.7); hd.width = Inches(6.6)
+set_text(hd, ['ФАКУЛЬТЕТ ЦИФРОВЫХ ТЕХНОЛОГИЙ, КРЕАТИВНЫХ ИНДУСТРИЙ И БИЗНЕСА', 'Кафедра: [уточнить название]'], size=10)
+t = by_id(s, 10); t.left, t.top, t.width, t.height = Inches(0.9), Inches(1.75), Inches(8.2), Inches(1.6)
+set_text(t, 'Разработка интеллектуальной мультиагентной платформы для автоматизации взаимодействия с клиентами и аналитики бизнес-процессов на малых и средних предприятиях', size=19)
+t.text_frame.word_wrap = True
+for i, txt in ((11, 'Студенты: Омирзак Ербарак, Кенебай Атилла, Аралбаев Бексултан, гр. IT2-2306'),
+               (12, 'Научный руководитель: Дузбаев Нуржан Токкужаевич, [учёная степень], проректор по цифровизации и инновациям'),
+               (13, 'Образовательная программа: 6B06110 — «Программная инженерия»')):
+    sh = by_id(s, i); sh.width = Inches(9.2); sh.text_frame.word_wrap = True
+    full = sh.text_frame.text; lab = full.split(':')[0] + ':'
+    # keep bold label run + regular value run
+    p = sh.text_frame.paragraphs[0]; runs = p.runs
+    lab_new, val = txt.split(':', 1)
+    runs[0].text = lab_new + ':'
+    for r in runs[1:]: r.text = ''
+    if len(runs) > 1: runs[1].text = val
+    else: r = p.add_run(); r.text = val
+    for extra in list(sh.text_frame.paragraphs)[1:]: extra._p.getparent().remove(extra._p)
+notes(s, 'Представить тему, команду и руководителя. Тема по приказу: «Development of an Intelligent Multi-Agent Platform for Customer Interaction Automation and Business Process Analytics in Small and Medium-Sized Enterprises».')
+
+# ---------------- slide 2: aim and tasks ----------------
+s = S[1]
+set_text(by_id(s, 7), 'Разработать и экспериментально оценить интеллектуальную мультиагентную платформу для МСБ, в которой ключевые интеллектуальные компоненты — собственные обученные модели команды, а любое действие с данными проходит через безопасный исполнитель.')
+tasks = [('Анализ предметной области', 'Обзор 63 источников: мультиагентные LLM-системы, маршрутизация, вызов инструментов, NER, прогноз; научный пробел'),
+         ('Требования и архитектура', 'Модель данных с RLS, 10 бизнес-инструментов, Business Brain + RAG, безопасный исполнитель'),
+         ('Датасет RU / KZ / EN', 'Генератор размеченных диалогов ритейла и ручной тестовый набор 300–500 реплик'),
+         ('Собственные модели', 'Маршрутизатор и NER с нуля, LoRA-адаптер Qwen3, прогноз продаж XGBoost'),
+         ('Платформа и оркестратор', 'Режимы SINGLE / STATIC / ADAPTIVE, кабинет сотрудника, каналы WhatsApp, Telegram, Instagram'),
+         ('Эксперимент', 'Сравнение трёх режимов на 200–300 сценариях: TSR, бутстрэп, тест Макнемара')]
+for k, (a, b) in enumerate(tasks):
+    set_text(by_id(s, 12 + 6 * k), f'Задача {k + 1}. {a}')
+    set_text(by_id(s, 13 + 6 * k), b)
+notes(s, 'Цель одним предложением. Подчеркнуть: интеллект системы — наши обученные модели, а не вызов чужого API.')
+
+# ---------------- slide 3: team ----------------
+s = S[2]
+remove(s, [11, 18, 25, 26, 27, 28, 29, 30, 31])
+cards = [[5, 6, 7, 8, 9, 10], [12, 13, 14, 15, 16, 17], [19, 20, 21, 22, 23, 24]]
+olds = [0.28, 2.66, 5.04]; news = [0.35, 3.5, 6.65]; k = 3.0 / 2.2
+people = [('Омирзак Ербарак (IT2-2306)', ['Оркестратор и режимы SINGLE / STATIC / ADAPTIVE', 'Политика маршрутизации: намерение + уверенность', 'Интеграция бизнес-инструментов', 'Эксперимент и статистический анализ']),
+          ('Кенебай Атилла (IT2-2306)', ['Business Brain и RAG', 'Модель данных и изоляция RLS', 'Каналы WhatsApp, Telegram, Instagram', 'Безопасность: Keycloak, RBAC, аудит', 'Кабинет сотрудника']),
+          ('Аралбаев Бексултан (IT2-2306)', ['Агент аналитики и отчёты', 'Модель прогноза продаж и бэктест', 'Эскалация оператору', 'Сценарии оценки'])]
+for c, ids in enumerate(cards):
+    for i in ids:
+        sh = by_id(s, i)
+        sh.left = Inches(news[c] + (sh.left / 914400 - olds[c]) * k); sh.width = Emu(int(sh.width * k))
+    body = by_id(s, ids[5]); name, items = people[c]
+    set_text(body, [name] + items, size=11)
+    body.text_frame.paragraphs[0].runs[0].font.bold = True
+set_text(by_id(s, 32), '[Черновик распределения: команда подтверждает владельцев датасета, NER и LoRA-дообучения]', size=11)
+notes(s, 'Кратко: кто за что отвечает. Распределение должно совпадать с историей коммитов и приложением B записки.')
+
+# ---------------- slide 4: relevance ----------------
+s = S[3]
+set_text(by_id(s, 8), ['• Магазины МСБ получают однотипные вопросы в WhatsApp, Telegram и Instagram — на русском, казахском и смешанном языке.',
+                       '• Ответ требует актуальных фактов: каталог, склад, заказы, правила магазина.',
+                       '• Ассистенты на платных LLM API передают данные клиентов третьей стороне, а решение о действии принимает сама модель.',
+                       '• Не доказано, что несколько агентов лучше одного: сравнения сделаны на больших моделях и английских данных.'], size=11.5)
+set_text(by_id(s, 15), 'Нет контролируемого сравнения SINGLE / STATIC / ADAPTIVE на малой открытой модели с инструментами, меняющими БД, и RU/KZ-сообщениями.')
+set_text(by_id(s, 19), 'Ответы 24/7 в мессенджерах, безопасные заказы и резервы, отчёты и прогноз спроса для владельца — в одном окне.')
+set_text(by_id(s, 23), 'Малые открытые модели (Qwen3) и LoRA дообучаются на бесплатных GPU; τ-bench и ECom-Bench показывают, что агенты часто ошибаются в действиях.')
+notes(s, 'Проблема: типовые обращения + данные магазина + риск ошибочных действий. Пробел: сравнение режимов на малой модели и RU/KZ.')
+
+# ---------------- slide 5: object and subject ----------------
+s = S[4]
+set_text(by_id(s, 8), ''); set_text(by_id(s, 14), '')
+set_text(by_id(s, 10), 'Процессы взаимодействия с клиентами и аналитики бизнес-процессов на малых и средних предприятиях розничной торговли.')
+set_text(by_id(s, 16), 'Модели, алгоритмы и архитектура адаптивной мультиагентной оркестрации на собственных обученных моделях с детерминированным слоем исполнения действий.')
+notes(s, 'Объект — процессы МСБ. Предмет — наша оркестрация и модели.')
+
+# ---------------- slide 6: theory + architecture (1/3) ----------------
+s6 = S[5]
+remove(s6, [7, 11, 15, 16, 17])
+set_text(by_id(s6, 4), 'Теоретическая база и общая архитектура (1/3)')
+picture(s6, D + 'arch_ru.png', 0.3, 0.92, 9.4, 2.62)
+card(s6, 0.3, 3.62, 4.6, 1.75, 'Методология', ['• Design Science Research (Hevner) — создание и оценка артефакта', '• Контролируемый эксперимент в ПИ (Wohlin)', '• ReAct и вызов инструментов, RAG (Lewis)', '• Оценка по конечному состоянию БД (τ-bench)'], size=10.5)
+card(s6, 5.1, 3.62, 4.6, 1.75, 'Технологический стек', ['• FastAPI, Pydantic, SQLAlchemy · Next.js 16, React 19', '• PostgreSQL + pgvector + RLS, Redis, MinIO, Keycloak', '• PyTorch, PEFT / QLoRA, scikit-learn, XGBoost', '• Docker Compose · обучение на GPU Kaggle'], stripe=RED, size=10.5)
+notes(s6, 'Путь сообщения: канал → API → NER → маршрутизатор → агент → исполнитель → БД. Синие блоки — наши модели. При низкой уверенности — оператор.')
+
+# ---------------- new slides (appended, reordered later) ----------------
+s7 = header_slide(7, 'Собственные модели и датасет (2/3)')
+picture(s7, D + 'data_ru.png', 0.3, 0.95, 4.55, 3.35)
+rows = [('Модель', 'Архитектура', 'Базовый вариант', 'Метрика'),
+        ('Маршрутизатор', 'Трансформер / BiLSTM с нуля + калибровка', 'TF-IDF + LogReg; правила', 'Macro-F1, ECE'),
+        ('NER', 'BiLSTM-CRF с нуля', 'Regex + словарь', 'F1 сущностей'),
+        ('LLM-агент', 'Qwen3 + QLoRA', 'Qwen3 без дообучения', 'Точность инструмента'),
+        ('Прогноз продаж', 'XGBoost', 'Наивный, сезонный', 'MAE, MASE')]
+tb = s7.shapes.add_table(len(rows), 4, Inches(5.05), Inches(1.0), Inches(4.65), Inches(3.2)).table
+for c, w in enumerate((1.15, 1.45, 1.15, 0.9)): tb.columns[c].width = Inches(w)
+for r, row in enumerate(rows):
+    for c, val in enumerate(row):
+        cell = tb.cell(r, c); cell.text = val
+        para = cell.text_frame.paragraphs[0]; f = para.runs[0].font; f.size = Pt(10); f.name = 'Calibri'; f.bold = r == 0 or c == 0
+        f.color.rgb = WHITE if r == 0 else GRAY
+        cell.fill.solid(); cell.fill.fore_color.rgb = NAVY if r == 0 else (RGBColor(0xEF, 0xF6, 0xFF) if r % 2 else WHITE)
+        cell.margin_left = cell.margin_right = Inches(0.05)
+bar(s7, 4.55, 'Собственный вклад:', 'Каждая модель обучается командой и сравнивается с простой базовой моделью — измеримый результат, а не обёртка над чужим API.')
+notes(s7, 'Датасет: генератор с известной разметкой + открытые корпуса. Ручной тест не участвует в обучении. Четыре модели, у каждой базовый вариант и метрика.')
+
+s8 = header_slide(7, 'Режимы оркестрации и адаптивная политика (3/3)')
+picture(s8, D + 'modes_ru.png', 0.3, 0.92, 5.3, 3.5)
+picture(s8, D + 'policy_ru.png', 5.75, 0.95, 3.95, 1.5)
+card(s8, 5.75, 2.6, 3.95, 1.82, 'Главная метрика — TSR', ['Доля сценариев, где конечное состояние БД совпало с эталоном, нет запрещённых действий и исход (ответ, уточнение, эскалация) верный.', 'Парные сравнения: бутстрэп 95% ДИ, тест Макнемара, поправка Холма.'], size=10.5)
+bar(s8, 4.55, 'Гипотеза:', 'ADAPTIVE с обученным маршрутизатором даёт иной TSR, чем SINGLE и STATIC, при одинаковых LLM, инструментах и бюджетах. Превосходство заранее не утверждается.')
+notes(s8, 'Три режима отличаются только выбором агента. Пороги τ_low и τ_high фиксируются на валидации до основного прогона.')
+
+# ---------------- slide 8 template: results ----------------
+s = S[7]
+set_text(by_id(s, 5), 'Реализованное ядро платформы и слой безопасного исполнения')
+for i in (7, 9): set_text(by_id(s, i), '')
+picture(s, SHOT + 'inbox.png', 0.35, 1.2, 4.5, 2.75)
+picture(s, D + 'execdoc_ru.png', 5.2, 1.2, 4.5, 2.75)
+textbox(s, 0.3, 3.98, 4.6, 0.25, 'Рис. 1. Единая лента обращений из всех каналов (кабинет сотрудника)', size=9.5, italic=True, align=PP_ALIGN.CENTER)
+textbox(s, 5.15, 3.98, 4.6, 0.25, 'Рис. 2. Проверки исполнителя перед любым действием', size=9.5, italic=True, align=PP_ALIGN.CENTER)
+set_text(by_id(s, 12), 'Ядро реализовано и покрыто ~180 автотестами: данные с RLS, 10 инструментов, Business Brain + RAG, кабинет, канал WhatsApp. Ошибка модели ведёт к отказу, а не к неверному заказу.')
+notes(s, 'Показать, что уже работает. Демо: вопрос в WhatsApp → проверка склада → подтверждение YES → заказ. Результаты моделей и эксперимента — после прогонов.')
+
+s10 = header_slide(7, 'Статус работы и план эксперимента')
+picture(s10, D + 'gantt_ru.png', 0.3, 0.95, 5.9, 3.45)
+card(s10, 6.4, 0.95, 3.3, 1.65, 'Готово', ['• Модель данных, RLS, 10 инструментов', '• Business Brain + RAG, Keycloak', '• Кабинет сотрудника, канал WhatsApp', '• Архитектура моделей и протокол'], stripe=RGBColor(0x15, 0x80, 0x3D), size=10)
+card(s10, 6.4, 2.75, 3.3, 1.65, 'Впереди', ['• Датасет и ручной тест (дек–янв)', '• Обучение моделей на Kaggle', '• Оркестратор: 3 режима', '• Эксперимент: март–апрель 2027'], stripe=RED, size=10)
+bar(s10, 4.55, 'Результаты:', 'TSR режимов, прирост от LoRA и MASE прогноза появятся только из журнала эксперимента. Протокол фиксируется до 1 марта 2027 г.')
+notes(s10, 'Честно о статусе: чисел результатов пока нет, они будут только из прогонов. Критический путь: датасет → LoRA → оркестратор → эксперимент.')
+
+# ---------------- slide 9 template: proposals ----------------
+s = S[8]
+items = [('Адаптивный оркестратор', 'Свой маршрутизатор с калиброванной уверенностью решает: направить агенту, уточнить или передать оператору.'),
+         ('Собственные модели', 'Маршрутизатор и NER с нуля, LoRA-адаптер Qwen3 под вызов инструментов, прогноз продаж XGBoost.'),
+         ('Безопасный исполнитель', '10 инструментов: проверка схемы, прав роли, бизнес-правил, подтверждения клиента; транзакция под RLS.'),
+         ('Business Brain и каналы', 'Контекст из БД и документов (RAG); единая лента WhatsApp, Telegram, Instagram и веб-чата.')]
+for k, (a, b) in enumerate(items):
+    set_text(by_id(s, 8 + 7 * k), a); set_text(by_id(s, 10 + 7 * k), b)
+set_text(by_id(s, 32), '💡 Методологическая база: Design Science Research (Hevner), эмпирическая программная инженерия (Wohlin), ISO/IEC 25010, ГОСТ 7.32-2017.')
+notes(s, 'Четыре разработанных решения. Главное — разделение интеллекта и полномочий.')
+
+# ---------------- slide 10 template: effect ----------------
+s = S[9]
+vals = [('🧠', '4', 'собственные модели', 'маршрутизатор, NER, LoRA-адаптер Qwen3, прогноз продаж'),
+        ('🛡', '10', 'проверяемых инструментов', 'ошибка модели не превращается в неверный заказ или резерв'),
+        ('🔒', '0', 'вызовов внешних LLM API', 'данные клиентов остаются под контролем магазина')]
+for k, (ic, v, lab, d) in enumerate(vals):
+    set_text(by_id(s, 6 + 5 * k), ic); set_text(by_id(s, 7 + 5 * k), v); set_text(by_id(s, 8 + 5 * k), lab); set_text(by_id(s, 9 + 5 * k), d)
+set_text(by_id(s, 22), 'Сравнение SINGLE / STATIC / ADAPTIVE на малой открытой модели; маршрутизация и эскалация решаются обученной моделью, а не LLM.')
+set_text(by_id(s, 25), 'Магазин МСБ отвечает клиентам 24/7, безопасно оформляет заказы и получает прогноз спроса без платных API.')
+set_text(by_id(s, 28), 'Запланирована статья по результатам эксперимента (площадка уточняется).')
+notes(s, 'Эффект в числах — только проверяемые факты. Метрики качества (TSR и др.) появятся после эксперимента.')
+
+# ---------------- slide 11 template: conclusions ----------------
+s = S[10]
+concl = ['Выигрыш мультиагентности не гарантирован; сравнения сделаны на больших моделях и английском — выявлен научный пробел.',
+         'Спроектирована архитектура, где интеллект отделён от полномочий: модели предлагают, исполнитель с RLS решает.',
+         'Реализовано ядро платформы: данные, 10 инструментов, Business Brain + RAG, кабинет, канал WhatsApp; ~180 автотестов.',
+         'Разработаны датасет RU/KZ/EN и четыре собственные модели с базовыми вариантами и метриками.',
+         'Определён протокол эксперимента SINGLE / STATIC / ADAPTIVE; результаты — после прогонов (март–апрель 2027).']
+for k, c in enumerate(concl): set_text(by_id(s, 8 + 4 * k), c)
+notes(s, 'Пять выводов. Последний обновить после эксперимента: подтверждена ли гипотеза.')
+
+# ---------------- slide 12 template: thanks ----------------
+s = S[11]
+set_text(by_id(s, 10), 'Благодарим за внимание!')
+set_text(by_id(s, 6), 'Готовы ответить на вопросы комиссии')
+
+# ---------------- remove blank template slide 7 and reorder ----------------
+lst = prs.slides._sldIdLst; ids = list(lst)
+blank = ids[6]
+rId = blank.get('{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id')
+prs.part.drop_rel(rId); lst.remove(blank)
+ids = list(lst)  # 0..10 template (without blank), 11 s7, 12 s8, 13 s10
+order = [0, 1, 2, 3, 4, 5, 11, 12, 6, 13, 7, 8, 9, 10]
+for e in ids: lst.remove(e)
+for i in order: lst.append(ids[i])
+prs.save(OUT)
+import json
+json.dump([NOTES.get(sl.slide_id, '') for sl in prs.slides], open(OUT + '.notes.json', 'w'), ensure_ascii=False)
+print('saved', OUT, len(lst))
