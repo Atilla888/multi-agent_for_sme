@@ -319,13 +319,23 @@ s = S[11]
 set_text(by_id(s, 10), 'Благодарим за внимание!')
 set_text(by_id(s, 6), 'Готовы ответить на вопросы комиссии')
 
+s13 = header_slide(7, 'Как будет выглядеть платформа (макет)')
+picture(s13, D + 'mock_inbox.png', 0.3, 0.95, 5.8, 3.63)
+textbox(s13, 0.3, 4.6, 5.8, 0.25, 'Рис. 3. Входящие: сообщение с двумя задачами разделено между агентами', size=9.5, italic=True, align=PP_ALIGN.CENTER)
+picture(s13, D + 'mock_settings_agents.png', 6.35, 0.95, 3.3, 1.95)
+textbox(s13, 6.3, 2.92, 3.4, 0.25, 'Рис. 4. Настройки: режим работы и модели', size=9.5, italic=True, align=PP_ALIGN.CENTER)
+card(s13, 6.3, 3.25, 3.4, 1.3, 'Что видит владелец', ['• Ответ агента и статус доставки', '• «Запуски»: агент, режим, уверенность', '• «Нужен сотрудник» при низкой уверенности'], size=10)
+textbox(s13, 0.3, 4.95, 9.4, 0.3, 'Макет на демонстрационных данных: ответы агентов сымитированы, обученные модели подключаются после эксперимента.', size=9, italic=True, color=GRAY)
+notes(s13, 'Это макет: интерфейс настоящий, данные демонстрационные, ответы агентов сымитированы. Пример: «Сколько стоит полка из дуба? И где мой заказ 1047?» — Consultant отвечает про товар, Support про заказ, клиент получает один ответ. Справа — где задаётся режим и какие модели используются.')
+
 # ---------------- remove blank template slide 7 and reorder ----------------
 lst = prs.slides._sldIdLst; ids = list(lst)
 blank = ids[6]
 rId = blank.get('{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id')
 prs.part.drop_rel(rId); lst.remove(blank)
 ids = list(lst)  # 0..10 template (without blank), 11 s7, 12 s8, 13 s10, 14 s11
-order = [0, 1, 2, 3, 4, 5, 11, 14, 15, 12, 6, 13, 7, 8, 9, 10]
+ids = list(lst)
+order = [0, 1, 2, 3, 4, 5, 11, 14, 15, 12, 6, 16, 13, 7, 8, 9, 10]
 for e in ids: lst.remove(e)
 for i in order: lst.append(ids[i])
 prs.save(OUT)

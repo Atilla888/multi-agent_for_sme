@@ -26,10 +26,10 @@ export interface IntegrationsScreenModel {
 }
 
 /** Section and field ids double as message keys (administration.settings.sections / .fields). */
-export type SettingsSectionId = "business-context" | "effective-access" | "capability-boundaries";
-export type SettingFieldId = "business-name" | "business-timezone" | "configuration-version" | "identity-provider" | "staff-roles" | "order-update" | "human-resume";
+export type SettingsSectionId = "business-context" | "effective-access" | "agent-mode" | "capability-boundaries";
+export type SettingFieldId = "business-name" | "business-timezone" | "configuration-version" | "identity-provider" | "staff-roles" | "order-update" | "human-resume" | "routing-mode" | "router-model" | "agent-model";
 /** A fixed answer the screen words, e.g. "Blocked by policy". */
-export type SettingAnswer = "single-sign-on" | "blocked-by-policy" | "not-available-yet";
+export type SettingAnswer = "single-sign-on" | "blocked-by-policy" | "not-available-yet" | "adaptive-routing";
 
 /** Record content shown as is (a name, a time zone, a number), a worded answer, or a list of staff roles. */
 export type SettingValue =

@@ -306,6 +306,8 @@ def conversation(conversation_id: UUID, scope: Principal, http: Services) -> Con
                 active_agent=item["active_agent"],
                 outcome=item["reason_code"],
                 handoff_count=item["handoff_count"],
+                mode=item["mode"],
+                routing_confidence=item["routing_confidence"],
                 created_at=item["created_at"],
             )
             for item in runs

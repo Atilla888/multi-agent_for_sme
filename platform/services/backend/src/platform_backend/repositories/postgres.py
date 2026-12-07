@@ -610,7 +610,7 @@ class PostgresRepository:
     def list_conversation_runs(self, conversation_id: UUID, limit: int) -> list[dict[str, Any]]:
         return self._connection.execute(
             "SELECT r.id,r.message_id,r.status,r.active_agent,r.reason_code,r.handoff_count,"
-            "r.execution_metadata,r.created_at FROM agent_runs r "
+            "r.mode,r.routing_confidence,r.execution_metadata,r.created_at FROM agent_runs r "
             "JOIN messages m ON m.business_id=r.business_id AND m.id=r.message_id "
             "WHERE r.business_id=%s AND m.conversation_id=%s "
             "ORDER BY r.created_at DESC LIMIT %s",

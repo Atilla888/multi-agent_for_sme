@@ -46,6 +46,7 @@ export const administration = defineMessages({
       sections: {
         "business-context": { title: "Business", description: "How your business appears across the workspace." },
         "effective-access": { title: "Access", description: "How people sign in and what roles exist." },
+        "agent-mode": { title: "Agents", description: "How messages are distributed among the agents and which models are used." },
         "capability-boundaries": { title: "What is switched off", description: "Features that are blocked or not built yet. They can't be turned on here." },
       },
       fields: {
@@ -56,10 +57,14 @@ export const administration = defineMessages({
         "staff-roles": { label: "Roles", description: "What each person can see is decided by their role." },
         "order-update": { label: "Editing orders", description: "Can't be turned on from Settings." },
         "human-resume": { label: "Resuming paused cases", description: "Planned, not built yet." },
+        "routing-mode": { label: "Operating mode", description: "Single agent, static routing or adaptive routing. Set for the experiment." },
+        "router-model": { label: "Router", description: "Chooses the agent and estimates its confidence." },
+        "agent-model": { label: "Agent model", description: "One fine-tuned model shared by all agents." },
       },
       answers: {
         "single-sign-on": "Company account (single sign-on)",
         "not-available-yet": "Not available yet",
+        "adaptive-routing": "Adaptive routing",
       },
     },
     audit: {
@@ -189,6 +194,7 @@ export const administration = defineMessages({
       sections: {
         "business-context": { title: "Бизнес", description: "Как ваш бизнес отображается в рабочем пространстве." },
         "effective-access": { title: "Доступ", description: "Как сотрудники входят в систему и какие есть роли." },
+        "agent-mode": { title: "Агенты", description: "Как сообщения распределяются между агентами и какие модели используются." },
         "capability-boundaries": { title: "Что отключено", description: "Функции, которые запрещены или ещё не готовы. Включить их здесь нельзя." },
       },
       fields: {
@@ -199,10 +205,14 @@ export const administration = defineMessages({
         "staff-roles": { label: "Роли", description: "Что видит каждый сотрудник, зависит от его роли." },
         "order-update": { label: "Изменение заказов", description: "Нельзя включить в настройках." },
         "human-resume": { label: "Возобновление приостановленных обращений", description: "Запланировано, но ещё не готово." },
+        "routing-mode": { label: "Режим работы", description: "Один агент, статическая или адаптивная маршрутизация. Задаётся для эксперимента." },
+        "router-model": { label: "Маршрутизатор", description: "Выбирает агента и оценивает уверенность." },
+        "agent-model": { label: "Модель агентов", description: "Одна дообученная модель, общая для всех агентов." },
       },
       answers: {
         "single-sign-on": "Учётная запись компании (единый вход)",
         "not-available-yet": "Пока недоступно",
+        "adaptive-routing": "Адаптивная маршрутизация",
       },
     },
     audit: {
@@ -332,6 +342,7 @@ export const administration = defineMessages({
       sections: {
         "business-context": { title: "Бизнес", description: "Бизнесіңіз жұмыс кеңістігінде қалай көрсетіледі." },
         "effective-access": { title: "Қолжетімділік", description: "Адамдар жүйеге қалай кіреді және қандай рөлдер бар." },
+        "agent-mode": { title: "Агенттер", description: "Хабарламалар агенттер арасында қалай бөлінеді және қандай модельдер қолданылады." },
         "capability-boundaries": { title: "Өшірілген мүмкіндіктер", description: "Тыйым салынған немесе әлі жасалмаған мүмкіндіктер. Оларды мұнда қосу мүмкін емес." },
       },
       fields: {
@@ -342,10 +353,14 @@ export const administration = defineMessages({
         "staff-roles": { label: "Рөлдер", description: "Әр адамның не көретіні оның рөліне байланысты." },
         "order-update": { label: "Тапсырыстарды өзгерту", description: "Баптаулардан қосу мүмкін емес." },
         "human-resume": { label: "Тоқтатылған өтініштерді жалғастыру", description: "Жоспарланған, бірақ әлі жасалмаған." },
+        "routing-mode": { label: "Жұмыс режимі", description: "Бір агент, статикалық немесе бейімделген маршруттау. Эксперимент үшін беріледі." },
+        "router-model": { label: "Маршрутизатор", description: "Агентті таңдайды және сенімділікті бағалайды." },
+        "agent-model": { label: "Агенттер моделі", description: "Барлық агенттерге ортақ бір бейімделген модель." },
       },
       answers: {
         "single-sign-on": "Компания есептік жазбасы (бірыңғай кіру)",
         "not-available-yet": "Әзірге қолжетімсіз",
+        "adaptive-routing": "Бейімделген маршруттау",
       },
     },
     audit: {

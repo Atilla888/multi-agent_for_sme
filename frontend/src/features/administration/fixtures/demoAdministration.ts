@@ -17,6 +17,11 @@ export const demoSettings: readonly SettingsSectionView[] = [
     { id: "identity-provider", value: { kind: "answer", answer: "single-sign-on" }, editable: false },
     { id: "staff-roles", value: { kind: "roles", roles: ["OWNER", "OPERATOR", "PLATFORM_ADMIN"] }, editable: false },
   ] },
+  { id: "agent-mode", fields: [
+    { id: "routing-mode", value: { kind: "answer", answer: "adaptive-routing" }, editable: false },
+    { id: "router-model", value: { kind: "text", text: "XLM-RoBERTa base" }, editable: false },
+    { id: "agent-model", value: { kind: "text", text: "Qwen3.5-4B + QLoRA" }, editable: false },
+  ] },
   { id: "capability-boundaries", fields: [
     { id: "order-update", value: { kind: "answer", answer: "blocked-by-policy" }, editable: false },
     { id: "human-resume", value: { kind: "answer", answer: "not-available-yet" }, editable: false },

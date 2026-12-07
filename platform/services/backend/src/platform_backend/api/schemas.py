@@ -141,6 +141,8 @@ class ConversationRunDto(ReadDto):
     active_agent: Literal["Consultant", "Support", "Analytics"] | None
     outcome: str | None
     handoff_count: int
+    mode: Literal["SINGLE", "STATIC_MULTI", "ADAPTIVE_MULTI"]
+    routing_confidence: Literal["HIGH", "MEDIUM", "LOW", "UNKNOWN"]
     created_at: datetime
 
 

@@ -12,7 +12,7 @@ export interface OrderItemDto { id: string; product_id: string; quantity: string
 export interface OrderDto { id: string; customer_id: string; status: "CREATED" | "CONFIRMED" | "NEEDS_ATTENTION"; currency: string; version: number; created_at: string; delivery_reference: string | null; items: OrderItemDto[]; }
 export interface ConversationSummaryDto { id: string; customer_id: string; customer_name: string | null; channel: "TELEGRAM" | "WHATSAPP" | "INSTAGRAM" | "WEB" | null; status: "OPEN" | "ESCALATED" | "CLOSED"; last_message: string | null; last_direction: "INBOUND" | "OUTBOUND" | null; last_at: string | null; run_status: "RUNNING" | "WAITING_HUMAN" | "SUCCEEDED" | "FAILED" | null; active_agent: "Consultant" | "Support" | "Analytics" | null; outcome: string | null; version: number; updated_at: string; }
 export interface ConversationMessageDto { id: string; direction: "INBOUND" | "OUTBOUND"; body: string; status: string; created_at: string; }
-export interface ConversationRunDto { id: string; status: "RUNNING" | "WAITING_HUMAN" | "SUCCEEDED" | "FAILED"; active_agent: "Consultant" | "Support" | "Analytics" | null; outcome: string | null; handoff_count: number; created_at: string; }
+export interface ConversationRunDto { id: string; status: "RUNNING" | "WAITING_HUMAN" | "SUCCEEDED" | "FAILED"; active_agent: "Consultant" | "Support" | "Analytics" | null; outcome: string | null; handoff_count: number; mode: "SINGLE" | "STATIC_MULTI" | "ADAPTIVE_MULTI"; routing_confidence: "HIGH" | "MEDIUM" | "LOW" | "UNKNOWN"; created_at: string; }
 export interface ConversationDetailDto { conversation: ConversationSummaryDto; messages: ConversationMessageDto[]; runs: ConversationRunDto[]; }
 export interface SalesDto { series: { period: string; currency: string; value: string }[]; target_definition: "CONFIRMED_ORDER_UNITS" | "CONFIRMED_ORDER_VALUE"; included_statuses: ["CONFIRMED"]; event_timestamp: "orders.created_at"; cutoff: string; as_of: string; granularity: "DAY" | "WEEK" | "MONTH"; currency_scope: "PER_CURRENCY"; product_id: string | null; }
 
@@ -80,7 +80,7 @@ export function parseConversationDetail(value: unknown): ConversationDetailDto {
   return {
     conversation: parseConversationSummary(v.conversation),
     messages: list(v.messages, 200).map(item => { const m = object(item); return { id: uuid(m.id), direction: literal(m.direction, ["INBOUND", "OUTBOUND"]), body: string(m.body), status: string(m.status), created_at: date(m.created_at) }; }),
-    runs: list(v.runs, 50).map(item => { const r = object(item); return { id: uuid(r.id), status: literal(r.status, runStatuses), active_agent: optional(r.active_agent, (a) => literal(a, agents)), outcome: nullable(r.outcome), handoff_count: count(r.handoff_count), created_at: date(r.created_at) }; }),
+    runs: list(v.runs, 50).map(item => { const r = object(item); return { id: uuid(r.id), status: literal(r.status, runStatuses), active_agent: optional(r.active_agent, (a) => literal(a, agents)), outcome: nullable(r.outcome), handoff_count: count(r.handoff_count), mode: literal(r.mode, ["SINGLE", "STATIC_MULTI", "ADAPTIVE_MULTI"]), routing_confidence: literal(r.routing_confidence, ["HIGH", "MEDIUM", "LOW", "UNKNOWN"]), created_at: date(r.created_at) }; }),
   };
 }
 
