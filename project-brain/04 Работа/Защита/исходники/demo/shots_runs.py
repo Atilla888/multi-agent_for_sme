@@ -25,7 +25,9 @@ run(mid,t,'ADAPTIVE_MULTI','SUCCEEDED','Consultant','HIGH','CLARIFICATION_REQUIR
 msg(cid,integ,'OUTBOUND','Да, настольная лампа Slate есть в наличии, 24 900 ₸ за штуку. Оформить заказ на 2 штуки на сумму 49 800 ₸? Ответьте «да», чтобы подтвердить.',t+m,'DELIVERED')
 m2=msg(cid,integ,'INBOUND','да',t+3*m,'PROCESSED')
 run(m2,t+3*m,'ADAPTIVE_MULTI','SUCCEEDED','Consultant','HIGH','AUTONOMOUS_SUCCESS',tools=('create_order',))
-msg(cid,integ,'OUTBOUND','Заказ ORD-1061 оформлен: 2 × «Настольная лампа Slate», 49 800 ₸. Мы напишем, когда передадим его в доставку.',t+4*m,'DELIVERED')
+msg(cid,integ,'OUTBOUND','Заказ ORD-1061 создан: 2 × «Настольная лампа Slate», 49 800 ₸. Товар зарезервирован за вами на 24 часа. Оплатить можно по ссылке: northhome.kz/pay/ORD-1061. Как только оплата поступит, я пришлю подтверждение.',t+4*m,'DELIVERED')
+# payment webhook (planned FR-PAY-001): the executor marks the order paid, the system notifies the customer
+msg(cid,integ,'OUTBOUND','Оплата 49 800 ₸ по заказу ORD-1061 получена. Заказ передан в сборку, мы напишем, когда он будет отправлен.',t+10*m,'DELIVERED')
 # 2 Daniyar (kk): support
 cid,mid,integ,t=conv('Данияр К.')
 run(mid,t,'ADAPTIVE_MULTI','SUCCEEDED','Support','HIGH','AUTONOMOUS_SUCCESS',tools=('get_order',))
