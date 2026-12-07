@@ -3,8 +3,8 @@ import matplotlib.pyplot as plt
 plt.rcParams['mathtext.fontset']='stix'
 E={
 'tsr': r'$\mathrm{TSR}=\frac{1}{N}\sum_{i=1}^{N}\mathbb{1}\left[s_i^{\mathrm{fin}}|_{K_i}=s_i^{*}|_{K_i}\ \wedge\ A_i\cap F_i=\varnothing\ \wedge\ o_i=o_i^{*}\ \wedge\ c_i=1\right]$',
-'ce': r'$\mathcal{L}_{\mathrm{router}}=-\frac{1}{n}\sum_{j=1}^{n}\log\hat{p}_{y_j}(x_j)$',
-'temp': r'$\hat{p}_k=\frac{\exp(z_k/T)}{\sum_{l=1}^{K}\exp(z_l/T)}$',
+'ce': r'$\mathcal{L}_{\mathrm{router}}=-\frac{1}{n}\sum_{j=1}^{n}\sum_{k=1}^{K}\left[y_{jk}\log\hat{p}_k(x_j)+(1-y_{jk})\log\left(1-\hat{p}_k(x_j)\right)\right]$',
+'temp': r'$\hat{p}_k=\sigma\left(z_k/T\right)=\frac{1}{1+\exp(-z_k/T)}$',
 'ece': r'$\mathrm{ECE}=\sum_{b=1}^{B}\frac{|B_b|}{n}\,\left|\mathrm{acc}(B_b)-\mathrm{conf}(B_b)\right|$',
 'f1': r'$\mathrm{Macro\text{-}F_1}=\frac{1}{K}\sum_{k=1}^{K}\frac{2P_kR_k}{P_k+R_k}$',
 'crf': r'$s(X,y)=\sum_{i=0}^{n}A_{y_i,y_{i+1}}+\sum_{i=1}^{n}P_{i,y_i},\qquad p(y\mid X)=\frac{e^{s(X,y)}}{\sum_{\tilde y}e^{s(X,\tilde y)}}$',

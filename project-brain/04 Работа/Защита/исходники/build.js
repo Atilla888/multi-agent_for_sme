@@ -165,8 +165,8 @@ const assignment = [
   ...['Analysis of the current state and challenges of customer interaction automation and business analytics in Small and Medium-sized Enterprises (SMEs);',
       'Critical literature review of LLM agents and multi-agent systems, request routing and calibration, tool calling and sales forecasting, and identification of the research gap;',
       'Formulation of the research methodology, independent, dependent and controlled variables, hypotheses, dataset design and the size of the evaluation set;',
-      'Design of the platform architecture, the consultant, Analytics and SMM agents, Business Brain, own models (intent router, named entity recogniser, LoRA adapter of Qwen3.5-4B, sales forecasting model), technology stack justification, functional requirements and UML diagrams;',
-      'Implementation of the platform and experimental evaluation of the contribution of the intent router and of LoRA fine-tuning.'].map((x, i) => P(runs(`${i + 1}. ${x}`), { first: 0, left: 360, line: 276 })),
+      'Design of the platform architecture, the router and the Sales, Support, Analytics and SMM agents, Business Brain, own models (router, named entity recogniser, LoRA adapter of Qwen3.5-4B, sales forecasting model), technology stack justification, functional requirements and UML diagrams;',
+      'Implementation of the platform and experimental evaluation of the trained router, of adaptive routing and of agent specialisation.'].map((x, i) => P(runs(`${i + 1}. ${x}`), { first: 0, left: 360, line: 276 })),
   L('**CD containing the digital version of diploma paper and attachments:** explanatory note in PDF/DOCX format, source code of the platform, database migrations, dataset and evaluation scenarios, training notebooks of the models, UML diagrams and the defence presentation.'),
   // consultations
   new Paragraph({ children: [new PageBreak()] }),
