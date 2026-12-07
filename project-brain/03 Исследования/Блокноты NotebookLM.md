@@ -13,7 +13,7 @@ NotebookLM теперь называется Gemini Notebook (notebook.google.co
 
 ## Мультиагентная оркестрация
 
-Ссылка на блокнот: [Диплом: Мультиагентная оркестрация](https://notebook.google.com/notebook/d74942d7-1edf-45d3-a62f-9c09dddac18c) (создан 2026-12-07, 12 источников загружены)
+Ссылка на блокнот: [Диплом: Мультиагентная оркестрация](https://notebook.google.com/notebook/d74942d7-1edf-45d3-a62f-9c09dddac18c) (создан 2026-12-07)
 
 | Карточка | Ссылка для NotebookLM |
 |---|---|
@@ -29,6 +29,8 @@ NotebookLM теперь называется Gemini Notebook (notebook.google.co
 | [[kapoor2024agentsmatter]] | https://arxiv.org/pdf/2407.01502 |
 | [[yao2023react]] | https://arxiv.org/pdf/2210.03629 |
 | [[belcak2025slm]] | https://arxiv.org/pdf/2506.02153 |
+| [[sharma2024smechatbots]] | PDF Exeter не загрузился; загрузить файлом |
+| [[hamada2021kzai]] | http://www.sarjournal.com/content/41/SARJournalMarch2021_34_41.pdf |
 
 Стартовые вопросы:
 
@@ -38,14 +40,14 @@ NotebookLM теперь называется Gemini Notebook (notebook.google.co
 
 ## Маршрутизация и калибровка
 
-Ссылка на блокнот: _добавить после создания_
+Ссылка на блокнот: [Диплом: Маршрутизация и калибровка](https://notebook.google.com/notebook/173ea97d-4661-48cf-8f18-844c33412398) (создан 2026-12-07)
 
 | Карточка | Ссылка для NotebookLM |
 |---|---|
 | [[ong2025routellm]] | https://arxiv.org/pdf/2406.18665 |
 | [[chen2024frugalgpt]] | https://arxiv.org/pdf/2305.05176 |
 | [[varangot2025routingsurvey]] | https://arxiv.org/pdf/2502.00409 |
-| [[guo2017calibration]] | https://proceedings.mlr.press/v70/guo17a.html |
+| [[guo2017calibration]] | https://proceedings.mlr.press/v70/guo17a/guo17a.pdf |
 | [[hendrycks2017baseline]] | https://arxiv.org/pdf/1610.02136 |
 | [[larson2019clinc]] | https://aclanthology.org/D19-1131.pdf |
 
@@ -57,7 +59,7 @@ NotebookLM теперь называется Gemini Notebook (notebook.google.co
 
 ## Вызов инструментов и LoRA
 
-Ссылка на блокнот: _добавить после создания_
+Ссылка на блокнот: [Диплом: Вызов инструментов и LoRA](https://notebook.google.com/notebook/246b5dcc-4a49-46d2-9027-e3aad7b87be5) (создан 2026-12-07)
 
 | Карточка | Ссылка для NotebookLM |
 |---|---|
@@ -80,7 +82,7 @@ NotebookLM теперь называется Gemini Notebook (notebook.google.co
 
 ## NER и данные ru-kk
 
-Ссылка на блокнот: _добавить после создания_
+Ссылка на блокнот: [Диплом: NER и данные ru-kk](https://notebook.google.com/notebook/fd95af85-59cd-4178-b3cb-4e65bb9effae) (создан 2026-12-07)
 
 | Карточка | Ссылка для NotebookLM |
 |---|---|
@@ -90,9 +92,10 @@ NotebookLM теперь называется Gemini Notebook (notebook.google.co
 | [[loukachevitch2021nerel]] | https://aclanthology.org/2021.ranlp-1.100.pdf |
 | [[fitzgerald2023massive]] | https://aclanthology.org/2023.acl-long.235.pdf |
 | [[budzianowski2018multiwoz]] | https://aclanthology.org/D18-1547.pdf |
-| [[rastogi2020sgd]] | https://ojs.aaai.org/index.php/AAAI/article/view/6394 |
+| [[rastogi2020sgd]] | https://arxiv.org/pdf/1909.05855 |
 | [[borisov2025kkru]] | https://aclanthology.org/2025.naacl-srw.7.pdf |
 | [[koto2025sherkala]] | https://arxiv.org/pdf/2503.01493 |
+| [[yeshpanov2024kazsandra]] | https://aclanthology.org/2024.lrec-main.844.pdf |
 | [[bitext_retail]] | https://huggingface.co/datasets/bitext/Bitext-retail-ecommerce-llm-chatbot-training-dataset |
 | [[bitext_support]] | https://huggingface.co/datasets/bitext/Bitext-customer-support-llm-chatbot-training-dataset |
 
@@ -103,7 +106,7 @@ NotebookLM теперь называется Gemini Notebook (notebook.google.co
 
 ## Прогноз продаж и статистика
 
-Ссылка на блокнот: _добавить после создания_
+Ссылка на блокнот: [Диплом: Прогноз продаж и статистика](https://notebook.google.com/notebook/939f9208-fb91-4b35-b6b0-e740cf49f758) (создан 2026-12-07)
 
 | Карточка | Ссылка для NotebookLM |
 |---|---|
@@ -111,13 +114,15 @@ NotebookLM теперь называется Gemini Notebook (notebook.google.co
 | [[holm1979]] | найти PDF вручную |
 | [[efron1993bootstrap]] | найти PDF вручную |
 | [[dror2018hitchhiker]] | https://aclanthology.org/P18-1128.pdf |
-| [[chen2016xgboost]] | найти PDF вручную |
-| [[hyndman2006mase]] | найти PDF вручную |
-| [[makridakis2022m5]] | найти PDF вручную |
+| [[chen2016xgboost]] | https://arxiv.org/pdf/1603.02754 |
+| [[hyndman2006mase]] | https://robjhyndman.com/papers/mase.pdf |
+| [[makridakis2022m5]] | ScienceDirect не загрузился; загрузить PDF файлом |
 
 Стартовые вопросы:
 
 - Почему MASE лучше MAPE для розничных рядов?
 - Какой тест значимости выбрать для парного сравнения успех/неуспех?
+
+Ответы блокнотов на стартовые вопросы: [[03 Исследования/Ответы NotebookLM]].
 
 Связи: [[90 Справочник/Исследовательский процесс]], [[03 Исследования/Датасеты и модели]]

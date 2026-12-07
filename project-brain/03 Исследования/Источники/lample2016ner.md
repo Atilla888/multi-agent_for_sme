@@ -7,7 +7,7 @@ year: 2016
 venue: "Proceedings of NAACL-HLT"
 url: https://aclanthology.org/N16-1030/
 notebooklm: "NER и данные ru-kk"
-status: не прочитан
+status: конспект NotebookLM
 verified: 2026-12-06
 tags: [источник]
 ---
@@ -26,7 +26,9 @@ BiLSTM-CRF для NER (NAACL 2016)
 
 ## Цитаты из NotebookLM
 
-> Вставить ответ или цитату NotebookLM. Указать страницу или раздел источника.
+> CRF-слой моделирует соседние метки совместно, а не независимо: "Instead of modeling tagging decisions independently, we model them jointly".
+>
+> — блокнот «NER и данные ru-kk», вопрос: «Чем хорош BiLSTM-CRF?», 2026-12-07. Перед цитированием в статье сверить с PDF.
 
 ## Мои заметки
 

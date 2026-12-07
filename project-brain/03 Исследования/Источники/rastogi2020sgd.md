@@ -7,7 +7,7 @@ year: 2020
 venue: "Proceedings of the AAAI Conference on Artificial Intelligence"
 url: https://ojs.aaai.org/index.php/AAAI/article/view/6394
 notebooklm: "NER и данные ru-kk"
-status: не прочитан
+status: конспект NotebookLM
 verified: 2026-12-06
 tags: [источник]
 ---
@@ -26,7 +26,9 @@ tags: [источник]
 
 ## Цитаты из NotebookLM
 
-> Вставить ответ или цитату NotebookLM. Указать страницу или раздел источника.
+> Схемы сервисов подаются на вход, предсказания делаются по динамическому набору интентов и слотов: модель обобщается на новые сервисы.
+>
+> — блокнот «NER и данные ru-kk», вопрос: «Целевые диалоги vs Bitext», 2026-12-07. Перед цитированием в статье сверить с PDF.
 
 ## Мои заметки
 

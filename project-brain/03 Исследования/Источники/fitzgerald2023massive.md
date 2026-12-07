@@ -7,7 +7,7 @@ year: 2023
 venue: "Proceedings of the 61st Annual Meeting of the Association for Computational Linguistics (ACL)"
 url: https://aclanthology.org/2023.acl-long.235
 notebooklm: "NER и данные ru-kk"
-status: не прочитан
+status: конспект NotebookLM
 verified: 2026-12-06
 tags: [источник]
 ---
@@ -26,7 +26,9 @@ tags: [источник]
 
 ## Цитаты из NotebookLM
 
-> Вставить ответ или цитату NotebookLM. Указать страницу или раздел источника.
+> Около 19,5 тыс. фраз на язык, 60 намерений, "spanning 51 languages, 18 domains"; есть русский (ru-RU). Казахского в списке языков нет (сверить).
+>
+> — блокнот «NER и данные ru-kk», вопрос: «Открытые данные для намерений», 2026-12-07. Перед цитированием в статье сверить с PDF.
 
 ## Мои заметки
 

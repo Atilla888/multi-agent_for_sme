@@ -8,7 +8,7 @@ venue: "Advances in Neural Information Processing Systems (NeurIPS)"
 url: https://arxiv.org/abs/2305.14314
 pdf: https://arxiv.org/pdf/2305.14314
 notebooklm: "Вызов инструментов и LoRA"
-status: не прочитан
+status: конспект NotebookLM
 verified: 2026-12-06
 tags: [источник]
 ---
@@ -27,7 +27,9 @@ QLoRA, 4-битная квантизация (NeurIPS 2023)
 
 ## Цитаты из NotebookLM
 
-> Вставить ответ или цитату NotebookLM. Указать страницу или раздел источника.
+> 4-битная базовая модель позволяет "finetune a 65B parameter model on a single 48GB GPU". Важны NF4, double quantization, paged optimizers; "using LoRA on all transformer layers is critical".
+>
+> — блокнот «Вызов инструментов и LoRA», вопрос: «Детали дообучения на одной GPU», 2026-12-07. Перед цитированием в статье сверить с PDF.
 
 ## Мои заметки
 

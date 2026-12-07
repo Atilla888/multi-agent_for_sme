@@ -8,7 +8,7 @@ venue: "Advances in Neural Information Processing Systems (NeurIPS)"
 url: https://arxiv.org/abs/2302.04761
 pdf: https://arxiv.org/pdf/2302.04761
 notebooklm: "Вызов инструментов и LoRA"
-status: не прочитан
+status: конспект NotebookLM
 verified: 2026-12-06
 tags: [источник]
 ---
@@ -27,7 +27,9 @@ tags: [источник]
 
 ## Цитаты из NotebookLM
 
-> Вставить ответ или цитату NotebookLM. Указать страницу или раздел источника.
+> Модель сама сэмплирует вызовы API и оставляет те, что помогают: "self-supervised loss to determine which API calls help predict future tokens".
+>
+> — блокнот «Вызов инструментов и LoRA», вопрос: «Как собирают данные для вызова инструментов?», 2026-12-07. Перед цитированием в статье сверить с PDF.
 
 ## Мои заметки
 

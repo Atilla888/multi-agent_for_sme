@@ -7,7 +7,7 @@ year: 2025
 venue: "Proceedings of NAACL 2025 (Volume 4: Student Research Workshop)"
 url: https://aclanthology.org/2025.naacl-srw.7
 notebooklm: "NER и данные ru-kk"
-status: не прочитан
+status: конспект NotebookLM
 verified: 2026-12-06
 tags: [источник]
 ---
@@ -26,7 +26,9 @@ tags: [источник]
 
 ## Цитаты из NotebookLM
 
-> Вставить ответ или цитату NotebookLM. Указать страницу или раздел источника.
+> В речи и соцсетях наблюдается "spontaneous and continuous switching between the Kazakh and Russian".
+>
+> — блокнот «NER и данные ru-kk», вопрос: «Смешение казахского и русского», 2026-12-07. Перед цитированием в статье сверить с PDF.
 
 ## Мои заметки
 

@@ -7,7 +7,7 @@ year: 2006
 venue: "International Journal of Forecasting"
 url: https://doi.org/10.1016/j.ijforecast.2006.03.001
 notebooklm: "Прогноз продаж и статистика"
-status: не прочитан
+status: конспект NotebookLM
 verified: 2026-12-06
 tags: [источник]
 ---
@@ -26,7 +26,9 @@ tags: [источник]
 
 ## Цитаты из NotebookLM
 
-> Вставить ответ или цитату NotebookLM. Указать страницу или раздел источника.
+> MAPE "infinite or undefined if Yt = 0", что типично для розничных рядов. MASE — "scaling the error based on the in-sample MAE" наивного прогноза; для сезонного варианта знаменатель — среднее |Y_t − Y_{t−m}| на обучении.
+>
+> — блокнот «Прогноз продаж и статистика», вопрос: «Почему MASE, а не MAPE?», 2026-12-07. Перед цитированием в статье сверить с PDF.
 
 ## Мои заметки
 
