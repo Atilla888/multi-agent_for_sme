@@ -1,6 +1,8 @@
 // Bibliographic records in the style of GOST 7.1-2003 / GOST 7.0.100-2018 (English-language sources).
 const A = '(accessed: 07.12.2026)';
 module.exports = {
+  stat2025sme: `The main indicators of the number of subjects (as of 1 September 2025) : statistical release / Bureau of National Statistics of the Agency for Strategic Planning and Reforms of the Republic of Kazakhstan. – Astana, 2025. – URL: https://stat.gov.kz/en/industries/business-statistics/stat-org/publications/439183/ ${A}.`,
+  eurostat2026ebusiness: `Larger enterprises used more e-business apps in 2025 : news release / Eurostat. – Luxembourg, 20.05.2026. – Dataset isoc_eb_iip. – URL: https://ec.europa.eu/eurostat/web/products-eurostat-news/w/ddn-20260520-1 ${A}.`,
   borisov2025kkru: `Borisov M., Kozhirbayev Zh., Malykh V. Low-resource Machine Translation for Code-switched Kazakh-Russian Language Pair // Proceedings of the 2025 Conference of the Nations of the Americas Chapter of the Association for Computational Linguistics: Human Language Technologies (Volume 4: Student Research Workshop). – Albuquerque : ACL, 2025. – P. 66–76. – DOI: 10.18653/v1/2025.naacl-srw.7.`,
   sharma2024smechatbots: `Why Do SMEs Adopt Artificial Intelligence-Based Chatbots? / S. Sharma, G. Singh, N. Islam, A. Dhir // IEEE Transactions on Engineering Management. – 2024. – Vol. 71. – P. 1773–1786. – DOI: 10.1109/TEM.2022.3203469.`,
   hamada2021kzai: `Artificial Intelligence to Improve the Business Efficiency and Effectiveness for Enterprises in Kazakhstan / M. Hamada, D. Temirkhanova, D. Serikbay [et al.] // SAR Journal. – 2021. – Vol. 4, No. 1. – P. 34–41. – URL: http://www.sarjournal.com/content/41/SARJournalMarch2021_34_41.pdf ${A}.`,
