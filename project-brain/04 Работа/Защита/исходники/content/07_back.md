@@ -1,4 +1,4 @@
 !pagebreak
-#* LIST OF REFERENCES
+#* REFERENCES
 
 {{REFERENCES}}

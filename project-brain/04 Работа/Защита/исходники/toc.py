@@ -5,7 +5,7 @@ pages = [subprocess.run(['pdftotext', '-f', str(i), '-l', str(i), '-layout', pdf
 norm = lambda s: re.sub(r'\s+', ' ', s).strip().lower()
 pn = [norm(p) for p in pages]
 # skip front matter up to the CONTENTS pages
-start = next(i for i, p in enumerate(pn) if p.startswith('contents')) 
+start = next(i for i, p in enumerate(pn) if p.startswith('content')) 
 # find the first page after contents (contents may span 2 pages): find 'normative references' heading page
 entries = json.load(open('toc_entries.json'))
 res = {}; cur = start + 1

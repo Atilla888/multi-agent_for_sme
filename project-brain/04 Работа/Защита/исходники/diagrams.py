@@ -35,17 +35,17 @@ table.g th{background:#f1f5f9;font-weight:bold}
 
 T = {
  'en': dict(
-  ch="Customer channels", chs="WhatsApp · Telegram · Instagram · Web chat",
+  ch="Customer channels", chs="WhatsApp · Web chat",
   api="API gateway", apis="FastAPI · Keycloak OIDC · RBAC",
   ner="NER", ners="BiLSTM-CRF, trained from scratch",
   router="Agent router", routers="intent + calibrated confidence, from scratch",
-  agents="Sales / Support / Analytics agents", agentss="Qwen3.5-4B + own LoRA adapter → JSON decision",
+  agents="Sales / Support agents", agentss="Qwen3.5-4B + own LoRA adapter → JSON decision",
   exe="Tool executor", exes="10 validated tools · permissions · confirmation",
   db="PostgreSQL + RLS", dbs="catalog, stock, orders",
   brain="Business Brain + RAG", brains="pgvector, MinIO documents",
   fc="Sales forecast", fcs="XGBoost, own model",
   human="Human operator", humans="escalation with context",
-  staff="Staff dashboard", staffs="Next.js · inbox · analytics",
+  staff="Staff dashboard", staffs="Next.js · inbox · owner Analytics assistant",
   lown="Own trained models", lsafe="Deterministic safety layer", lreuse="Existing platform components",
   low="low confidence",
   single="SINGLE", singles="one agent sees all 10 tools",
@@ -64,7 +64,7 @@ T = {
   ok="Effect + audit record", rej="Safe refusal / escalation",
   hist="Order history", feat="Features", feats="lags, rolling means, weekday, holidays, price, promo",
   xgb="XGBoost model", bt="Rolling-origin backtest", bts="vs naive and seasonal naive · MAE, RMSE, MASE",
-  tool="forecast_sales tool", tools2="Analytics agent answers the owner",
+  tool="forecast_sales tool", tools2="Analytics assistant answers the owner",
   stage="Stage", weeks=["Dec","Jan","Feb","Mar","Apr","May"],
   stages=[("0 Agreement with examiners",0,1,'o'),("1 Dataset and hand-written test set",0,4,'b'),("2 Router and NER",3,7,'b'),("3 LLM + LoRA",4,9,'b'),("4 Own orchestrator",6,11,'b'),("5 Experiments (protocol fixed by 1 Mar)",10,15,'r'),("6 Forecast and UI",4,18,'b'),("6b Social channels",7,16,'o'),("7 Explanatory note",2,22,'g'),("8 Defence preparation",20,24,'r')],
   own_t="Own contribution", reuse_t="Reused / open components",
@@ -72,17 +72,17 @@ T = {
   reuses=["Qwen3.5-4B base weights (Apache-2.0)","PostgreSQL, pgvector, Keycloak, MinIO","FastAPI, Next.js, React","bge-small embeddings for RAG","Open datasets (Bitext, MASSIVE, KazNERD…)"],
  ),
  'ru': dict(
-  ch="Каналы клиентов", chs="WhatsApp · Telegram · Instagram · веб-чат",
+  ch="Каналы клиентов", chs="WhatsApp · веб-чат",
   api="API-шлюз", apis="FastAPI · Keycloak OIDC · RBAC",
   ner="NER", ners="BiLSTM-CRF, обучена с нуля",
   router="Маршрутизатор", routers="намерение + калиброванная уверенность",
-  agents="Агенты Sales / Support / Analytics", agentss="Qwen3.5-4B + свой LoRA → решение в JSON",
+  agents="Агенты Sales / Support", agentss="Qwen3.5-4B + свой LoRA → решение в JSON",
   exe="Исполнитель", exes="10 инструментов · права · подтверждение",
   db="PostgreSQL + RLS", dbs="каталог, склад, заказы",
   brain="Business Brain + RAG", brains="pgvector, документы в MinIO",
   fc="Прогноз продаж", fcs="XGBoost, своя модель",
   human="Оператор", humans="эскалация с контекстом",
-  staff="Кабинет сотрудника", staffs="Next.js · входящие · аналитика",
+  staff="Кабинет сотрудника", staffs="Next.js · входящие · ассистент аналитики владельца",
   lown="Свои обученные модели", lsafe="Детерминированный слой безопасности", lreuse="Готовые компоненты платформы",
   low="низкая уверенность",
   single="SINGLE", singles="один агент видит все 10 инструментов",
@@ -101,7 +101,7 @@ T = {
   ok="Действие + запись в аудит", rej="Безопасный отказ / эскалация",
   hist="История заказов", feat="Признаки", feats="лаги, скользящие средние, день недели, праздники, цена",
   xgb="Модель XGBoost", bt="Бэктест скользящим окном", bts="против наивного и сезонно-наивного · MAE, RMSE, MASE",
-  tool="Инструмент forecast_sales", tools2="агент аналитики отвечает владельцу",
+  tool="Инструмент forecast_sales", tools2="ассистент аналитики отвечает владельцу",
   stage="Этап", weeks=["дек","янв","фев","мар","апр","май"],
   stages=[("0 Согласование с экзаменаторами",0,1,'o'),("1 Датасет и ручной тест",0,4,'b'),("2 Маршрутизатор и NER",3,7,'b'),("3 LLM + LoRA",4,9,'b'),("4 Свой оркестратор",6,11,'b'),("5 Эксперименты (протокол к 1 марта)",10,15,'r'),("6 Прогноз и интерфейс",4,18,'b'),("6б Каналы соцсетей",7,16,'o'),("7 Пояснительная записка",2,22,'g'),("8 Подготовка к защите",20,24,'r')],
   own_t="Собственная разработка", reuse_t="Готовые / открытые компоненты",
@@ -144,8 +144,8 @@ def d_modes(L):
                 + box(L['msg'], '', '', 240) + V + inner + V + box(L['llm'], '', '', 240) + V + box(L['tools'], '', 'safe', 240) +
                 f'<div style="font-size:13px;color:#475569;margin-top:4px">{desc}</div></div></div>')
     s = colm(L['single'], L['singles'], box('—', 'no routing' if L is T['en'] else 'без маршрутизации', '', 240))
-    st = colm(L['static'], L['statics'], box(L['rules'], 'Sales | Support | Analytics', '', 240))
-    ad = colm(L['adaptive'], L['adaptives'], box(L['ner'] + ' + ' + L['router'], 'Sales | Support | Analytics | Human', 'own', 240))
+    st = colm(L['static'], L['statics'], box(L['rules'], 'Sales | Support', '', 240))
+    ad = colm(L['adaptive'], L['adaptives'], box(L['ner'] + ' + ' + L['router'], 'Sales | Support | Human', 'own', 240))
     return ('<div class="diagram" id="modes"><div class="row" style="align-items:stretch;gap:16px">' + s + st + ad + '</div>'
             f'<div style="margin-top:10px;font-size:14px;text-align:center;font-weight:bold">{L["same"]}</div></div>')
 

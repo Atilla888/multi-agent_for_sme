@@ -19,7 +19,7 @@ const IMG = {
 };
 const FONT = 'Times New Roman';
 const PT = 28; // 14 pt in half-points
-const TEXTW = 9354; // DXA: 210 - 30 - 15 mm
+const TEXTW = 9638; // DXA: 210 - 30 - 10 mm
 const INDENT = 709; // 1.25 cm
 
 // ---------- parse ----------
@@ -99,14 +99,14 @@ function runs(text, o = {}) {
 const P = (children, o = {}) => new Paragraph({
   children, alignment: o.align || AlignmentType.JUSTIFIED,
   indent: o.noIndent ? undefined : { firstLine: o.first ?? INDENT, left: o.left },
-  spacing: { line: o.line || 360, lineRule: LineRuleType.AUTO, before: o.before || 0, after: o.after || 0 },
+  spacing: { line: o.line || 264, lineRule: LineRuleType.AUTO, before: o.before || 0, after: o.after || 0 },
   keepNext: o.keepNext, keepLines: o.keepLines, heading: o.heading, pageBreakBefore: o.pb, tabStops: o.tabs,
 });
 const T = (text, o = {}) => P(runs(text, o), o);
 
 // ---------- title & assignment ----------
 const center = (text, o = {}) => P([new TextRun({ text, font: FONT, size: PT, bold: o.bold !== false, highlight: o.hl })], { align: AlignmentType.CENTER, noIndent: true, before: o.before, after: o.after, line: 276 });
-const TITLE = "Development of an Intelligent Multi-Agent Platform for Customer Interaction Automation and Business Process Analytics in Small and Medium-Sized Enterprises";
+const TITLE = "Development of an Intelligent Adaptive Multi-Agent Platform for Customer Interaction Automation and Business Analytics in SMEs";
 const titlePage = [
   center('MINISTRY OF SCIENCE AND HIGHER EDUCATION OF THE REPUBLIC OF KAZAKHSTAN', { before: 600 }),
   center('INTERNATIONAL INFORMATION TECHNOLOGY UNIVERSITY', { before: 240 }),
@@ -160,20 +160,19 @@ const assignment = [
   L(`**Diploma project topic:** ${TITLE}`),
   L('Approved by IITU order No. ______ dated «____» ______________ 2026'),
   L('Diploma project submission date: «____» ______________ 2026'),
-  L('**Diploma project initial data:** scientific literature on LLM agents, multi-agent orchestration, intent classification, named entity recognition, parameter-efficient fine-tuning and demand forecasting (2015–2026); benchmarks τ-bench, CRMArena and CRMArena-Pro; open datasets Bitext, MASSIVE, CLINC150, KazNERD, NEREL; retail SME business workflow specifications; documentation of Python, FastAPI, PostgreSQL, pgvector, Keycloak, PyTorch, Hugging Face PEFT and XGBoost.'),
+  L('**Diploma project initial data:** scientific literature on LLM agents, multi-agent orchestration, intent classification, named entity recognition, parameter-efficient fine-tuning and demand forecasting (2015–2026); benchmarks τ-bench, CRMArena and CRMArena-Pro; open datasets Bitext, MASSIVE, CLINC150, KazNERD, NEREL; retail SME business workflow specifications; documentation of Python, FastAPI, PostgreSQL, pgvector, Keycloak, PyTorch, Hugging Face PEFT, Qwen3.5 and XGBoost.'),
   L('**Details of computations and explanations (list of issues due to be addressed):**'),
-  ...['Analysis of customer interaction automation and business analytics in SMEs and review of multi-agent, routing, tool-calling and forecasting approaches; identification of the research gap;',
-      'Requirements specification and design of the platform architecture, data model, business tools, Business Brain and security;',
-      'Construction of a multilingual (Russian, Kazakh, English) annotated dataset and a hand-written test set;',
-      'Development and training of own models: agent router, named entity recogniser, LoRA adapter of an open LLM and sales forecasting model;',
-      'Implementation of the platform and the orchestrator with SINGLE, STATIC and ADAPTIVE modes; controlled experiment and statistical analysis;',
-      'Economic effectiveness of the project.'].map((x, i) => P(runs(`${i + 1}. ${x}`), { first: 0, left: 360, line: 276 })),
+  ...['Analysis of the current state and challenges of customer interaction automation and business analytics in Small and Medium-sized Enterprises (SMEs);',
+      'Critical literature review of single-agent, static and adaptive multi-agent orchestration, request routing, tool calling and sales forecasting, and identification of the research gap;',
+      'Formulation of the research methodology, independent, dependent and controlled variables, hypotheses, dataset design and the size of the evaluation set;',
+      'Design of the platform architecture, Business Brain, own models (agent router, named entity recogniser, LoRA adapter of Qwen3.5-4B, sales forecasting model), technology stack justification, functional requirements and UML diagrams;',
+      'Implementation and experimental evaluation of the platform in the SINGLE, STATIC and ADAPTIVE orchestration modes.'].map((x, i) => P(runs(`${i + 1}. ${x}`), { first: 0, left: 360, line: 276 })),
   L('**CD containing the digital version of diploma paper and attachments:** explanatory note in PDF/DOCX format, source code of the platform, database migrations, dataset and evaluation scenarios, training notebooks of the models, UML diagrams and the defence presentation.'),
   // consultations
   new Paragraph({ children: [new PageBreak()] }),
   center('Consultations on Diploma Project (with related Project Chapters named)', { after: 240 }),
   grid2([['Consultant', 'Name', 'Assignment given (signature, date)', 'Assignment received (signature, date)'],
-         ['Consultant on Economic effectiveness of the project (section 6)', '', '', ''], ['English Language Consultant', '', '', ''], ['Compliance Monitor', '', '', '']],
+         ['Consultant on Economic effectiveness of the project', '', '', ''], ['English Language Consultant', '', '', ''], ['Compliance Monitor', '', '', '']],
         [3000, 2354, 2000, 2000], { head: true }),
   L('Date «____» ______________ 2026', { before: 360 }),
   L(`Research advisor: ${ADV} ______________`, { before: 120 }),
@@ -186,7 +185,7 @@ const assignment = [
   grid2([['No.', 'Assignment', 'Submission date'],
     ['1.', 'Creation of the Diploma Work/Project writing schedule', 'November 1'],
     ['2.', 'Collection, study, processing, analyzing, and generalizing data', 'November – December'],
-    ['3.', 'Drafting and submission to the Research Supervisor (Introduction, Chapters 1–5, Conclusion)', 'January – February'],
+    ['3.', 'Drafting and submission to the Research Supervisor (Introduction, Chapter 1, Chapter 2, Chapter 3, Chapter 4, Conclusion)', 'January – February'],
     ['4.', 'Submission of the Chapter «Economic Effectiveness of the Diploma Work/Project» to the Consultant', 'March 30'],
     ['5.', 'Revision of the Diploma Work/Project with due consideration of the Research Supervisor’s comments', 'March – April'],
     ['6.', 'Submission of the completed Diploma Work/Project to the Research Supervisor', 'April 15'],
@@ -226,7 +225,7 @@ for (const b of blocks) {
       heading: [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3][lvl],
     }));
   } else if (b.t === 'p') { const x = T(b.text, { pb }); if (b.text === '{{REFERENCES}}') x.__isRefs = true; body.push(x); }
-  else if (b.t === 'li') body.push(P([new TextRun({ text: '– ', font: FONT, size: PT }), ...runs(b.text)], {}));
+  else if (b.t === 'li') body.push(P([new TextRun({ text: '•  ', font: FONT, size: PT }), ...runs(b.text)], {}));
   else if (b.t === 'oli') body.push(P([new TextRun({ text: `${b.n}) `, font: FONT, size: PT }), ...runs(b.text)], {}));
   else if (b.t === 'code') {
     for (const c of b.code) body.push(P([new TextRun({ text: c || ' ', font: 'Courier New', size: 20 })], { noIndent: true, left: INDENT, line: 240, align: AlignmentType.LEFT, keepLines: true, keepNext: true }));
@@ -260,13 +259,13 @@ for (const b of blocks) {
 // ---------- references ----------
 const refParas = cites.map((k, i) => P([new TextRun({ text: `${i + 1}. `, font: FONT, size: PT }), new TextRun({ text: REFS[k], font: FONT, size: PT })], {}));
 // ---------- contents ----------
-const tocParas = [P([new TextRun({ text: 'CONTENTS', font: FONT, size: PT, bold: true })], { align: AlignmentType.CENTER, noIndent: true, after: 240, pb: true })];
+const tocParas = [P([new TextRun({ text: 'CONTENT', font: FONT, size: PT, bold: true })], { align: AlignmentType.CENTER, noIndent: true, after: 240, pb: true })];
 for (const e of tocEntries) {
   const pg = TOC[e.text] || '';
   tocParas.push(new Paragraph({
     children: [new TextRun({ text: e.text, font: FONT, size: PT }), new TextRun({ text: `\t${pg}`, font: FONT, size: PT })],
     tabStops: [{ type: TabStopType.RIGHT, position: TEXTW, leader: 'dot' }],
-    indent: { left: e.level * 425, hanging: 0 }, spacing: { line: 360 },
+    indent: { left: e.level * 425, hanging: 0 }, spacing: { line: 264 },
   }));
 }
 
@@ -284,7 +283,7 @@ const doc = new Document({
     ],
   },
   sections: [{
-    properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1134, bottom: 1134, left: 1701, right: 850, footer: 567 } }, titlePage: true },
+    properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1134, bottom: 1134, left: 1701, right: 567, footer: 567 } }, titlePage: true },
     footers: {
       first: new Footer({ children: [new Paragraph('')] }),
       default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ children: [PageNumber.CURRENT], font: FONT, size: PT })] })] }),
