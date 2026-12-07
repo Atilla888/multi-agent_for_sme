@@ -7,7 +7,7 @@
 
 Үш зерттеу сұрағы қойылды: шағын оқытылған маршрутизатор орыс, қазақ және ағылшын хабарламаларын промпт арқылы басқарылатын Qwen3.5-4B маршрутизаторы сияқты дәл бөле ала ма және қандай кідіріспен (RQ1); сенімділікке негізделген бейімделген маршруттау тұрақты маршруттаумен салыстырғанда тапсырманы сәтті орындау үлесін (TSR) арттыра ма (RQ2); маршрутизатордың артындағы мамандандырылған агенттер барлық құралдары бар бір агенттен жақсы жұмыс істей ме (RQ3). SINGLE, STATIC және ADAPTIVE конфигурациялары қолмен жазылған 230–300 сценарийде салыстырылады; сценарийлер саны Макнемар критерийі үшін қуат талдауымен негізделген.
 
-Жұмыста пәндік саланы талдау, байланысты зерттеулерге шолу және ғылыми олқылық, зерттеу әдістемесі, платформа архитектурасы, технологиялық стекті негіздеу, талаптар және UML-модельдер берілген. Платформаның іске асырылған бөлігі, тесттердің нәтижелері және эксперимент стендінің дайындығы сипатталған.
+Жұмыста пәндік саланы талдау, байланысты зерттеулерге шолу және ғылыми олқылық, зерттеу әдістемесі, платформа архитектурасы, технологиялық стекті негіздеу, талаптар және UML-модельдер берілген. Платформаның іске асырылған бөлігі және тесттердің нәтижелері сипатталған.
 
 Түсіндірме жазба {{PAGES}} беттен тұрады, оның ішінде суреттер — {{FIGS}}, кестелер — {{TABS}}, формулалар — {{EQS}}, дереккөздер — {{REFS}}.
 
@@ -22,7 +22,7 @@ The intelligent core of the platform is designed around the team's own models: a
 
 Three research questions are posed: whether a small trained router distributes Russian, Kazakh and English messages as accurately as Qwen3.5-4B used as a router with a prompt, and with what latency (RQ1); whether confidence-based adaptive routing increases the task success rate (TSR) compared with static routing (RQ2); and whether specialised agents behind the router perform better than one agent with all tools (RQ3). The configurations SINGLE, STATIC and ADAPTIVE are compared on 230–300 hand-written scenarios, a number justified by a power analysis for McNemar's test.
 
-The work presents the analysis of the subject area, the review of related research and the research gap, the research methodology, the architecture of the platform, the justification of the technology stack, and the requirements with the UML models. It then describes the implemented part of the platform, the results of the test suite and the readiness of the experimental bench.
+The work presents the analysis of the subject area, the review of related research and the research gap, the research methodology, the architecture of the platform, the justification of the technology stack, and the requirements with the UML models. It then describes the implemented part of the platform and the results of the test suite.
 
 The explanatory note contains {{PAGES}} pages, {{FIGS}} figures, {{TABS}} tables, {{EQS}} formulas and {{REFS}} references.
 
@@ -37,7 +37,7 @@ The explanatory note contains {{PAGES}} pages, {{FIGS}} figures, {{TABS}} tables
 
 Поставлены три исследовательских вопроса: распределяет ли малый обученный маршрутизатор сообщения на русском, казахском и английском так же точно, как Qwen3.5-4B в роли маршрутизатора с промптом, и с какой задержкой (RQ1); повышает ли адаптивная маршрутизация по уверенности долю успешно выполненных задач (TSR) по сравнению со статической (RQ2); работают ли специализированные агенты за маршрутизатором лучше, чем один агент со всеми инструментами (RQ3). Конфигурации SINGLE, STATIC и ADAPTIVE сравниваются на 230–300 сценариях, написанных вручную; их число обосновано анализом мощности для критерия Макнемара.
 
-В работе представлены анализ предметной области, обзор связанных исследований и научный пробел, методология исследования, архитектура платформы, обоснование технологического стека, требования и UML-модели. Далее описаны реализованная часть платформы, результаты тестов и готовность экспериментального стенда.
+В работе представлены анализ предметной области, обзор связанных исследований и научный пробел, методология исследования, архитектура платформы, обоснование технологического стека, требования и UML-модели. Далее описаны реализованная часть платформы и результаты тестов.
 
 Пояснительная записка содержит {{PAGES}} страниц, рисунков — {{FIGS}}, таблиц — {{TABS}}, формул — {{EQS}}, источников — {{REFS}}.
 
