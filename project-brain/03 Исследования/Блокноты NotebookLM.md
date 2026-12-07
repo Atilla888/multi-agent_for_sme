@@ -1,0 +1,123 @@
+---
+title: "Блокноты NotebookLM"
+updated: 2026-12-07
+status: snapshot
+tags: [notebooklm]
+---
+
+# Блокноты NotebookLM
+
+Один блокнот на тему. Источник попадает в блокнот по полю `notebooklm` своей карточки. Как работать с блокнотами: [[90 Справочник/Исследовательский процесс]].
+
+Ссылки на PDF можно вставлять в NotebookLM как «Сайт» (Website). Если NotebookLM не читает ссылку, скачайте PDF и загрузите файлом.
+
+## Мультиагентная оркестрация
+
+Ссылка на блокнот: _добавить после создания_
+
+| Карточка | Ссылка для NotebookLM |
+|---|---|
+| [[wu2023autogen]] | https://arxiv.org/pdf/2308.08155 |
+| [[hong2024metagpt]] | https://arxiv.org/pdf/2308.00352 |
+| [[li2023camel]] | https://arxiv.org/pdf/2303.17760 |
+| [[wang2023agentsurvey]] | https://arxiv.org/pdf/2308.11432 |
+| [[guo2024massurvey]] | https://www.ijcai.org/proceedings/2024/890 |
+| [[wang2024rethinking]] | https://aclanthology.org/2024.acl-long.331.pdf |
+| [[li2024moreagents]] | https://arxiv.org/pdf/2402.05120 |
+| [[gao2025singleormulti]] | https://arxiv.org/pdf/2505.18286 |
+| [[cemri2025mast]] | https://arxiv.org/pdf/2503.13657 |
+| [[kapoor2024agentsmatter]] | https://arxiv.org/pdf/2407.01502 |
+| [[yao2023react]] | https://arxiv.org/pdf/2210.03629 |
+| [[belcak2025slm]] | https://arxiv.org/pdf/2506.02153 |
+
+Стартовые вопросы:
+
+- Где авторы спорят о том, выгодна ли мультиагентность по сравнению с одним агентом?
+- Какие типы отказов мультиагентных систем описаны и как их распознать в логах?
+- При каких условиях гибридная маршрутизация между одним и несколькими агентами лучше?
+
+## Маршрутизация и калибровка
+
+Ссылка на блокнот: _добавить после создания_
+
+| Карточка | Ссылка для NotebookLM |
+|---|---|
+| [[ong2025routellm]] | https://arxiv.org/pdf/2406.18665 |
+| [[chen2024frugalgpt]] | https://arxiv.org/pdf/2305.05176 |
+| [[varangot2025routingsurvey]] | https://arxiv.org/pdf/2502.00409 |
+| [[guo2017calibration]] | https://proceedings.mlr.press/v70/guo17a.html |
+| [[hendrycks2017baseline]] | https://arxiv.org/pdf/1610.02136 |
+| [[larson2019clinc]] | https://aclanthology.org/D19-1131.pdf |
+
+Стартовые вопросы:
+
+- Чем роутинг по цене отличается от роутинга по задаче?
+- Как измерить и улучшить калибровку классификатора (ECE, temperature scaling)?
+- Как обрабатывают запросы вне домена?
+
+## Вызов инструментов и LoRA
+
+Ссылка на блокнот: _добавить после создания_
+
+| Карточка | Ссылка для NotebookLM |
+|---|---|
+| [[schick2023toolformer]] | https://arxiv.org/pdf/2302.04761 |
+| [[patil2024gorilla]] | https://arxiv.org/pdf/2305.15334 |
+| [[qin2024toolllm]] | https://arxiv.org/pdf/2307.16789 |
+| [[yao2024taubench]] | https://arxiv.org/pdf/2406.12045 |
+| [[patil2025bfcl]] | https://proceedings.mlr.press/v267/patil25a.html |
+| [[wang2025ecombench]] | https://arxiv.org/pdf/2507.05639 |
+| [[hu2022lora]] | https://arxiv.org/pdf/2106.09685 |
+| [[dettmers2023qlora]] | https://arxiv.org/pdf/2305.14314 |
+| [[qwen3]] | https://arxiv.org/pdf/2505.09388 |
+| [[vaswani2017attention]] | https://arxiv.org/pdf/1706.03762 |
+
+Стартовые вопросы:
+
+- Как собирают обучающие данные для вызова инструментов?
+- Какие метрики используют для оценки вызова функций?
+- Какие гиперпараметры LoRA/QLoRA рекомендуют для малых моделей?
+
+## NER и данные ru-kk
+
+Ссылка на блокнот: _добавить после создания_
+
+| Карточка | Ссылка для NotebookLM |
+|---|---|
+| [[lample2016ner]] | https://aclanthology.org/N16-1030.pdf |
+| [[huang2015bilstmcrf]] | https://arxiv.org/pdf/1508.01991 |
+| [[yeshpanov2022kaznerd]] | https://aclanthology.org/2022.lrec-1.44.pdf |
+| [[loukachevitch2021nerel]] | https://aclanthology.org/2021.ranlp-1.100.pdf |
+| [[fitzgerald2023massive]] | https://aclanthology.org/2023.acl-long.235.pdf |
+| [[budzianowski2018multiwoz]] | https://aclanthology.org/D18-1547.pdf |
+| [[rastogi2020sgd]] | https://ojs.aaai.org/index.php/AAAI/article/view/6394 |
+| [[borisov2025kkru]] | https://aclanthology.org/2025.naacl-srw.7.pdf |
+| [[koto2025sherkala]] | https://arxiv.org/pdf/2503.01493 |
+| [[bitext_retail]] | https://huggingface.co/datasets/bitext/Bitext-retail-ecommerce-llm-chatbot-training-dataset |
+| [[bitext_support]] | https://huggingface.co/datasets/bitext/Bitext-customer-support-llm-chatbot-training-dataset |
+
+Стартовые вопросы:
+
+- Какие открытые данные есть для русского и казахского NER и намерений?
+- Как работать со смешением казахского и русского?
+
+## Прогноз продаж и статистика
+
+Ссылка на блокнот: _добавить после создания_
+
+| Карточка | Ссылка для NotebookLM |
+|---|---|
+| [[mcnemar1947]] | найти PDF вручную |
+| [[holm1979]] | найти PDF вручную |
+| [[efron1993bootstrap]] | найти PDF вручную |
+| [[dror2018hitchhiker]] | https://aclanthology.org/P18-1128.pdf |
+| [[chen2016xgboost]] | найти PDF вручную |
+| [[hyndman2006mase]] | найти PDF вручную |
+| [[makridakis2022m5]] | найти PDF вручную |
+
+Стартовые вопросы:
+
+- Почему MASE лучше MAPE для розничных рядов?
+- Какой тест значимости выбрать для парного сравнения успех/неуспех?
+
+Связи: [[90 Справочник/Исследовательский процесс]], [[03 Исследования/Датасеты и модели]]
