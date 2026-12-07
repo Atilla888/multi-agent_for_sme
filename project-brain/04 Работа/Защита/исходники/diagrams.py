@@ -38,74 +38,76 @@ T = {
   ch="Customer channels", chs="WhatsApp · Web chat",
   api="API gateway", apis="FastAPI · Keycloak OIDC · RBAC",
   ner="NER", ners="BiLSTM-CRF, trained from scratch",
-  router="Agent router", routers="agent class + calibrated confidence, from scratch",
-  agents="Sales / Support agents", agentss="Qwen3.5-4B + own LoRA adapter → JSON decision",
-  exe="Tool executor", exes="10 validated tools · permissions · confirmation",
-  db="PostgreSQL + RLS", dbs="catalog, stock, orders",
+  router="Intent router", routers="intent class + calibrated confidence; selects the tools",
+  agents="Consultant agent", agentss="Qwen3.5-4B + own LoRA adapter → JSON decision",
+  exe="Tool executor", exes="validated tools · permissions · confirmation",
+  db="PostgreSQL + RLS", dbs="catalogue, stock, orders",
   brain="Business Brain + RAG", brains="pgvector, MinIO documents",
   fc="Sales forecast", fcs="XGBoost, own model",
-  human="Human operator", humans="escalation with context",
-  staff="Staff dashboard", staffs="Next.js · inbox · owner Analytics assistant",
+  human="Human operator", humans="handoff with context",
+  staff="Staff dashboard", staffs="Next.js · inbox · Analytics and SMM agents",
   lown="Own trained models", lsafe="Deterministic safety layer", lreuse="Existing platform components",
-  low="low confidence",
+  low="low confidence or complaint",
   single="SINGLE", singles="one agent sees all 8 customer tools",
   static="STATIC", statics="keyword rules choose the agent once",
   adaptive="ADAPTIVE", adaptives="trained router + clarify / hand off / escalate",
   msg="Customer message", llm="Same LLM", tools="Same executor and tools",
   rules="Rules / regex", same="Identical scenarios, data, tools and budgets → TSR, tool accuracy, escalation accuracy",
   conf="Calibrated router confidence p̂", route="Route to agent", clar="Ask a clarifying question (≤ m times)", esc="Escalate to operator",
-  src="Shop catalog, orders, policies", gen="Dialogue generator", gens="templates · paraphrases · typos · RU/KZ mix",
+  src="Catalogue, orders, policies", gen="Dialogue generator", gens="templates · paraphrases · typos · RU/KZ mix",
   open_="Open datasets", opens="Bitext, MASSIVE-ru, CLINC150 OOS, KazNERD, NEREL",
-  corpus="Annotated corpus", corpuss="intent · entities · agent · tool call", split="train / validation",
+  corpus="Annotated corpus", corpuss="intent · entities · tool call", split="train / validation",
   test="Hand-written test set", tests="300–500 utterances, native-speaker check, never used in training",
+  cfg1="C1 · base model", cfg1s="Qwen sees all customer tools and decides itself", cfg2="C2 · router + base model", cfg2s="handoff or tools of the predicted intent", cfg3="C3 · router + fine-tuned model", cfg3s="as C2, with the own LoRA adapter", nor="NER only, no router", basem="Qwen3.5-4B (base)", ftm="Qwen3.5-4B + LoRA", allt="all customer tools", subt="tools of the intent", samec="Same scenarios, prompt policy, executor, NER context and budgets → TSR, tool accuracy, handoff correctness, errors, latency", hand="Hand off to a person", handc="p̂ < τ or class ∈ {Complaint, Human}", model="Model with the tools of the class", modelc="p̂ ≥ τ, class ∈ {Order, Product info, Order status}", conv="Customer conversations", convs="consultant agent · WhatsApp, web chat", sig="Demand signals", sigs="intents · repeated questions · requests for missing products (aggregates, no personal data)", ana="Analytics agent", anas="trends, sales report, forecast", smm="SMM agent", smms="drafts of posts and promotions", own2="Owner", own2s="reviews and decides what to publish",
   m1="Router", m2="NER", m3="LoRA SFT", m4="Evaluation scenarios",
   prop="Agent proposes", props="JSON decision: tool + arguments + confidence",
   c1="Schema check", c2="Role may use tool?", c3="Argument validation", c4="Business rules & state", c5="Customer confirmation (writes)", c6="Idempotent transaction under RLS",
   ok="Effect + audit record", rej="Safe refusal / escalation",
   hist="Order history", feat="Features", feats="lags, rolling means, weekday, holidays, price, promo",
   xgb="XGBoost model", bt="Rolling-origin backtest", bts="vs naive and seasonal naive · MAE, RMSE, MASE",
-  tool="forecast_sales tool", tools2="Analytics assistant answers the owner",
+  tool="forecast_sales tool", tools2="Analytics agent answers the owner",
   stage="Stage", weeks=["Dec","Jan","Feb","Mar","Apr","May"],
-  stages=[("0 Agreement with examiners",0,1,'o'),("1 Dataset and hand-written test set",0,4,'b'),("2 Router and NER",3,7,'b'),("3 LLM + LoRA",4,9,'b'),("4 Own orchestrator",6,11,'b'),("5 Experiments (protocol fixed by 1 Mar)",10,15,'r'),("6 Forecast and UI",4,18,'b'),("6b Social channels",7,16,'o'),("7 Explanatory note",2,22,'g'),("8 Defence preparation",20,24,'r')],
+  stages=[("0 Agreement with examiners",0,1,'o'),("1 Dataset and hand-written test set",0,4,'b'),("2 Router and NER",3,7,'b'),("3 LLM + LoRA",4,9,'b'),("4 Router integration and agents",6,11,'b'),("5 Experiments (protocol fixed by 1 Mar)",10,15,'r'),("6 Forecast and UI",4,18,'b'),("6b SMM agent and demand insights",7,16,'o'),("7 Explanatory note",2,22,'g'),("8 Defence preparation",20,24,'r')],
   own_t="Own contribution", reuse_t="Reused / open components",
-  owns=["Retail dialogue dataset RU/KZ/EN + hand-written test set","Agent router trained from scratch + calibration","NER (BiLSTM-CRF) trained from scratch","LoRA adapter for Qwen3.5 on own tool-calling data","Sales forecast model (XGBoost) + backtest","Orchestrator with SINGLE / STATIC / ADAPTIVE modes","Controlled experiment and statistics"],
+  owns=["Dialogue dataset RU/KZ/EN + hand-written test set","Intent router (fine-tuned encoder) + calibration","NER (BiLSTM-CRF) trained from scratch","LoRA adapter for Qwen3.5 on own tool-calling data","Sales forecast model (XGBoost) + backtest","Consultant, Analytics and SMM agents linked through shared data","Controlled experiment and statistics"],
   reuses=["Qwen3.5-4B base weights (Apache-2.0)","PostgreSQL, pgvector, Keycloak, MinIO","FastAPI, Next.js, React","bge-small embeddings for RAG","Open datasets (Bitext, MASSIVE, KazNERD…)"],
  ),
  'ru': dict(
   ch="Каналы клиентов", chs="WhatsApp · веб-чат",
   api="API-шлюз", apis="FastAPI · Keycloak OIDC · RBAC",
   ner="NER", ners="BiLSTM-CRF, обучена с нуля",
-  router="Маршрутизатор", routers="класс агента + калиброванная уверенность",
-  agents="Агенты Sales / Support", agentss="Qwen3.5-4B + свой LoRA → решение в JSON",
-  exe="Исполнитель", exes="10 инструментов · права · подтверждение",
+  router="Маршрутизатор намерений", routers="класс намерения + калиброванная уверенность; выбор инструментов",
+  agents="Агент-консультант", agentss="Qwen3.5-4B + свой LoRA → решение в JSON",
+  exe="Исполнитель", exes="инструменты · права · подтверждение",
   db="PostgreSQL + RLS", dbs="каталог, склад, заказы",
   brain="Business Brain + RAG", brains="pgvector, документы в MinIO",
   fc="Прогноз продаж", fcs="XGBoost, своя модель",
-  human="Оператор", humans="эскалация с контекстом",
-  staff="Кабинет сотрудника", staffs="Next.js · входящие · ассистент аналитики владельца",
+  human="Оператор", humans="передача с контекстом",
+  staff="Кабинет сотрудника", staffs="Next.js · входящие · агенты Analytics и SMM",
   lown="Свои обученные модели", lsafe="Детерминированный слой безопасности", lreuse="Готовые компоненты платформы",
-  low="низкая уверенность",
+  low="низкая уверенность или жалоба",
   single="SINGLE", singles="один агент видит все 8 клиентских инструментов",
   static="STATIC", statics="правила выбирают агента один раз",
   adaptive="ADAPTIVE", adaptives="обученный маршрутизатор + уточнение / смена агента / эскалация",
   msg="Сообщение клиента", llm="Та же LLM", tools="Тот же исполнитель и инструменты",
   rules="Правила / regex", same="Одинаковые сценарии, данные, инструменты и бюджеты → TSR, точность инструментов, эскалаций",
   conf="Калиброванная уверенность p̂", route="Направить агенту", clar="Уточнить вопрос (≤ m раз)", esc="Передать оператору",
-  src="Каталог, заказы, правила магазина", gen="Генератор диалогов", gens="шаблоны · перефразы · опечатки · RU/KZ",
+  src="Каталог, заказы, правила", gen="Генератор диалогов", gens="шаблоны · перефразы · опечатки · RU/KZ",
   open_="Открытые датасеты", opens="Bitext, MASSIVE-ru, CLINC150, KazNERD, NEREL",
-  corpus="Размеченный корпус", corpuss="намерение · сущности · агент · вызов", split="train / validation",
+  corpus="Размеченный корпус", corpuss="намерение · сущности · вызов", split="train / validation",
   test="Ручной тестовый набор", tests="300–500 реплик, проверка носителем, в обучении не участвует",
+  cfg1="C1 · базовая модель", cfg1s="Qwen видит все клиентские инструменты и решает сама", cfg2="C2 · маршрутизатор + базовая модель", cfg2s="передача человеку или инструменты намерения", cfg3="C3 · маршрутизатор + дообученная модель", cfg3s="как C2, со своим LoRA-адаптером", nor="только NER, без маршрутизатора", basem="Qwen3.5-4B (базовая)", ftm="Qwen3.5-4B + LoRA", allt="все клиентские инструменты", subt="инструменты намерения", samec="Одинаковые сценарии, политика промпта, исполнитель, NER и бюджеты → TSR, точность инструментов, передачи, ошибки, задержка", hand="Передать человеку", handc="p̂ < τ или класс ∈ {Жалоба, Человек}", model="Модель с инструментами класса", modelc="p̂ ≥ τ, класс ∈ {Заказ, Информация о товаре, Статус заказа}", conv="Диалоги с клиентами", convs="агент-консультант · WhatsApp, веб-чат", sig="Сигналы спроса", sigs="намерения · частые вопросы · запросы отсутствующих товаров (агрегаты, без персональных данных)", ana="Агент Analytics", anas="тренды, отчёт о продажах, прогноз", smm="Агент SMM", smms="черновики постов и акций", own2="Владелец", own2s="проверяет и решает, что публиковать",
   m1="Маршрутизатор", m2="NER", m3="LoRA SFT", m4="Сценарии оценки",
   prop="Агент предлагает", props="JSON: инструмент + аргументы + уверенность",
   c1="Проверка схемы", c2="Роли разрешён инструмент?", c3="Валидация аргументов", c4="Бизнес-правила и состояние", c5="Подтверждение клиента", c6="Идемпотентная транзакция с RLS",
   ok="Действие + запись в аудит", rej="Безопасный отказ / эскалация",
   hist="История заказов", feat="Признаки", feats="лаги, скользящие средние, день недели, праздники, цена",
   xgb="Модель XGBoost", bt="Бэктест скользящим окном", bts="против наивного и сезонно-наивного · MAE, RMSE, MASE",
-  tool="Инструмент forecast_sales", tools2="ассистент аналитики отвечает владельцу",
+  tool="Инструмент forecast_sales", tools2="агент Analytics отвечает владельцу",
   stage="Этап", weeks=["дек","янв","фев","мар","апр","май"],
-  stages=[("0 Согласование с экзаменаторами",0,1,'o'),("1 Датасет и ручной тест",0,4,'b'),("2 Маршрутизатор и NER",3,7,'b'),("3 LLM + LoRA",4,9,'b'),("4 Свой оркестратор",6,11,'b'),("5 Эксперименты (протокол к 1 марта)",10,15,'r'),("6 Прогноз и интерфейс",4,18,'b'),("6б Каналы соцсетей",7,16,'o'),("7 Пояснительная записка",2,22,'g'),("8 Подготовка к защите",20,24,'r')],
+  stages=[("0 Согласование с экзаменаторами",0,1,'o'),("1 Датасет и ручной тест",0,4,'b'),("2 Маршрутизатор и NER",3,7,'b'),("3 LLM + LoRA",4,9,'b'),("4 Маршрутизатор и агенты",6,11,'b'),("5 Эксперименты (протокол к 1 марта)",10,15,'r'),("6 Прогноз и интерфейс",4,18,'b'),("6б Агент SMM и сигналы спроса",7,16,'o'),("7 Пояснительная записка",2,22,'g'),("8 Подготовка к защите",20,24,'r')],
   own_t="Собственная разработка", reuse_t="Готовые / открытые компоненты",
-  owns=["Датасет диалогов ритейла RU/KZ/EN + ручной тест","Маршрутизатор агентов с нуля + калибровка","NER (BiLSTM-CRF) с нуля","LoRA-адаптер Qwen3.5 на своих вызовах инструментов","Модель прогноза продаж (XGBoost) + бэктест","Оркестратор: SINGLE / STATIC / ADAPTIVE","Контролируемый эксперимент и статистика"],
+  owns=["Датасет диалогов RU/KZ/EN + ручной тест","Маршрутизатор намерений (дообученный энкодер) + калибровка","NER (BiLSTM-CRF) с нуля","LoRA-адаптер Qwen3.5 на своих вызовах инструментов","Модель прогноза продаж (XGBoost) + бэктест","Агенты: консультант, Analytics, SMM — через общие данные","Контролируемый эксперимент и статистика"],
   reuses=["Базовые веса Qwen3.5-4B (Apache-2.0)","PostgreSQL, pgvector, Keycloak, MinIO","FastAPI, Next.js, React","Эмбеддинги bge-small для RAG","Открытые датасеты (Bitext, MASSIVE, KazNERD…)"],
  ),
 }
@@ -121,6 +123,10 @@ def legend(L):
     return (f'<div class="legend"><span><span class="sw" style="border-color:#1d4ed8;background:#dbeafe"></span>{L["lown"]}</span>'
             f'<span><span class="sw" style="border-color:#15803d;background:#dcfce7"></span>{L["lsafe"]}</span>'
             f'<span><span class="sw" style="border-color:#64748b;background:#f8fafc"></span>{L["lreuse"]}</span></div>')
+
+def grid(rows, cols):
+    cells = ''.join(f'<div style="display:flex;justify-content:center;align-items:center">{c}</div>' for r in rows for c in r)
+    return f'<div style="display:grid;grid-template-columns:{cols};gap:6px 6px;align-items:center">{cells}</div>'
 
 def d_arch(L):
     top = '<div class="row">' + box(L['ch'], L['chs'], w=170) + A + box(L['api'], L['apis'], w=150) + A + \
@@ -158,6 +164,30 @@ def d_policy(L):
             f'<div style="flex:3">{box(L["clar"], "τ<sub>low</sub> ≤ p̂ < τ<sub>high</sub>", "warn")}</div>'
             f'<div style="flex:4">{box(L["route"], "p̂ ≥ τ<sub>high</sub> → argmax<sub>k</sub> p̂<sub>k</sub>", "own")}</div></div>')
     return f'<div class="diagram" id="policy"><div class="title">{L["conf"]}</div>' + bar + acts + '</div>'
+
+def d_configs(L):
+    def colm(name, desc, inner, model, tools, cls=''):
+        return (f'<div class="group" style="width:250px"><div class="glabel">{name}</div><div class="col" style="align-items:center">'
+                + box(L['msg'], '', '', 220) + V + inner + V + box(model, tools, cls, 220) + V + box(L['exe'], '', 'safe', 220) +
+                f'<div style="font-size:13px;color:#475569;margin-top:4px;text-align:center">{desc}</div></div></div>')
+    c1 = colm(L['cfg1'], L['cfg1s'], box(L['ner'], L['nor'], 'own', 220), L['basem'], L['allt'])
+    c2 = colm(L['cfg2'], L['cfg2s'], box(L['ner'] + ' + ' + L['router'], L['hand'] + ' / ' + L['subt'], 'own', 220), L['basem'], L['subt'])
+    c3 = colm(L['cfg3'], L['cfg3s'], box(L['ner'] + ' + ' + L['router'], L['hand'] + ' / ' + L['subt'], 'own', 220), L['ftm'], L['subt'], 'own')
+    return ('<div class="diagram" id="configs"><div class="row" style="align-items:stretch;gap:12px">' + c1 + c2 + c3 + '</div>'
+            f'<div style="margin-top:10px;font-size:13.5px;text-align:center;font-weight:bold;width:780px">{L["samec"]}</div></div>')
+
+def d_rule(L):
+    return (f'<div class="diagram" id="rule"><div class="title">{L["conf"]}</div><div class="row" style="gap:14px">'
+            + box(L['hand'], L['handc'], 'red', 330) + box(L['model'], L['modelc'], 'own', 330) + '</div></div>')
+
+def d_loop(L):
+    E=''
+    rows=[[box(L['conv'],L['convs'],'own',250),A,box(L['sig'],L['sigs'],'data',300)],
+          [E,E,V],
+          [box(L['smm'],L['smms'],'own',250),'<div class="arrow">←</div>',box(L['ana'],L['anas'],'own',300)],
+          [V,E,E],
+          [box(L['own2'],L['own2s'],'',250),E,E]]
+    return '<div class="diagram" id="loop">'+grid(rows,'260px 30px 310px')+'</div>'
 
 def d_data(L):
     left = '<div class="col">' + box(L['src'], '', 'data', 210) + V + box(L['gen'], L['gens'], 'own', 210) + '</div>'
@@ -203,7 +233,7 @@ def d_own(L):
 
 for lang, L in T.items():
     html = f'<html><head><meta charset="utf-8"><style>{CSS}</style></head><body>'
-    for f in (d_arch, d_modes, d_policy, d_data, d_exec, d_fc, d_gantt, d_own):
+    for f in (d_arch, d_configs, d_rule, d_loop, d_data, d_exec, d_fc, d_gantt, d_own):
         html += f(L) + '<div style="height:30px"></div>'
     html += '</body></html>'
     (OUT / f'diagrams_{lang}.html').write_text(html, encoding='utf-8')
