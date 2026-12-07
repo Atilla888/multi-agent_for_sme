@@ -2,7 +2,7 @@ import matplotlib; matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 plt.rcParams['mathtext.fontset']='stix'
 E={
-'tsr': r'$\mathrm{TSR}=\frac{1}{N}\sum_{i=1}^{N}\mathbb{1}\left[s_i^{T}=s_i^{*}\ \wedge\ A_i\cap F_i=\varnothing\ \wedge\ o_i=o_i^{*}\right]$',
+'tsr': r'$\mathrm{TSR}=\frac{1}{N}\sum_{i=1}^{N}\mathbb{1}\left[s_i^{\mathrm{fin}}|_{K_i}=s_i^{*}|_{K_i}\ \wedge\ A_i\cap F_i=\varnothing\ \wedge\ o_i=o_i^{*}\ \wedge\ c_i=1\right]$',
 'ce': r'$\mathcal{L}_{\mathrm{router}}=-\frac{1}{n}\sum_{j=1}^{n}\log\hat{p}_{y_j}(x_j)$',
 'temp': r'$\hat{p}_k=\frac{\exp(z_k/T)}{\sum_{l=1}^{K}\exp(z_l/T)}$',
 'ece': r'$\mathrm{ECE}=\sum_{b=1}^{B}\frac{|B_b|}{n}\,\left|\mathrm{acc}(B_b)-\mathrm{conf}(B_b)\right|$',

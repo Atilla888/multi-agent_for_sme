@@ -31,7 +31,7 @@ P.append(line(150,150,372,118))
 for k in ['send','ask','order','status','policy']:
     x,y,_=U[k]; P.append(line(140,410,x-97,y,arrow=False))
 P.append(line(566,110,632,110,True,'«include»',ly=96))
-P.append(line(552,305,640,262,True,'«include»',lx=600,ly=272))
+P.append(line(640,262,552,305,True,'«extend»',lx=600,ly=272))
 P.append(line(640,355,566,325,True,'«extend»',lx=610,ly=330))
 P.append(line(650,495,560,330,True,None)); 
 P.append(line(640,505,566,428,True,None))
