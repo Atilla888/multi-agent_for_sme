@@ -1,6 +1,6 @@
 export type WebChatActor =
   | "Customer"
-  | "Sales Agent"
+  | "Consultant Agent"
   | "Support Agent"
   | "Analytics Agent"
   | "Human Operator"
@@ -23,7 +23,7 @@ export type WebChatViewState =
 export type MessageDeliveryState = "sent" | "delivered" | "pending" | "failed";
 
 /** Who the customer sees as the writer: themselves, the business, or a team at the business. The screen words it. */
-export type WebChatSender = "you" | "business" | "support" | "sales" | "team";
+export type WebChatSender = "you" | "business" | "support" | "consultant" | "team";
 
 export interface WebChatMessage {
   readonly id: string;

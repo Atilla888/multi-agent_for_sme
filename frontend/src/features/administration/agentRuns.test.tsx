@@ -81,7 +81,7 @@ describe("AI activity", () => {
 
     const kk = withLocale("kk", () => render({ state: "fixture", run: "RUN-1045" }));
     expect(kk).toContain("<h1>ЖИ әрекеттері</h1>");
-    expect(kk).toContain("Сату агенті");
+    expect(kk).toContain("Кеңесші агент");
     expect(kk).toContain("<strong>Аяқталды</strong>");
     expect(kk).toContain("Қалдықты тексеру");
     expect(kk).toContain("Нәтиже тіркелді");
@@ -90,7 +90,7 @@ describe("AI activity", () => {
 
     for (const markup of [ru, kk]) {
       for (const record of ["RUN-1042", "RUN-1045", "Gemini"]) expect(markup).toContain(record);
-      for (const english of ["Support Agent", "Sales Agent", "Human Operator", "Agent proposed", "Permission checked", "Who handled it", "Not recorded", "(development)", "Completed", "Check stock", "Oct 2026", "Reference:"]) expect(markup).not.toContain(english);
+      for (const english of ["Support Agent", "Consultant Agent", "Human Operator", "Agent proposed", "Permission checked", "Who handled it", "Not recorded", "(development)", "Completed", "Check stock", "Oct 2026", "Reference:"]) expect(markup).not.toContain(english);
     }
   });
 

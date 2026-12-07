@@ -327,7 +327,7 @@ class FakeSender:
         return f"wamid.out.{len(self.sent)}"
 
 
-def _outcome(status, response="ok", role=AgentRole.SALES, events=(), handoff=None):
+def _outcome(status, response="ok", role=AgentRole.CONSULTANT, events=(), handoff=None):
     return AgentOutcome(
         uuid4(),
         role,
@@ -355,12 +355,15 @@ def _inbox(database, specialists, sender=None):
 
 def test_first_contact_creates_customer_conversation_run_and_reply():
     database, sender = FakeDatabase(), FakeSender()
-    sales = FakeSpecialist(
-        AgentRole.SALES, [_outcome(OutcomeStatus.AUTONOMOUS_SUCCESS, "Yes, 8 in stock.")]
+    consultant = FakeSpecialist(
+        AgentRole.CONSULTANT, [_outcome(OutcomeStatus.AUTONOMOUS_SUCCESS, "Yes, 8 in stock.")]
     )
     inbox = _inbox(
         database,
-        {AgentRole.SALES: sales, AgentRole.SUPPORT: FakeSpecialist(AgentRole.SUPPORT, [])},
+        {
+            AgentRole.CONSULTANT: consultant,
+            AgentRole.SUPPORT: FakeSpecialist(AgentRole.SUPPORT, []),
+        },
         sender,
     )
     reply = inbox.handle(
@@ -377,9 +380,12 @@ def test_first_contact_creates_customer_conversation_run_and_reply():
         state["messages"][1]["status"] == "PENDING_DELIVERY"
         and state["messages"][1]["provider_message_id"] == "wamid.out.1"
     )
-    assert state["runs"][0]["status"] == "SUCCEEDED" and state["runs"][0]["active_agent"] == "Sales"
+    assert (
+        state["runs"][0]["status"] == "SUCCEEDED"
+        and state["runs"][0]["active_agent"] == "Consultant"
+    )
     assert state["escalations"] == []
-    request = sales.requests[0]
+    request = consultant.requests[0]
     assert (
         request.principal.kind.value == "CUSTOMER"
         and request.principal.customer_id == state["identities"]["77010000000"]["customer_id"]
@@ -390,25 +396,25 @@ def test_first_contact_creates_customer_conversation_run_and_reply():
 
 def test_duplicate_webhook_delivery_is_ignored_and_unknown_number_rejected():
     database = FakeDatabase()
-    sales = FakeSpecialist(AgentRole.SALES, [_outcome(OutcomeStatus.AUTONOMOUS_SUCCESS)])
-    inbox = _inbox(database, {AgentRole.SALES: sales})
+    consultant = FakeSpecialist(AgentRole.CONSULTANT, [_outcome(OutcomeStatus.AUTONOMOUS_SUCCESS)])
+    inbox = _inbox(database, {AgentRole.CONSULTANT: consultant})
     message = InboundMessage("wamid.dup", "77010000000", None, "hi", "text")
     assert inbox.handle("123456", message) is not None
     assert inbox.handle("123456", message) is None
     assert inbox.handle("999", message) is None
-    assert len(sales.requests) == 1
+    assert len(consultant.requests) == 1
 
 
 def test_escalation_and_unknown_outcome_create_escalations_with_safe_wording():
     database = FakeDatabase()
-    sales = FakeSpecialist(
-        AgentRole.SALES,
+    consultant = FakeSpecialist(
+        AgentRole.CONSULTANT,
         [
             _outcome(OutcomeStatus.CONTROLLED_ESCALATION, "This needs human review."),
             _outcome(OutcomeStatus.OUTCOME_UNKNOWN, "The write result is unknown"),
         ],
     )
-    inbox = _inbox(database, {AgentRole.SALES: sales})
+    inbox = _inbox(database, {AgentRole.CONSULTANT: consultant})
     first = inbox.handle(
         "123456", InboundMessage("wamid.1", "7701", None, "I want a refund now", "text")
     )
@@ -430,12 +436,16 @@ def test_write_confirmation_only_after_explicit_yes():
         "Please explicitly confirm before I make this change.",
         events=[AgentEvent("TOOL_REJECTED", "CONFIRMATION_REQUIRED")],
     )
-    sales = FakeSpecialist(
-        AgentRole.SALES,
+    consultant = FakeSpecialist(
+        AgentRole.CONSULTANT,
         [confirm_needed, _outcome(OutcomeStatus.AUTONOMOUS_SUCCESS, "Order placed.")],
     )
     inbox = _inbox(
-        database, {AgentRole.SALES: sales, AgentRole.SUPPORT: FakeSpecialist(AgentRole.SUPPORT, [])}
+        database,
+        {
+            AgentRole.CONSULTANT: consultant,
+            AgentRole.SUPPORT: FakeSpecialist(AgentRole.SUPPORT, []),
+        },
     )
     first = inbox.handle(
         "123456", InboundMessage("wamid.1", "7701", None, "Order one desk lamp", "text")
@@ -444,8 +454,8 @@ def test_write_confirmation_only_after_explicit_yes():
     assert database.state["runs"][0]["execution_metadata"]["awaiting_confirmation"] is True
     second = inbox.handle("123456", InboundMessage("wamid.2", "7701", None, "yes", "text"))
     assert second.text == "Order placed."
-    assert sales.requests[1].write_confirmed is True
-    assert sales.requests[1].conversation_id == sales.requests[0].conversation_id
+    assert consultant.requests[1].write_confirmed is True
+    assert consultant.requests[1].conversation_id == consultant.requests[0].conversation_id
 
 
 def test_unconfirmed_follow_up_never_sets_write_flag():
@@ -455,20 +465,20 @@ def test_unconfirmed_follow_up_never_sets_write_flag():
         "Confirm?",
         events=[AgentEvent("TOOL_REJECTED", "CONFIRMATION_REQUIRED")],
     )
-    sales = FakeSpecialist(
-        AgentRole.SALES,
+    consultant = FakeSpecialist(
+        AgentRole.CONSULTANT,
         [confirm_needed, _outcome(OutcomeStatus.CLARIFICATION_REQUIRED, "Which colour?")],
     )
-    inbox = _inbox(database, {AgentRole.SALES: sales})
+    inbox = _inbox(database, {AgentRole.CONSULTANT: consultant})
     inbox.handle("123456", InboundMessage("wamid.1", "7701", None, "Order a lamp", "text"))
     inbox.handle("123456", InboundMessage("wamid.2", "7701", None, "actually make it two", "text"))
-    assert sales.requests[1].write_confirmed is False
+    assert consultant.requests[1].write_confirmed is False
 
 
 def test_single_bounded_handoff_updates_run_and_reruns_target():
     database = FakeDatabase()
-    sales = FakeSpecialist(
-        AgentRole.SALES,
+    consultant = FakeSpecialist(
+        AgentRole.CONSULTANT,
         [_outcome(OutcomeStatus.SAFE_FAILURE, "handoff", handoff=AgentRole.SUPPORT)],
     )
     support = FakeSpecialist(
@@ -481,7 +491,7 @@ def test_single_bounded_handoff_updates_run_and_reruns_target():
             )
         ],
     )
-    inbox = _inbox(database, {AgentRole.SALES: sales, AgentRole.SUPPORT: support})
+    inbox = _inbox(database, {AgentRole.CONSULTANT: consultant, AgentRole.SUPPORT: support})
     reply = inbox.handle("123456", InboundMessage("wamid.1", "7701", None, "hello there", "text"))
     assert reply.text == "Your order ships Tuesday."
     run = database.state["runs"][0]
@@ -490,13 +500,15 @@ def test_single_bounded_handoff_updates_run_and_reruns_target():
         and run["handoff_count"] == 1
         and run["status"] == "SUCCEEDED"
     )
-    assert support.requests[0].run_id == sales.requests[0].run_id
+    assert support.requests[0].run_id == consultant.requests[0].run_id
 
 
 def test_send_failure_marks_outbound_failed_but_keeps_run_result():
     database = FakeDatabase()
-    sales = FakeSpecialist(AgentRole.SALES, [_outcome(OutcomeStatus.AUTONOMOUS_SUCCESS, "Done.")])
-    reply = _inbox(database, {AgentRole.SALES: sales}, FakeSender(fail=True)).handle(
+    consultant = FakeSpecialist(
+        AgentRole.CONSULTANT, [_outcome(OutcomeStatus.AUTONOMOUS_SUCCESS, "Done.")]
+    )
+    reply = _inbox(database, {AgentRole.CONSULTANT: consultant}, FakeSender(fail=True)).handle(
         "123456", InboundMessage("wamid.1", "7701", None, "hi", "text")
     )
     assert reply.delivered is False
@@ -506,12 +518,12 @@ def test_send_failure_marks_outbound_failed_but_keeps_run_result():
 
 def test_non_text_message_gets_fixed_reply_without_running_agent():
     database = FakeDatabase()
-    sales = FakeSpecialist(AgentRole.SALES, [])
-    reply = _inbox(database, {AgentRole.SALES: sales}).handle(
+    consultant = FakeSpecialist(AgentRole.CONSULTANT, [])
+    reply = _inbox(database, {AgentRole.CONSULTANT: consultant}).handle(
         "123456", InboundMessage("wamid.1", "7701", None, None, "image")
     )
     assert reply.run_id is None and "text messages" in reply.text
-    assert sales.requests == [] and database.state["runs"] == []
+    assert consultant.requests == [] and database.state["runs"] == []
 
 
 def test_delivery_status_updates_outbound_message():
@@ -536,7 +548,7 @@ def test_delivery_status_updates_outbound_message():
 
 def test_routing_and_wording_helpers():
     assert route("Where is my order?") is AgentRole.SUPPORT
-    assert route("Do you have lamps?") is AgentRole.SALES
+    assert route("Do you have lamps?") is AgentRole.CONSULTANT
     assert route("Где мой заказ?") is AgentRole.SUPPORT
     assert (
         customer_wording(

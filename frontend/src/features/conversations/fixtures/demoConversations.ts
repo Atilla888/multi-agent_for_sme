@@ -4,7 +4,7 @@ import type { ContextFact, ConversationListItem, ConversationScenario, Conversat
 export const demoConversationItems: readonly ConversationListItem[] = [
   { id: "c-42", participant: "Amina S.", preview: "Is the Slate desk lamp available?", time: "10:42", channel: "Web Chat", handler: "Support Agent", state: "processing", unread: true },
   { id: "c-43", participant: "Mira K.", preview: "Please confirm what happened to my reservation.", time: "09:18", channel: "Telegram", handler: "Human Operator", state: "waiting-human", unread: false },
-  { id: "c-44", participant: "Dana R.", preview: "I need help with the next step.", time: "Yesterday", channel: "WhatsApp", handler: "Sales Agent", state: "known-failure", unread: false },
+  { id: "c-44", participant: "Dana R.", preview: "I need help with the next step.", time: "Yesterday", channel: "WhatsApp", handler: "Consultant Agent", state: "known-failure", unread: false },
 ] as const;
 
 const baseFacts: readonly ContextFact[] = [
@@ -24,20 +24,20 @@ const defaultMessages = [
 
 function scenarioMessages(scenario: ConversationScenario): ConversationWorkspace["messages"] {
   if (scenario === "handoff") return [...defaultMessages,
-    { id: "m-4", actor: "System", time: "10:41", event: { key: "handedToSales" } },
-    { id: "m-5", actor: "Sales Agent", time: "10:42", body: "Sales is now handling this conversation. Access is still checked before any action." }];
+    { id: "m-4", actor: "System", time: "10:41", event: { key: "handedToConsultant" } },
+    { id: "m-5", actor: "Consultant Agent", time: "10:42", body: "The Consultant is now handling this conversation. Access is still checked before any action." }];
   if (scenario === "waiting-human") return [...defaultMessages,
     { id: "m-4", actor: "System", time: "10:41", event: { key: "handedToPerson" } },
     { id: "m-5", actor: "Human Operator", time: "10:42", body: "Reviewing now. No changes have been made to the order." }];
   if (scenario === "known-failure") return [...defaultMessages,
     { id: "m-4", actor: "System", time: "10:41", event: { key: "reservationFailed", orderId: "ORD-1042" } },
-    { id: "m-5", actor: "Sales Agent", time: "10:42", body: "Check current stock and choose how to proceed. Do not place the same order again." }];
+    { id: "m-5", actor: "Consultant Agent", time: "10:42", body: "Check current stock and choose how to proceed. Do not place the same order again." }];
   if (scenario === "outcome-unknown") return [...defaultMessages,
     { id: "m-4", actor: "System", time: "10:41", event: { key: "reservationUnconfirmed" } },
     { id: "m-5", actor: "Support Agent", time: "10:42", body: "The stock records need to be checked before anything else. Do not try to reserve again." }];
   if (scenario === "delivery-failure") return [...defaultMessages,
     { id: "m-4", actor: "System", time: "10:41", event: { key: "orderComplete" } },
-    { id: "m-5", actor: "Sales Agent", time: "10:42", body: "Your order is confirmed and the lamp is reserved for you.", delivery: "failed" }];
+    { id: "m-5", actor: "Consultant Agent", time: "10:42", body: "Your order is confirmed and the lamp is reserved for you.", delivery: "failed" }];
   return defaultMessages;
 }
 
@@ -52,7 +52,7 @@ function scenarioFacts(scenario: ConversationScenario): readonly ContextFact[] {
 
 export function demoConversationWorkspace(scenario: ConversationScenario = "default"): ConversationWorkspace {
   const stateByScenario: Record<ConversationScenario, ConversationWorkspace["state"]> = { default: "processing", handoff: "processing", "waiting-human": "waiting-human", "known-failure": "known-failure", "outcome-unknown": "outcome-unknown", "delivery-failure": "message-delivery-failed" };
-  const handlerByScenario: Record<ConversationScenario, ConversationWorkspace["handler"]> = { default: "Support Agent", handoff: "Sales Agent", "waiting-human": "Human Operator", "known-failure": "Sales Agent", "outcome-unknown": "Support Agent", "delivery-failure": "Sales Agent" };
+  const handlerByScenario: Record<ConversationScenario, ConversationWorkspace["handler"]> = { default: "Support Agent", handoff: "Consultant Agent", "waiting-human": "Human Operator", "known-failure": "Consultant Agent", "outcome-unknown": "Support Agent", "delivery-failure": "Consultant Agent" };
   const notices: Partial<Record<ConversationScenario, NonNullable<ConversationWorkspace["notice"]>>> = {
     handoff: { state: "processing", key: "handoff" },
     "waiting-human": { state: "waiting-human", key: "waitingHuman" },

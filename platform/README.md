@@ -1,6 +1,6 @@
 # Backend
 
-FastAPI service with PostgreSQL, Keycloak and MinIO, run with Docker Compose.
+FastAPI service with PostgreSQL and Keycloak, run with Docker Compose; documents are stored in Cloudflare R2.
 
 ## Layout
 
@@ -27,7 +27,7 @@ docker compose -f infra/compose/compose.yaml --env-file .env up -d --wait
 curl http://127.0.0.1:8000/health/ready
 ```
 
-The stack starts PostgreSQL, Redis, MinIO, Keycloak, runs migrations and starts the API on port 8000. For the WhatsApp demo, see [docs/WHATSAPP_DEMO.md](../docs/WHATSAPP_DEMO.md).
+The stack starts PostgreSQL, Redis, Keycloak, runs migrations and starts the API on port 8000. For the WhatsApp demo, see [docs/WHATSAPP_DEMO.md](../docs/WHATSAPP_DEMO.md).
 
 ## Local Python environment
 

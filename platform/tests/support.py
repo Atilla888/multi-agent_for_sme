@@ -31,7 +31,7 @@ class TenantFixture:
     def context(
         self,
         *,
-        agent: AgentRole = AgentRole.SALES,
+        agent: AgentRole = AgentRole.CONSULTANT,
         role: StaffRole = StaffRole.OWNER,
         operation_key: str | None = None,
     ) -> ExecutionContext:
@@ -121,7 +121,7 @@ def seed_tenant(
             "(business_id,id,message_id,mode,status,active_agent,resume_revision,step_count,"
             "handoff_count,retry_count,deadline,budget_state,execution_metadata,"
             "routing_confidence,reason_code,updated_at) "
-            "VALUES (%s,%s,%s,'SINGLE','RUNNING','Sales',0,0,0,0,now()+interval '1 hour',"
+            "VALUES (%s,%s,%s,'SINGLE','RUNNING','Consultant',0,0,0,0,now()+interval '1 hour',"
             "'{}'::jsonb,'{}'::jsonb,'UNKNOWN','CLEAR_INTENT',now())",
             (business_id, run_id, message_id),
         )
@@ -136,3 +136,40 @@ def seed_tenant(
         conversation_id,
         message_id,
     )
+
+
+class InMemoryPrivateStore:
+    """Private object store for database tests when no S3/R2 credentials are configured."""
+
+    bucket = "test-private-objects"
+
+    def __init__(self) -> None:
+        self.objects: dict[str, bytes] = {}
+
+    def put(self, key: str, data: bytes, media_type: str) -> str | None:
+        self.objects[key] = bytes(data)
+        return None
+
+    def read_verified(self, key: str, size: int) -> bytes:
+        from platform_backend.knowledge.contracts import KnowledgeCode, KnowledgeFailure
+
+        data = self.objects.get(key)
+        if data is None:
+            raise KnowledgeFailure(KnowledgeCode.OBJECT_UNAVAILABLE, "Object read unavailable")
+        if len(data) != size:
+            raise KnowledgeFailure(KnowledgeCode.OBJECT_INTEGRITY, "Object size mismatch")
+        return data
+
+
+S3_ENV = ("S3_ENDPOINT_URL", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY", "S3_BUCKET")
+
+
+def private_store_from_env():
+    """Real S3PrivateStore (Cloudflare R2) when configured, otherwise an in-memory store."""
+    import os
+
+    from platform_backend.knowledge.storage import S3PrivateStore
+
+    if all(os.environ.get(name) for name in S3_ENV):
+        return S3PrivateStore(*(os.environ[name] for name in S3_ENV))
+    return InMemoryPrivateStore()

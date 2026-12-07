@@ -26,10 +26,10 @@ export interface IntegrationsScreenModel {
 }
 
 /** Section and field ids double as message keys (administration.settings.sections / .fields). */
-export type SettingsSectionId = "business-context" | "effective-access" | "capability-boundaries";
-export type SettingFieldId = "business-name" | "business-timezone" | "configuration-version" | "identity-provider" | "staff-roles" | "order-update" | "human-resume";
+export type SettingsSectionId = "business-context" | "effective-access" | "agent-mode" | "capability-boundaries";
+export type SettingFieldId = "business-name" | "business-timezone" | "configuration-version" | "identity-provider" | "staff-roles" | "order-update" | "human-resume" | "routing-mode" | "router-model" | "agent-model";
 /** A fixed answer the screen words, e.g. "Blocked by policy". */
-export type SettingAnswer = "single-sign-on" | "blocked-by-policy" | "not-available-yet";
+export type SettingAnswer = "single-sign-on" | "blocked-by-policy" | "not-available-yet" | "adaptive-routing";
 
 /** Record content shown as is (a name, a time zone, a number), a worded answer, or a list of staff roles. */
 export type SettingValue =
@@ -88,7 +88,7 @@ export interface AuditScreenModel {
 }
 
 /** The AI agents by role. The screen words them (administration.runs.roles). */
-export type SafeAgentRole = "sales" | "support" | "analytics";
+export type SafeAgentRole = "consultant" | "support" | "analytics";
 /** Who has a run: one of the agents or a person on the team. */
 export type AgentRunHandler = SafeAgentRole | "human-operator";
 
@@ -99,7 +99,7 @@ export type AgentRunTool = "look-up-order" | "check-stock";
 export type AgentRunOutcome = "waiting-human" | "completed";
 export type AgentRunStopReason = "needs-decision" | "answered-from-records";
 export type AgentRunStepTitle = "look-up-order" | "access-checked" | "order-read" | "stopped-for-review" | "check-stock" | "stock-read" | "answer-prepared";
-export type AgentRunStepSummary = "support-asked-for-order" | "access-and-policy" | "order-read-unchanged" | "decision-with-person" | "sales-asked-for-stock" | "read-only-approved" | "count-as-last-checked" | "answer-kept-source";
+export type AgentRunStepSummary = "support-asked-for-order" | "access-and-policy" | "order-read-unchanged" | "decision-with-person" | "consultant-asked-for-stock" | "read-only-approved" | "count-as-last-checked" | "answer-kept-source";
 
 export interface AgentRunStepView {
   readonly id: string;

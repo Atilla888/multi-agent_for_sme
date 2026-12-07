@@ -46,6 +46,7 @@ export const administration = defineMessages({
       sections: {
         "business-context": { title: "Business", description: "How your business appears across the workspace." },
         "effective-access": { title: "Access", description: "How people sign in and what roles exist." },
+        "agent-mode": { title: "Agents", description: "How messages are distributed among the agents and which models are used." },
         "capability-boundaries": { title: "What is switched off", description: "Features that are blocked or not built yet. They can't be turned on here." },
       },
       fields: {
@@ -56,10 +57,14 @@ export const administration = defineMessages({
         "staff-roles": { label: "Roles", description: "What each person can see is decided by their role." },
         "order-update": { label: "Editing orders", description: "Can't be turned on from Settings." },
         "human-resume": { label: "Resuming paused cases", description: "Planned, not built yet." },
+        "routing-mode": { label: "Operating mode", description: "Single agent, static routing or adaptive routing. Set for the experiment." },
+        "router-model": { label: "Router", description: "Chooses the agent and estimates its confidence." },
+        "agent-model": { label: "Agent model", description: "One fine-tuned model shared by all agents." },
       },
       answers: {
         "single-sign-on": "Company account (single sign-on)",
         "not-available-yet": "Not available yet",
+        "adaptive-routing": "Adaptive routing",
       },
     },
     audit: {
@@ -114,7 +119,7 @@ export const administration = defineMessages({
       steps: "Steps",
       reference: "Reference: {ref}",
       noResume: { title: "Resuming paused runs is not available yet", description: "This is a read-only record. Nothing here can replay or change what the agent did." },
-      roles: { sales: "Sales Agent", support: "Support Agent", analytics: "Analytics Agent" },
+      roles: { consultant: "Consultant Agent", support: "Support Agent", analytics: "Analytics Agent" },
       humanOperator: "Human Operator",
       tools: { "look-up-order": "Look up order", "check-stock": "Check stock" },
       stopReasons: {
@@ -142,7 +147,7 @@ export const administration = defineMessages({
         "access-and-policy": "The system checked the role, the business and what the tool is allowed to do.",
         "order-read-unchanged": "The order was read. Nothing was changed.",
         "decision-with-person": "The next decision is with a person on your team.",
-        "sales-asked-for-stock": "The Sales agent asked to read the stock level.",
+        "consultant-asked-for-stock": "The Consultant agent asked to read the stock level.",
         "read-only-approved": "The system approved a read-only check.",
         "count-as-last-checked": "The count is as last checked, not a live count or a reservation.",
         "answer-kept-source": "The answer kept the source and the time of the count.",
@@ -189,6 +194,7 @@ export const administration = defineMessages({
       sections: {
         "business-context": { title: "Бизнес", description: "Как ваш бизнес отображается в рабочем пространстве." },
         "effective-access": { title: "Доступ", description: "Как сотрудники входят в систему и какие есть роли." },
+        "agent-mode": { title: "Агенты", description: "Как сообщения распределяются между агентами и какие модели используются." },
         "capability-boundaries": { title: "Что отключено", description: "Функции, которые запрещены или ещё не готовы. Включить их здесь нельзя." },
       },
       fields: {
@@ -199,10 +205,14 @@ export const administration = defineMessages({
         "staff-roles": { label: "Роли", description: "Что видит каждый сотрудник, зависит от его роли." },
         "order-update": { label: "Изменение заказов", description: "Нельзя включить в настройках." },
         "human-resume": { label: "Возобновление приостановленных обращений", description: "Запланировано, но ещё не готово." },
+        "routing-mode": { label: "Режим работы", description: "Один агент, статическая или адаптивная маршрутизация. Задаётся для эксперимента." },
+        "router-model": { label: "Маршрутизатор", description: "Выбирает агента и оценивает уверенность." },
+        "agent-model": { label: "Модель агентов", description: "Одна дообученная модель, общая для всех агентов." },
       },
       answers: {
         "single-sign-on": "Учётная запись компании (единый вход)",
         "not-available-yet": "Пока недоступно",
+        "adaptive-routing": "Адаптивная маршрутизация",
       },
     },
     audit: {
@@ -257,7 +267,7 @@ export const administration = defineMessages({
       steps: "Шаги",
       reference: "Идентификатор: {ref}",
       noResume: { title: "Возобновлять приостановленные запуски пока нельзя", description: "Это запись только для просмотра. Отсюда нельзя повторить или изменить то, что сделал агент." },
-      roles: { sales: "Агент продаж", support: "Агент поддержки", analytics: "Агент аналитики" },
+      roles: { consultant: "Агент-консультант", support: "Агент поддержки", analytics: "Агент аналитики" },
       humanOperator: "Сотрудник-оператор",
       tools: { "look-up-order": "Поиск заказа", "check-stock": "Проверка остатков" },
       stopReasons: {
@@ -285,7 +295,7 @@ export const administration = defineMessages({
         "access-and-policy": "Система проверила роль, бизнес и то, что разрешено инструменту.",
         "order-read-unchanged": "Заказ прочитан. Ничего не изменено.",
         "decision-with-person": "Следующее решение — за сотрудником вашей команды.",
-        "sales-asked-for-stock": "Агент продаж запросил текущий остаток.",
+        "consultant-asked-for-stock": "Агент-консультант запросил текущий остаток.",
         "read-only-approved": "Система разрешила проверку только на чтение.",
         "count-as-last-checked": "Это остаток на момент последней проверки, а не текущий подсчёт и не резерв.",
         "answer-kept-source": "В ответе сохранены источник и время подсчёта.",
@@ -332,6 +342,7 @@ export const administration = defineMessages({
       sections: {
         "business-context": { title: "Бизнес", description: "Бизнесіңіз жұмыс кеңістігінде қалай көрсетіледі." },
         "effective-access": { title: "Қолжетімділік", description: "Адамдар жүйеге қалай кіреді және қандай рөлдер бар." },
+        "agent-mode": { title: "Агенттер", description: "Хабарламалар агенттер арасында қалай бөлінеді және қандай модельдер қолданылады." },
         "capability-boundaries": { title: "Өшірілген мүмкіндіктер", description: "Тыйым салынған немесе әлі жасалмаған мүмкіндіктер. Оларды мұнда қосу мүмкін емес." },
       },
       fields: {
@@ -342,10 +353,14 @@ export const administration = defineMessages({
         "staff-roles": { label: "Рөлдер", description: "Әр адамның не көретіні оның рөліне байланысты." },
         "order-update": { label: "Тапсырыстарды өзгерту", description: "Баптаулардан қосу мүмкін емес." },
         "human-resume": { label: "Тоқтатылған өтініштерді жалғастыру", description: "Жоспарланған, бірақ әлі жасалмаған." },
+        "routing-mode": { label: "Жұмыс режимі", description: "Бір агент, статикалық немесе бейімделген маршруттау. Эксперимент үшін беріледі." },
+        "router-model": { label: "Маршрутизатор", description: "Агентті таңдайды және сенімділікті бағалайды." },
+        "agent-model": { label: "Агенттер моделі", description: "Барлық агенттерге ортақ бір бейімделген модель." },
       },
       answers: {
         "single-sign-on": "Компания есептік жазбасы (бірыңғай кіру)",
         "not-available-yet": "Әзірге қолжетімсіз",
+        "adaptive-routing": "Бейімделген маршруттау",
       },
     },
     audit: {
@@ -400,7 +415,7 @@ export const administration = defineMessages({
       steps: "Қадамдар",
       reference: "Идентификатор: {ref}",
       noResume: { title: "Тоқтатылған іске қосуларды жалғастыру әлі қолжетімсіз", description: "Бұл тек қарауға арналған жазба. Агенттің істегенін мұнда қайталау немесе өзгерту мүмкін емес." },
-      roles: { sales: "Сату агенті", support: "Қолдау агенті", analytics: "Талдау агенті" },
+      roles: { consultant: "Кеңесші агент", support: "Қолдау агенті", analytics: "Талдау агенті" },
       humanOperator: "Қызметкер-оператор",
       tools: { "look-up-order": "Тапсырысты іздеу", "check-stock": "Қалдықты тексеру" },
       stopReasons: {
@@ -428,7 +443,7 @@ export const administration = defineMessages({
         "access-and-policy": "Жүйе рөлді, бизнесті және құралға не рұқсат етілгенін тексерді.",
         "order-read-unchanged": "Тапсырыс оқылды. Ештеңе өзгертілмеді.",
         "decision-with-person": "Келесі шешімді командаңыздағы қызметкер қабылдайды.",
-        "sales-asked-for-stock": "Сату агенті қалдық деңгейін оқуды сұрады.",
+        "consultant-asked-for-stock": "Кеңесші агент қалдық деңгейін оқуды сұрады.",
         "read-only-approved": "Жүйе тек оқуға арналған тексеруді мақұлдады.",
         "count-as-last-checked": "Бұл — соңғы тексерудегі қалдық, нақты уақыттағы санау да, резерв те емес.",
         "answer-kept-source": "Жауапта дереккөз бен санау уақыты сақталды.",

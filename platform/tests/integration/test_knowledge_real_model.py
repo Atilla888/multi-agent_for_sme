@@ -1,24 +1,16 @@
-"""Public development diagnostic: real local model + MinIO + PostgreSQL/pgvector."""
-
-import os
+"""Public development diagnostic: real local model + private object store + PostgreSQL/pgvector."""
 
 from platform_backend.knowledge.contracts import RetrievalRequest
 from platform_backend.knowledge.embedding import LocalFastEmbed
 from platform_backend.knowledge.service import KnowledgeService
-from platform_backend.knowledge.storage import MinioPrivateStore
 from platform_backend.repositories.postgres import PostgresDatabase
-from tests.support import seed_tenant
+from tests.support import private_store_from_env, seed_tenant
 
 
 def test_local_model_ranks_public_development_refund_example(admin_connection, runtime_url):
     tenant = seed_tenant(admin_connection)
     owner = tenant.context().principal
-    store = MinioPrivateStore(
-        os.environ["MINIO_ENDPOINT"],
-        os.environ["MINIO_APP_USER"],
-        os.environ["MINIO_APP_PASSWORD"],
-        os.environ["MINIO_APP_BUCKET"],
-    )
+    store = private_store_from_env()
     service = KnowledgeService(PostgresDatabase(runtime_url), store, LocalFastEmbed())
     relevant = service.create_document(owner, "Returns", "CUSTOMER")
     unrelated = service.create_document(owner, "Garden", "CUSTOMER")

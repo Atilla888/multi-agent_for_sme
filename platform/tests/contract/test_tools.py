@@ -88,7 +88,7 @@ def test_exact_registry_and_strict_extra_field_rejection(
         for protected, value in {
             "business_id": str(uuid4()),
             "principal": str(uuid4()),
-            "agent_role": "Sales",
+            "agent_role": "Consultant",
             "operation_key": "injected-key",
             "status": "SUCCEEDED",
         }.items():
@@ -340,7 +340,7 @@ def test_every_tool_rejects_forbidden_specialist_with_durable_evidence(
 ) -> None:
     fixture = seed_tenant(admin_connection)
     agent = (
-        AgentRole.SALES
+        AgentRole.CONSULTANT
         if name in {"forecast_sales", "get_sales_report", "get_delivery_status"}
         else AgentRole.ANALYTICS
     )

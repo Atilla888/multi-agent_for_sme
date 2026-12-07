@@ -198,7 +198,7 @@ describe("surface and display primitives", () => {
   });
 
   it("renders labelled helpers and semantic separators", () => {
-    const avatar = renderToStaticMarkup(<Avatar accessibleName="Sales Agent" initials="SA" label="Sales Agent" />);
+    const avatar = renderToStaticMarkup(<Avatar accessibleName="Consultant Agent" initials="SA" label="Consultant Agent" />);
     const helper = renderToStaticMarkup(<ContextHelper>Backend authorization remains authoritative.</ContextHelper>);
     const separator = renderToStaticMarkup(<Separator decorative={false} orientation="vertical" />);
     const badge = renderToStaticMarkup(<Badge tone="information">Verified context</Badge>);
@@ -253,7 +253,7 @@ describe("primitive styles", () => {
   const css = readFileSync(fileURLToPath(new URL("../../styles/globals.css", import.meta.url)), "utf8");
 
   it("draws agents and tags without hue", () => {
-    expect(css).not.toMatch(/--agent-(sales|support|analytics)/);
+    expect(css).not.toMatch(/--agent-(consultant|support|analytics)/);
     expect(css).toMatch(/\.badge\s*\{[^}]*border-radius: var\(--radius-xs\)/);
   });
 

@@ -37,10 +37,10 @@ def _request(fixture: TenantFixture, **changes) -> ContextRequest:
     defaults = dict(
         request_id=uuid4(),
         principal=fixture.context().principal,
-        purpose=ContextPurpose.SALES,
+        purpose=ContextPurpose.CONSULTANT,
         question="What is the current order and stock status?",
         policy_version="m06-dev-v1",
-        agent_role=AgentRole.SALES,
+        agent_role=AgentRole.CONSULTANT,
         conversation_id=fixture.conversation_id,
         run_id=fixture.run_id,
         product_ids=(fixture.product_id,),
