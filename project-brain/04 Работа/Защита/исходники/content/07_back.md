@@ -11,6 +11,7 @@ The following results have been obtained:
 4. The team's own models were designed: an agent router with calibrated confidence and a BiLSTM-CRF entity recogniser trained from scratch, a QLoRA adapter for the open Qwen3 model, and an XGBoost sales forecast with backtesting; each model has a baseline and metrics.
 5. The platform core was implemented and covered by automated tests: data, security, tools, Business Brain, agent runtime, staff dashboard and a WhatsApp demonstration channel. The orchestrator with three modes was designed.
 6. The methodology of the controlled experiment comparing SINGLE, STATIC and ADAPTIVE orchestration was defined, including scenarios with reference final states, metrics and paired statistical tests.
+7. The method of assessing the economic effectiveness for a small retail business was defined; its indicators depend on the share of automatically resolved requests measured in the experiment.
 
 [[PH: Answers to RQ1–RQ3 and the degree to which the aim has been achieved, after the experiments.]]
 

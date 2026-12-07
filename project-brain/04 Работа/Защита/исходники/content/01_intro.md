@@ -19,6 +19,7 @@ For small businesses three practical constraints are added. First, most publishe
 4. Develop and train the team's own models: an agent router with calibrated confidence and a named entity recogniser trained from scratch, a LoRA adapter for an open LLM, and a sales forecasting model.
 5. Implement the platform and an orchestrator with three modes: SINGLE, STATIC and ADAPTIVE.
 6. Conduct a controlled experiment comparing the three modes and evaluate each model against simple baselines.
+7. Assess the economic effectiveness of the platform for a small retail business.
 
 **Object of the project** is the process of customer interaction and business analytics in small and medium-sized retail enterprises.
 
@@ -26,7 +27,7 @@ For small businesses three practical constraints are added. First, most publishe
 
 **Research questions.** RQ1: with the same model and tools, does adaptive orchestration with a trained router give a higher task success rate (TSR) than a single agent and static routing? RQ2: how much does LoRA fine-tuning of a small open LLM on the team's dataset improve the choice of the tool and its arguments compared with the base model? RQ3: how do the results depend on the message language (Russian, Kazakh, mixed) and on the scenario difficulty?
 
-**Research methods.** The project follows the design science research approach, in which an artefact is built and evaluated iteratively [@hevner2004dsr], and the rules of controlled experimentation in software engineering [@wohlin2012experimentation]. Requirements engineering and UML 2.5 modelling are used for design; supervised learning, parameter-efficient fine-tuning and time-series backtesting are used for the models; paired statistical tests are used for the evaluation.
+**Research methods.** The project follows the design science research approach, in which an artefact is built and evaluated iteratively [@hevner2004dsr; @peffers2007dsrm], and the rules of controlled experimentation in software engineering [@wohlin2012experimentation]. Requirements engineering and UML 2.5 modelling are used for design; supervised learning, parameter-efficient fine-tuning and time-series backtesting are used for the models; paired statistical tests are used for the evaluation.
 
 **Scientific novelty** of the project:
 
@@ -38,4 +39,4 @@ For small businesses three practical constraints are added. First, most publishe
 
 **Team and contribution.** The project is carried out by a team of three students: Omirzak Erbarak, Kenebay Atilla and Aralbayev Bexultan. The distribution of work is given in Appendix B.
 
-**Structure of the explanatory note.** The note consists of an introduction, five sections, a conclusion, a list of references and appendices. Section 1 analyses the subject area and related work. Section 2 presents the requirements and the system design. Section 3 describes the dataset and the team's own models. Section 4 describes the implementation. Section 5 presents the experimental methodology and the results.
+**Structure of the explanatory note.** The note consists of an introduction, six sections, a conclusion, a list of references and appendices. Section 1 analyses the subject area and related work. Section 2 presents the requirements and the system design. Section 3 describes the dataset and the team's own models. Section 4 describes the implementation. Section 5 presents the experimental methodology and the results. Section 6 assesses the economic effectiveness of the project.

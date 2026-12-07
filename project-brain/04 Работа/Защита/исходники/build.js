@@ -106,7 +106,7 @@ const T = (text, o = {}) => P(runs(text, o), o);
 
 // ---------- title & assignment ----------
 const center = (text, o = {}) => P([new TextRun({ text, font: FONT, size: PT, bold: o.bold !== false, highlight: o.hl })], { align: AlignmentType.CENTER, noIndent: true, before: o.before, after: o.after, line: 276 });
-const TITLE = 'Development of an Intelligent Multi-Agent Platform for Customer Interaction Automation and Business Process Analytics in Small and Medium-Sized Enterprises';
+const TITLE = "Development of an Intelligent Multi-Agent Platform for Customer Interaction Automation and Business Process Analytics in Small and Medium-Sized Enterprises";
 const titlePage = [
   center('MINISTRY OF SCIENCE AND HIGHER EDUCATION OF THE REPUBLIC OF KAZAKHSTAN', { before: 600 }),
   center('INTERNATIONAL INFORMATION TECHNOLOGY UNIVERSITY', { before: 240 }),
@@ -123,35 +123,87 @@ const kv = (k, v) => new TableRow({ children: [
 ] });
 const nb = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
 const noB = { top: nb, bottom: nb, left: nb, right: nb };
+const border = { style: BorderStyle.SINGLE, size: 4, color: '000000' };
+const borders = { top: border, bottom: border, left: border, right: border };
+const L = (text, o = {}) => P(runs(text, { size: o.size || PT, bold: o.bold }), { noIndent: true, line: o.line || 276, align: o.align || AlignmentType.LEFT, before: o.before, after: o.after, left: o.left });
+const sigRow = (who, extra) => [
+  L(who, { before: 120 }), ...(extra ? [L(extra)] : []),
+  P([new TextRun({ text: '«____» ______________ 2026', font: FONT, size: 26 }), new TextRun({ text: '\t____________ (signature)', font: FONT, size: 22 })], { noIndent: true, line: 276, align: AlignmentType.LEFT, tabs: [{ type: TabStopType.RIGHT, position: TEXTW }] }),
+];
+const grid2 = (rows, widths, opts = {}) => new Table({ width: { size: TEXTW, type: WidthType.DXA }, columnWidths: widths, rows: rows.map((r, ri) => new TableRow({ children: r.map((c, ci) => new TableCell({
+  width: { size: widths[ci], type: WidthType.DXA }, borders: opts.noBorders ? noB : borders, margins: { top: 40, bottom: 40, left: 80, right: 80 },
+  children: [P(runs(c, { size: 24, bold: opts.head && ri === 0 }), { noIndent: true, line: 240, align: AlignmentType.LEFT })] })) })) });
+const ADV = 'Duzbayev Nurzhan Tokkuzhaevich';
 const assignment = [
+  // second title page
   new Paragraph({ children: [new PageBreak()] }),
-  center('INTERNATIONAL INFORMATION TECHNOLOGY UNIVERSITY'),
-  center('Faculty of Digital Technologies, Creative Industries and Business', { bold: false }),
-  P(runs('Department: [[PH: name of the department (chair)]]', {}), { align: AlignmentType.CENTER, noIndent: true }),
-  center('ASSIGNMENT', { before: 360 }),
-  center('for the diploma project', { bold: false, after: 240 }),
-  new Table({ width: { size: TEXTW, type: WidthType.DXA }, columnWidths: [3400, 5954], rows: [
-    kv('Students:', 'Omirzak Erbarak, Kenebay Atilla, Aralbayev Bexultan, group IT2-2306'),
-    kv('Educational program:', '6B06110 – Software Engineering'),
-    kv('Topic:', TITLE),
-    kv('Approved by order:', '[[PH: No. ___ dated ___]]'),
-    kv('Supervisor:', 'Duzbayev Nurzhan Tokkuzhayevich, Vice-Rector for Digitalization and Innovation, [[PH: academic degree]]'),
-    kv('Deadline for submission:', '[[PH: date]]'),
-    kv('Initial data:', 'Retail SME domain; customer channels WhatsApp, Telegram, Instagram, web chat; languages Russian, Kazakh, English; open datasets listed in subsection 3.2; free Kaggle GPU for training'),
-    kv('Content of the explanatory note:', '1 Analysis of the subject area and related work; 2 Requirements and system design; 3 Dataset and own intelligent models; 4 Implementation; 5 Experimental evaluation'),
-    kv('Graphic material:', 'Defence presentation (12–14 slides): architecture, orchestration modes, own models, dataset, results'),
-    kv('Date of issue:', '[[PH: date]]'),
-  ] }),
-  P(runs('Supervisor ____________________ N. T. Duzbayev', { size: 26 }), { noIndent: true, before: 480, align: AlignmentType.LEFT }),
-  P(runs('Assignment accepted by the students ____________ E. Omirzak   ____________ A. Kenebay   ____________ B. Aralbayev', { size: 26 }), { noIndent: true, before: 240, align: AlignmentType.LEFT }),
+  center('MINISTRY OF SCIENCE AND HIGHER EDUCATION OF THE REPUBLIC OF KAZAKHSTAN', { before: 200 }),
+  center('INTERNATIONAL INFORMATION TECHNOLOGY UNIVERSITY', { before: 240 }),
+  center('DEPARTMENT OF COMPUTER ENGINEERING', { before: 240 }),
+  L('**Approved**', { left: 5200, before: 600 }), L('Acting Head of Department,', { left: 5200 }), L('PhD, Associate Professor', { left: 5200 }),
+  L('Chinibayeva T. T. ______________', { left: 5200 }), L('«____» ______________ 2026', { left: 5200 }),
+  center('DIPLOMA PROJECT', { before: 700 }),
+  center(TITLE, { before: 200 }),
+  center('Educational program: 6B06110 – Software Engineering', { bold: false, before: 200, after: 300 }),
+  L('**Done by:**'), ...sigRow('Omirzak E.'), ...sigRow('Kenebay A.'), ...sigRow('Aralbayev B.'),
+  L('**Research advisor:**', { before: 200 }), ...sigRow(ADV, 'PhD, Associate Professor'),
+  L('**Reviewer:**', { before: 200 }), ...sigRow('______________________'),
+  center('Almaty 2026', { before: 500 }),
+  // assignment
+  new Paragraph({ children: [new PageBreak()] }),
+  center('International Information Technology University'),
+  center('Faculty of Digital Technologies, Creative Industries and Business'),
+  center('Department of Computer Engineering'),
+  center('Educational program: 6B06110 – Software Engineering', { after: 240 }),
+  center('Diploma Project Assignment', { after: 240 }),
+  L('**Students:** Omirzak Erbarak, Kenebay Atilla, Aralbayev Bexultan'),
+  L(`**Diploma project topic:** ${TITLE}`),
+  L('Approved by IITU order No. ______ dated «____» ______________ 2026'),
+  L('Diploma project submission date: «____» ______________ 2026'),
+  L('**Diploma project initial data:** scientific literature on LLM agents, multi-agent orchestration, intent classification, named entity recognition, parameter-efficient fine-tuning and demand forecasting (2015–2026); benchmarks τ-bench, CRMArena and CRMArena-Pro; open datasets Bitext, MASSIVE, CLINC150, KazNERD, NEREL; retail SME business workflow specifications; documentation of Python, FastAPI, PostgreSQL, pgvector, Keycloak, PyTorch, Hugging Face PEFT and XGBoost.'),
+  L('**Details of computations and explanations (list of issues due to be addressed):**'),
+  ...['Analysis of customer interaction automation and business analytics in SMEs and review of multi-agent, routing, tool-calling and forecasting approaches; identification of the research gap;',
+      'Requirements specification and design of the platform architecture, data model, business tools, Business Brain and security;',
+      'Construction of a multilingual (Russian, Kazakh, English) annotated dataset and a hand-written test set;',
+      'Development and training of own models: agent router, named entity recogniser, LoRA adapter of an open LLM and sales forecasting model;',
+      'Implementation of the platform and the orchestrator with SINGLE, STATIC and ADAPTIVE modes; controlled experiment and statistical analysis;',
+      'Economic effectiveness of the project.'].map((x, i) => P(runs(`${i + 1}. ${x}`), { first: 0, left: 360, line: 276 })),
+  L('**CD containing the digital version of diploma paper and attachments:** explanatory note in PDF/DOCX format, source code of the platform, database migrations, dataset and evaluation scenarios, training notebooks of the models, UML diagrams and the defence presentation.'),
+  // consultations
+  new Paragraph({ children: [new PageBreak()] }),
+  center('Consultations on Diploma Project (with related Project Chapters named)', { after: 240 }),
+  grid2([['Consultant', 'Name', 'Assignment given (signature, date)', 'Assignment received (signature, date)'],
+         ['Consultant on Economic effectiveness of the project (section 6)', '', '', ''], ['English Language Consultant', '', '', ''], ['Compliance Monitor', '', '', '']],
+        [3000, 2354, 2000, 2000], { head: true }),
+  L('Date «____» ______________ 2026', { before: 360 }),
+  L(`Research advisor: ${ADV} ______________`, { before: 120 }),
+  L('Assignment received by ______________ ______________ ______________', { before: 120 }),
+  // schedule
+  new Paragraph({ children: [new PageBreak()] }),
+  center('Diploma Project Writing Schedule'),
+  center('Omirzak Erbarak, Kenebay Atilla, Aralbayev Bexultan', { bold: false }),
+  P(runs(`Title: ${TITLE}`), { noIndent: true, align: AlignmentType.CENTER, after: 240, line: 276 }),
+  grid2([['No.', 'Assignment', 'Submission date'],
+    ['1.', 'Creation of the Diploma Work/Project writing schedule', 'November 1'],
+    ['2.', 'Collection, study, processing, analyzing, and generalizing data', 'November – December'],
+    ['3.', 'Drafting and submission to the Research Supervisor (Introduction, Chapters 1–5, Conclusion)', 'January – February'],
+    ['4.', 'Submission of the Chapter «Economic Effectiveness of the Diploma Work/Project» to the Consultant', 'March 30'],
+    ['5.', 'Revision of the Diploma Work/Project with due consideration of the Research Supervisor’s comments', 'March – April'],
+    ['6.', 'Submission of the completed Diploma Work/Project to the Research Supervisor', 'April 15'],
+    ['7.', 'Pre-defence', 'April'],
+    ['8.', 'Submission of the completed Diploma Work/Project to the English Language Consultant', 'April 20 – April 30'],
+    ['9.', 'Submission of the Diploma Work/Project to the Compliance Monitor', 'May 1 – May 18'],
+    ['10.', 'Submission of the Diploma Work/Project for the plagiarism check-up', 'May 20 – June 1'],
+    ['11.', 'Submission to the Reviewer for approval', 'May 20 – June 1'],
+    ['12.', 'Diploma Work/Project defense', 'June 2 – June 14']], [800, 6154, 2400], { head: true }),
+  L('Student: Omirzak E. ______________ (signature)', { before: 300 }), L('Student: Kenebay A. ______________ (signature)'), L('Student: Aralbayev B. ______________ (signature)'),
+  L(`Research advisor: ${ADV} ______________ (signature)`), L('Date «____» ______________ 2026'),
 ];
 
 // ---------- body ----------
 const body = [];
 const tocEntries = [];
 const cellP = (text, o = {}) => P(runs(text, { size: 24, bold: o.bold }), { noIndent: true, line: 240, align: o.center ? AlignmentType.CENTER : AlignmentType.LEFT });
-const border = { style: BorderStyle.SINGLE, size: 4, color: '000000' };
-const borders = { top: border, bottom: border, left: border, right: border };
 let pendingPB = false;
 for (const b of blocks) {
   const pb = pendingPB; pendingPB = false;
@@ -167,7 +219,7 @@ for (const b of blocks) {
     body.push(center(b.kind, { bold: false }));
     body.push(P([new TextRun({ text: b.text, font: FONT, size: PT, bold: true })], { align: AlignmentType.CENTER, noIndent: true, after: 240, keepNext: true }));
   } else if (b.t === 'h1' || b.t === 'h2' || b.t === 'h3') {
-    const lvl = { h1: 0, h2: 1, h3: 2 }[b.t];
+    const lvl = { h1: 0, h2: 1, h3: 2 }[b.t]; if (lvl === 0) b.text = b.text.toUpperCase();
     if (lvl < 2) tocEntries.push({ text: `${b.num} ${b.text}`, level: lvl });
     body.push(P([new TextRun({ text: `${b.num} ${b.text}`, font: FONT, size: PT, bold: true })], {
       align: AlignmentType.LEFT, before: lvl === 0 ? 0 : 240, after: 240, keepNext: true, pb,
