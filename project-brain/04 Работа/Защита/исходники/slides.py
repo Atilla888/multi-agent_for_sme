@@ -141,18 +141,26 @@ s = S[2]
 remove(s, [11, 18, 25, 26, 27, 28, 29, 30, 31])
 cards = [[5, 6, 7, 8, 9, 10], [12, 13, 14, 15, 16, 17], [19, 20, 21, 22, 23, 24]]
 olds = [0.28, 2.66, 5.04]; news = [0.35, 3.5, 6.65]; k = 3.0 / 2.2
-people = [('Омирзак Ербарак (IT2-2306)', ['Маршрутизатор и его интеграция', 'Адаптивное правило: один агент, разделение, уточнение, человек', 'Интеграция бизнес-инструментов', 'Эксперимент и статистический анализ']),
-          ('Кенебай Атилла (IT2-2306)', ['Business Brain и RAG', 'Модель данных и изоляция RLS', 'Каналы WhatsApp и веб-чат', 'Безопасность: Keycloak, RBAC, аудит', 'Кабинет сотрудника']),
-          ('Аралбаев Бексултан (IT2-2306)', ['Агенты Analytics и SMM', 'Модель прогноза продаж и бэктест', 'Эскалация оператору', 'Сценарии оценки'])]
+# main task chosen by the team (first item); the remaining work was assigned at random
+people = [('Омирзак Ербарак', 'team/erbarak.jpg', ['Веб-чат', 'NER на BiLSTM-CRF', 'Business Brain и RAG', 'Прогноз продаж XGBoost', 'Модель данных и изоляция RLS']),
+          ('Кенебай Атилла', 'team/atilla.jpg', ['Дообучение Qwen3.5-4B (QLoRA)', 'Маршрутизатор XLM-RoBERTa', 'Адаптивная маршрутизация', 'Безопасность: Keycloak, RBAC', 'Эксперимент и статистика']),
+          ('Аралбаев Бексултан', 'team/bexultan.jpg', ['Сбор и разметка данных', 'Агенты и бизнес-инструменты', 'Канал WhatsApp', 'Кабинет сотрудника', 'Эскалация оператору'])]
 for c, ids in enumerate(cards):
     for i in ids:
         sh = by_id(s, i)
         sh.left = Inches(news[c] + (sh.left / 914400 - olds[c]) * k); sh.width = Emu(int(sh.width * k))
-    body = by_id(s, ids[5]); name, items = people[c]
-    set_text(body, [name] + items, size=11)
+    x0 = news[c]; name, photo, items = people[c]
+    by_id(s, ids[0]).height = Inches(3.65)                      # card frame
+    remove(s, [ids[3]])                                        # "Фото 3*4" placeholder
+    picture(s, photo, x0 + 0.15, 1.72, 1.02, 1.36)
+    first, last = name.split(' ')
+    textbox(s, x0 + 1.25, 1.72, 1.7, 1.36, [(first, True), (last, True), ('IT2-2306', False)], size=12, color=NAVY, anchor=MSO_ANCHOR.MIDDLE)
+    line = by_id(s, ids[4]); line.top = Inches(3.2)
+    body = by_id(s, ids[5]); body.top = Inches(3.28); body.height = Inches(1.6)
+    set_text(body, items, size=11)
     body.text_frame.paragraphs[0].runs[0].font.bold = True
-set_text(by_id(s, 32), '[Черновик распределения: команда подтверждает владельцев датасета, NER и LoRA-дообучения]', size=11)
-notes(s, 'Кратко: кто за что отвечает. Распределение должно совпадать с историей коммитов и приложением B записки.')
+remove(s, [32])
+notes(s, 'Ербарак — веб-чат, Атилла — дообучение Qwen3.5-4B, Бексултан — сбор данных; остальные задачи распределены между участниками. Первая строка в карточке — основная задача участника.')
 
 # ---------------- slide 4: relevance ----------------
 s = S[3]
