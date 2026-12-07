@@ -14,7 +14,7 @@ Agents based on large language models (LLMs) can conduct a dialogue, plan steps 
 1. Analyse the existing approaches to LLM agents, multi-agent orchestration, request routing and sales forecasting, and identify the research gap.
 2. Specify the requirements and design the architecture of the platform: the router, the specialised agents and their tools, the data model and the security layer.
 3. Build a Russian–Kazakh–English annotated dataset of customer and owner messages and hand-written test sets.
-4. Train the team's own models: the multilingual router with calibrated confidence, the named entity recogniser, the LoRA adapter of Qwen3.5-4B for the agents and the sales forecasting model.
+4. Train the team's own models: the router based on XLM-RoBERTa base with calibrated confidence, the BiLSTM-CRF entity recogniser, the QLoRA adapter of Qwen3.5-4B shared by the agents and the XGBoost sales forecasting model.
 5. Implement the platform: the Consultant, Support, Analytics and SMM agents, the handoff to a person and the tool execution layer.
 6. Conduct the experiments that answer the research questions RQ1–RQ3.
 7. Assess the economic effectiveness of the platform for a small business.
@@ -25,7 +25,7 @@ Agents based on large language models (LLMs) can conduct a dialogue, plan steps 
 
 **Research questions.**
 
-- **RQ1.** Can a small trained multilingual router distribute messages in Russian, Kazakh and English among the agents as accurately as Qwen3.5-4B used as a router with a prompt, and with what latency? The router is compared with the prompted model without examples (zero-shot) and with several examples (few-shot) by accuracy, Macro-F1, calibration error and latency.
+- **RQ1.** Can a router fine-tuned from the multilingual encoder XLM-RoBERTa base distribute messages in Russian, Kazakh and English among the agents as accurately as Qwen3.5-4B used as a router with a prompt, and with what latency? The router is compared with the prompted model without examples (zero-shot) and with several examples (few-shot) by accuracy, Macro-F1, calibration error and latency.
 - **RQ2.** Does adaptive routing, which uses the router's confidence, increase the task success rate (TSR) compared with static routing, which always sends a message to the single most probable agent?
 - **RQ3.** Do specialised agents behind the router solve tasks better than one agent that has all tools? The comparison uses TSR and tool-call accuracy.
 
@@ -35,7 +35,7 @@ The three questions correspond to three configurations of the platform: SINGLE (
 
 **Scientific novelty** of the project:
 
-- a comparison of a small trained router with a prompted LLM router of the same platform in accuracy, calibration and latency on Russian, Kazakh and English messages of customers and of a business owner;
+- a comparison of a trained XLM-RoBERTa base router with a prompted LLM router of the same platform in accuracy, calibration and latency on Russian, Kazakh and English messages of customers and of a business owner;
 - a confidence-based routing rule that sends a message to one agent, splits a message with two tasks between two agents, asks a clarifying question or hands the conversation to a person, and its paired evaluation against static routing;
 - a paired evaluation of specialised agents behind the router against a single agent with all tools on state-changing business tasks with a small open model;
 - a Russian–Kazakh–English dataset of customer and owner messages with routing, entity and tool-call annotation and test sets written independently of the data generator.
