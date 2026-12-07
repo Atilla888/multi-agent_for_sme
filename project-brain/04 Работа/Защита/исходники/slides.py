@@ -340,5 +340,20 @@ for e in ids: lst.remove(e)
 for i in order: lst.append(ids[i])
 prs.save(OUT)
 import json
+import sys as _sys; _sys.path.insert(0, '/home/user/work'); from speaker_notes import SPEAKER
+for _i, _sl in enumerate(prs.slides, 1):
+    if _i not in SPEAKER: continue
+    _ns = _sl.notes_slide
+    if _ns.notes_text_frame is None:
+        from lxml import etree as _et
+        _xml = ('<p:sp xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" '
+                'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+                '<p:nvSpPr><p:cNvPr id="3" name="Notes Placeholder 2"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr>'
+                '<p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr>'
+                '<p:spPr><a:xfrm><a:off x="685800" y="4400550"/><a:ext cx="5486400" cy="3600450"/></a:xfrm></p:spPr>'
+                '<p:txBody><a:bodyPr/><a:lstStyle/><a:p/></p:txBody></p:sp>')
+        _ns.shapes._spTree.append(_et.fromstring(_xml))
+    _ns.notes_text_frame.text = SPEAKER[_i]
+prs.save(OUT)
 json.dump([NOTES.get(sl.slide_id, '') for sl in prs.slides], open(OUT + '.notes.json', 'w'), ensure_ascii=False)
 print('saved', OUT, len(lst))
