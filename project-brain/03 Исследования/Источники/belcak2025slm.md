@@ -8,7 +8,7 @@ venue: "arXiv preprint arXiv:2506.02153"
 url: https://arxiv.org/abs/2506.02153
 pdf: https://arxiv.org/pdf/2506.02153
 notebooklm: "Мультиагентная оркестрация"
-status: не прочитан
+status: конспект NotebookLM
 verified: 2026-12-06
 tags: [источник]
 ---
@@ -29,7 +29,9 @@ tags: [источник]
 
 ## Цитаты из NotebookLM
 
-> Вставить ответ или цитату NotebookLM. Указать страницу или раздел источника.
+> Узкие подзадачи агентов требуют малой задержки и низкой цены: "small language models are sufficiently powerful, inherently more suitable, and necessarily more economical". Агентные системы гетерогенны: "combining the precision and efficiency of SLMs with the generality of LLMs".
+>
+> — блокнот «Мультиагентная оркестрация», вопрос: «Аргументы за малые модели в агентах», 2026-12-07. Перед цитированием в статье сверить с PDF.
 
 ## Мои заметки
 

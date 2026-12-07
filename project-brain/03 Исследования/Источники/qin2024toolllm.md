@@ -8,7 +8,7 @@ venue: "International Conference on Learning Representations (ICLR)"
 url: https://arxiv.org/abs/2307.16789
 pdf: https://arxiv.org/pdf/2307.16789
 notebooklm: "Вызов инструментов и LoRA"
-status: не прочитан
+status: конспект NotebookLM
 verified: 2026-12-06
 tags: [источник]
 ---
@@ -27,7 +27,9 @@ tags: [источник]
 
 ## Цитаты из NotebookLM
 
-> Вставить ответ или цитату NotebookLM. Указать страницу или раздел источника.
+> Инструкции для тысяч API "constructed automatically using ChatGPT" — синтетические данные для вызова инструментов.
+>
+> — блокнот «Вызов инструментов и LoRA», вопрос: «Как собирают данные для вызова инструментов?», 2026-12-07. Перед цитированием в статье сверить с PDF.
 
 ## Мои заметки
 

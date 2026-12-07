@@ -8,7 +8,7 @@ venue: "arXiv preprint arXiv:2406.12045"
 url: https://arxiv.org/abs/2406.12045
 pdf: https://arxiv.org/pdf/2406.12045
 notebooklm: "Вызов инструментов и LoRA"
-status: не прочитан
+status: конспект NotebookLM
 verified: 2026-12-06
 tags: [источник]
 ---
@@ -29,7 +29,9 @@ tags: [источник]
 
 ## Цитаты из NotebookLM
 
-> Вставить ответ или цитату NotebookLM. Указать страницу или раздел источника.
+> Оценка "compares the database state at the end of a conversation with the annotated goal state". Метрика pass^k — "chance that all k i.i.d. task trials are successful". В τ-retail у GPT-4o pass^1 около 61%, pass^8 ниже 25%.
+>
+> — блокнот «Вызов инструментов и LoRA», вопрос: «Как оценивают агентов с инструментами?», 2026-12-07. Перед цитированием в статье сверить с PDF.
 
 ## Мои заметки
 

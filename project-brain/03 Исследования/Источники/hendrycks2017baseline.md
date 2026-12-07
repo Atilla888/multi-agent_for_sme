@@ -8,7 +8,7 @@ venue: "International Conference on Learning Representations (ICLR)"
 url: https://arxiv.org/abs/1610.02136
 pdf: https://arxiv.org/pdf/1610.02136
 notebooklm: "Маршрутизация и калибровка"
-status: не прочитан
+status: конспект NotebookLM
 verified: 2026-12-06
 tags: [источник]
 ---
@@ -29,7 +29,9 @@ tags: [источник]
 
 ## Цитаты из NotebookLM
 
-> Вставить ответ или цитату NotebookLM. Указать страницу или раздел источника.
+> "Correctly classified examples tend to have greater maximum softmax probabilities" — MSP служит простым сигналом ошибки и выхода за распределение.
+>
+> — блокнот «Маршрутизация и калибровка», вопрос: «Как обнаруживать ошибки по уверенности?», 2026-12-07. Перед цитированием в статье сверить с PDF.
 
 ## Мои заметки
 

@@ -7,7 +7,7 @@ year: 2018
 venue: "Proceedings of the 56th Annual Meeting of the Association for Computational Linguistics (ACL)"
 url: https://aclanthology.org/P18-1128/
 notebooklm: "Прогноз продаж и статистика"
-status: не прочитан
+status: конспект NotebookLM
 verified: 2026-12-06
 tags: [источник]
 ---
@@ -26,7 +26,9 @@ tags: [источник]
 
 ## Цитаты из NotebookLM
 
-> Вставить ответ или цитату NotebookLM. Указать страницу или раздел источника.
+> Для парных бинарных исходов тест Мак-Немара "appropriate for binary classification tasks"; тест подбирать по распределению метрики; при множественных сравнениях корректировать p-значения.
+>
+> — блокнот «Прогноз продаж и статистика», вопрос: «Какой тест значимости выбрать?», 2026-12-07. Перед цитированием в статье сверить с PDF.
 
 ## Мои заметки
 

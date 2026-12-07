@@ -7,7 +7,7 @@ year: 2022
 venue: "Proceedings of the Thirteenth Language Resources and Evaluation Conference (LREC)"
 url: https://aclanthology.org/2022.lrec-1.44
 notebooklm: "NER и данные ru-kk"
-status: не прочитан
+status: конспект NotebookLM
 verified: 2026-12-06
 tags: [источник]
 ---
@@ -26,7 +26,9 @@ tags: [источник]
 
 ## Цитаты из NotebookLM
 
-> Вставить ответ или цитату NotebookLM. Указать страницу или раздел источника.
+> Казахский NER на текстах ТВ-новостей, 25 классов: "112,702 sentences and 136,333 annotations". Казахский назван "digitally low-resourced language".
+>
+> — блокнот «NER и данные ru-kk», вопрос: «Открытые данные для NER», 2026-12-07. Перед цитированием в статье сверить с PDF.
 
 ## Мои заметки
 

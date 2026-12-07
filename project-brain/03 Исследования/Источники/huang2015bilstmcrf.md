@@ -8,7 +8,7 @@ venue: "arXiv preprint arXiv:1508.01991"
 url: https://arxiv.org/abs/1508.01991
 pdf: https://arxiv.org/pdf/1508.01991
 notebooklm: "NER и данные ru-kk"
-status: не прочитан
+status: конспект NotebookLM
 verified: 2026-12-06
 tags: [источник]
 ---
@@ -27,7 +27,9 @@ BiLSTM-CRF для разметки последовательностей
 
 ## Цитаты из NotebookLM
 
-> Вставить ответ или цитату NotebookLM. Указать страницу или раздел источника.
+> Двунаправленная LSTM может "use both past and future input features".
+>
+> — блокнот «NER и данные ru-kk», вопрос: «Чем хорош BiLSTM-CRF?», 2026-12-07. Перед цитированием в статье сверить с PDF.
 
 ## Мои заметки
 

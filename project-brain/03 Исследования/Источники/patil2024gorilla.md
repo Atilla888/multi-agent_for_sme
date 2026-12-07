@@ -8,7 +8,7 @@ venue: "Advances in Neural Information Processing Systems (NeurIPS)"
 url: https://arxiv.org/abs/2305.15334
 pdf: https://arxiv.org/pdf/2305.15334
 notebooklm: "Вызов инструментов и LoRA"
-status: не прочитан
+status: конспект NotebookLM
 verified: 2026-12-06
 tags: [источник]
 ---
@@ -27,7 +27,9 @@ tags: [источник]
 
 ## Цитаты из NotebookLM
 
-> Вставить ответ или цитату NotebookLM. Указать страницу или раздел источника.
+> Примеры генерируются из описаний API: "self-instruct paradigm to generate real-world use cases"; затем дообучение модели на этих примерах.
+>
+> — блокнот «Вызов инструментов и LoRA», вопрос: «Как собирают данные для вызова инструментов?», 2026-12-07. Перед цитированием в статье сверить с PDF.
 
 ## Мои заметки
 

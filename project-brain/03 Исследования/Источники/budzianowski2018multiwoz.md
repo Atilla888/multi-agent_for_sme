@@ -7,7 +7,7 @@ year: 2018
 venue: "Proceedings of EMNLP"
 url: https://aclanthology.org/D18-1547/
 notebooklm: "NER и данные ru-kk"
-status: не прочитан
+status: конспект NotebookLM
 verified: 2026-12-06
 tags: [источник]
 ---
@@ -26,7 +26,9 @@ tags: [источник]
 
 ## Цитаты из NotebookLM
 
-> Вставить ответ или цитату NotebookLM. Указать страницу или раздел источника.
+> Многоходовые диалоги, "written conversations spanning over multiple domains", с разметкой состояния диалога.
+>
+> — блокнот «NER и данные ru-kk», вопрос: «Целевые диалоги vs Bitext», 2026-12-07. Перед цитированием в статье сверить с PDF.
 
 ## Мои заметки
 

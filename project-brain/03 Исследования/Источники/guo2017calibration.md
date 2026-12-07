@@ -7,7 +7,7 @@ year: 2017
 venue: "Proceedings of the 34th International Conference on Machine Learning (ICML), PMLR 70"
 url: https://proceedings.mlr.press/v70/guo17a.html
 notebooklm: "Маршрутизация и калибровка"
-status: не прочитан
+status: конспект NotebookLM
 verified: 2026-12-06
 tags: [источник]
 ---
@@ -28,7 +28,9 @@ Temperature scaling, ECE (ICML 2017)
 
 ## Цитаты из NotebookLM
 
-> Вставить ответ или цитату NotebookLM. Указать страницу или раздел источника.
+> ECE — взвешенная разность точности и уверенности, "partitioning predictions into M equally-spaced bins". Temperature scaling делит логиты на T > 0; "temperature scaling does not affect the model's accuracy".
+>
+> — блокнот «Маршрутизация и калибровка», вопрос: «Как измерить и исправить калибровку?», 2026-12-07. Перед цитированием в статье сверить с PDF.
 
 ## Мои заметки
 

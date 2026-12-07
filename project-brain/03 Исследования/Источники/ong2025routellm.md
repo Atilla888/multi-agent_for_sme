@@ -8,7 +8,7 @@ venue: "International Conference on Learning Representations (ICLR)"
 url: https://arxiv.org/abs/2406.18665
 pdf: https://arxiv.org/pdf/2406.18665
 notebooklm: "Маршрутизация и калибровка"
-status: не прочитан
+status: конспект NotebookLM
 verified: 2026-12-06
 tags: [источник]
 ---
@@ -29,7 +29,9 @@ tags: [источник]
 
 ## Цитаты из NotebookLM
 
-> Вставить ответ или цитату NotebookLM. Указать страницу или раздел источника.
+> Роутер "dynamically select between a stronger and weaker LLM" — выбирает сильную или слабую модель до генерации, чтобы снизить стоимость при заданном качестве.
+>
+> — блокнот «Маршрутизация и калибровка», вопрос: «Как работают роутеры LLM?», 2026-12-07. Перед цитированием в статье сверить с PDF.
 
 ## Мои заметки
 

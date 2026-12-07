@@ -8,7 +8,7 @@ venue: "arXiv preprint arXiv:2507.05639"
 url: https://arxiv.org/abs/2507.05639
 pdf: https://arxiv.org/pdf/2507.05639
 notebooklm: "Вызов инструментов и LoRA"
-status: не прочитан
+status: конспект NotebookLM
 verified: 2026-12-06
 tags: [источник]
 ---
@@ -27,7 +27,9 @@ tags: [источник]
 
 ## Цитаты из NotebookLM
 
-> Вставить ответ или цитату NotebookLM. Указать страницу или раздел источника.
+> "models like GPT-4o achieve only a 10–20% pass^3" на реальных задачах поддержки клиентов в e-commerce.
+>
+> — блокнот «Вызов инструментов и LoRA», вопрос: «Насколько хорошо модели справляются в e-commerce?», 2026-12-07. Перед цитированием в статье сверить с PDF.
 
 ## Мои заметки
 

@@ -8,7 +8,7 @@ venue: "International Conference on Learning Representations (ICLR)"
 url: https://arxiv.org/abs/2106.09685
 pdf: https://arxiv.org/pdf/2106.09685
 notebooklm: "Вызов инструментов и LoRA"
-status: не прочитан
+status: конспект NotebookLM
 verified: 2026-12-06
 tags: [источник]
 ---
@@ -27,7 +27,9 @@ LoRA (ICLR 2022)
 
 ## Цитаты из NotebookLM
 
-> Вставить ответ или цитату NotebookLM. Указать страницу или раздел источника.
+> LoRA "injects trainable rank decomposition matrices" в слои трансформера при замороженных весах; после слияния адаптера задержка инференса не растёт.
+>
+> — блокнот «Вызов инструментов и LoRA», вопрос: «Что даёт LoRA?», 2026-12-07. Перед цитированием в статье сверить с PDF.
 
 ## Мои заметки
 

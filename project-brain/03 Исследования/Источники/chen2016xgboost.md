@@ -7,7 +7,7 @@ year: 2016
 venue: "Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining (KDD)"
 url: https://doi.org/10.1145/2939672.2939785
 notebooklm: "Прогноз продаж и статистика"
-status: не прочитан
+status: конспект NotebookLM
 verified: 2026-12-06
 tags: [источник]
 ---
@@ -26,7 +26,9 @@ XGBoost (KDD 2016)
 
 ## Цитаты из NotebookLM
 
-> Вставить ответ или цитату NotebookLM. Указать страницу или раздел источника.
+> "novel sparsity-aware algorithm for sparse data" — пропуски обрабатываются без импутации; регуляризация и колоночная подвыборка; "scalable end-to-end tree boosting system".
+>
+> — блокнот «Прогноз продаж и статистика», вопрос: «Чем удобен XGBoost?», 2026-12-07. Перед цитированием в статье сверить с PDF.
 
 ## Мои заметки
 
