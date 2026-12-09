@@ -75,7 +75,9 @@ def test_structured_reply_normalizes_usage_and_drops_nulls():
     assert reply.metadata.usage.cached_tokens == 2
     assert provider.usage_info().requests == 1
     assert captured["body"]["model"] == "claude-opus-5-5"
-    assert captured["body"]["system"] == "safe"
+    assert captured["body"]["system"] == [
+        {"type": "text", "text": "safe", "cache_control": {"type": "ephemeral"}}
+    ]
     assert captured["body"]["fallbacks"] == "default"
     assert "server-side-fallback" in captured["beta"]
     assert captured["body"]["output_config"]["format"]["schema"]["additionalProperties"] is False

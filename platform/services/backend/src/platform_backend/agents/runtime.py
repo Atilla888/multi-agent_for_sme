@@ -19,7 +19,7 @@ from platform_backend.agents.contracts import (
     DecisionType,
     OutcomeStatus,
 )
-from platform_backend.agents.prompts import specialist_digest, specialist_prompt
+from platform_backend.agents.prompts import single_prompt, specialist_digest, specialist_prompt
 from platform_backend.agents.provider import LLMProvider, ProviderFailure
 from platform_backend.brain.contracts import ContextBundle, ContextPurpose, ContextRequest
 from platform_backend.brain.service import BusinessBrain
@@ -58,6 +58,8 @@ class SpecialistRequest:
     timeout_seconds: int = 60
     max_model_calls: int = 6
     max_tool_calls: int = 4
+    # Set only by the orchestrator when one message is split between two agents.
+    task_scope: str | None = None
 
     def __post_init__(self) -> None:
         if (
@@ -72,7 +74,12 @@ class SpecialistRequest:
 
 
 class SpecialistAgent:
-    """Explicit role, goal, tools, state and policy; not merely a prompt."""
+    """Explicit role, goal, tools, state and policy; not merely a prompt.
+
+    `extra_roles` builds the SINGLE configuration: one agent whose tools are the union of
+    several roles. Each tool call still runs under the executor role that owns the tool, so
+    the executor's role, principal and run checks apply unchanged.
+    """
 
     def __init__(
         self,
@@ -81,17 +88,31 @@ class SpecialistAgent:
         provider: LLMProvider,
         brain: BrainPort,
         executor: ExecutorPort,
+        extra_roles: tuple[AgentRole, ...] = (),
     ) -> None:
         self.role = role
-        self.goal = {
+        self.roles = (role, *[item for item in extra_roles if item != role])
+        goals = {
             AgentRole.CONSULTANT: "Resolve authorized product and order tasks",
             AgentRole.SUPPORT: "Resolve authorized support questions",
             AgentRole.ANALYTICS: "Resolve owner-authorized analytics requests",
-        }[role]
-        self.allowed_tools = ROLE_TOOLS[role]
+        }
+        self.goal = "; ".join(goals[item] for item in self.roles)
+        self.allowed_tools = frozenset().union(*(ROLE_TOOLS[item] for item in self.roles))
+        self._prompt = (
+            specialist_prompt(role) if len(self.roles) == 1 else single_prompt(self.roles)
+        )
         self._provider = provider
         self._brain = brain
         self._executor = executor
+
+    @property
+    def prompt(self) -> str:
+        return self._prompt
+
+    def role_for_tool(self, tool_name: str) -> AgentRole:
+        """The executor role that owns a tool; the primary role when several do."""
+        return next((item for item in self.roles if tool_name in ROLE_TOOLS[item]), self.role)
 
     def run(self, request: SpecialistRequest) -> AgentOutcome:
         started = time.monotonic()
@@ -104,7 +125,11 @@ class SpecialistAgent:
         output_tokens = 0
         model_calls = 0
         context_digest = ""
-        prompt_digest = specialist_digest(self.role)
+        prompt_digest = (
+            specialist_digest(self.role)
+            if len(self.roles) == 1
+            else hashlib.sha256(self._prompt.encode("utf-8")).hexdigest()
+        )
 
         def outcome(
             status: OutcomeStatus,
@@ -161,9 +186,14 @@ class SpecialistAgent:
         context_digest = bundle.trace.context_digest
         events.append(AgentEvent("CONTEXT", "BUILT", context_digest))
         evidence = self._evidence_refs(bundle)
-        visible_tools = self.allowed_tools.intersection(bundle.permissions.potential_tools)
+        permitted = set(bundle.permissions.potential_tools)
+        if permitted:
+            # Secondary SINGLE roles: the executor re-checks role and principal on every call.
+            for extra in self.roles[1:]:
+                permitted.update(ROLE_TOOLS[extra])
+        visible_tools = self.allowed_tools.intersection(permitted)
         schemas = {name: TOOL_INPUTS[name].model_json_schema() for name in sorted(visible_tools)}
-        prompt = specialist_prompt(self.role)
+        prompt = self._prompt
         projection = bundle.model_projection()
 
         while model_calls < request.max_model_calls:
@@ -184,6 +214,8 @@ class SpecialistAgent:
                     for item in tool_results
                 ],
             }
+            if request.task_scope:
+                payload["task_scope"] = request.task_scope
             try:
                 reply = self._provider.invoke_with_tools(
                     system_prompt=prompt,
@@ -230,7 +262,7 @@ class SpecialistAgent:
                     operation_key = f"m08:{request.run_id}:{decision.tool_name}:{digest[:24]}"
                 context = ExecutionContext(
                     request.principal,
-                    self.role,
+                    self.role_for_tool(decision.tool_name),
                     request.run_id,
                     request.correlation_id,
                     request.policy_version,
