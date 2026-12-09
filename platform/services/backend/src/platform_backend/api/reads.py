@@ -1,39 +1,79 @@
 """Authenticated HTTP adapters over unchanged existing query services."""
 
+import asyncio
+import logging
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime
-from typing import Annotated, Literal
-from uuid import UUID
+from typing import Annotated, Any, Literal
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Header, Request
 from fastapi import Query as HttpQuery
+from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from platform_backend.api.configuration import HttpServices, configured_services
 from platform_backend.api.schemas import (
     BusinessProfileDto,
     BusinessRenameDto,
+    ConversationClearResponse,
     ConversationDetailDto,
+    ConversationEditMessageRequest,
     ConversationMessageDto,
     ConversationPageDto,
+    ConversationReplyRequest,
     ConversationRunDto,
     ConversationSummaryDto,
     CustomerDto,
+    CustomerPageDto,
+    CustomerSummaryDto,
     InventoryDto,
     InventoryPageDto,
     OrderDto,
     OrderItemDto,
+    OrderPageDto,
+    OrderSummaryDto,
     PrincipalDto,
     ProductDto,
     ProductPageDto,
     SalesReportDto,
+    StaffCreateOrderRequest,
+)
+from platform_backend.channels.events import conversation_events
+from platform_backend.channels.telegram import TelegramClient, TelegramSettings
+from platform_backend.channels.whatsapp import (
+    ChannelSendError,
+    WhatsAppClient,
+    WhatsAppSettings,
 )
 from platform_backend.domain.context import PrincipalContext, StaffRole
 from platform_backend.domain.errors import DomainFailure, ErrorCode
-from platform_backend.domain.models import Product
+from platform_backend.domain.models import OrderStatus, Product, decimal_4
 from platform_backend.security.policy import require_business_access, require_customer_access
 
 router = APIRouter()
 bearer = HTTPBearer(auto_error=False)
+log = logging.getLogger("platform_backend.api.reads")
+
+# Channels a staff member can answer from the inbox, and where their configured inbox lives.
+CHANNEL_SENDERS = {"WHATSAPP": "channel_services", "TELEGRAM": "telegram_services"}
+_fallback_senders: dict[str, Any] = {}
+
+
+def _channel_sender(request: Request, channel: str) -> Any:
+    """The sender wired into the app (tests), else one built from the environment.
+
+    Raises ValueError when the channel is not configured.
+    """
+    configured = getattr(request.app.state, CHANNEL_SENDERS[channel], None)
+    if configured is not None:
+        return configured.inbox._sender
+    if channel not in _fallback_senders:
+        if channel == "WHATSAPP":
+            _fallback_senders[channel] = WhatsAppClient(WhatsAppSettings.model_validate({}))
+        else:
+            _fallback_senders[channel] = TelegramClient(TelegramSettings.model_validate({}))
+    return _fallback_senders[channel]
 
 
 def services(request: Request) -> HttpServices:
@@ -178,12 +218,188 @@ def inventory(
     )
 
 
+def _order_summary(row: dict[str, Any]) -> OrderSummaryDto:
+    return OrderSummaryDto(
+        id=row["id"],
+        customer_id=row["customer_id"],
+        customer_name=row.get("customer_name"),
+        channel=row.get("channel"),
+        external_user_id=row.get("external_user_id"),
+        status=OrderStatus(row["status"]),
+        currency=row["currency"],
+        total_amount=str(row["total_amount"]),
+        total_quantity=str(row["total_qty"]),
+        reserved_quantity=str(row["reserved_qty"]),
+        item_summary=str(row.get("item_summary") or ""),
+        version=row["version"],
+        created_at=row["created_at"],
+        updated_at=row["updated_at"],
+        delivery_reference=row.get("delivery_reference"),
+    )
+
+
+@router.get("/customers", response_model=CustomerPageDto)
+def customers(
+    scope: Principal,
+    http: Services,
+    q: Annotated[str | None, HttpQuery(max_length=120)] = None,
+    limit: Annotated[int, HttpQuery(ge=1, le=100)] = 50,
+) -> CustomerPageDto:
+    with http.database.transaction(scope.business_id) as repository:
+        require_business_access(scope, repository)
+        rows = repository.list_customers(limit, q)
+        visible = []
+        for row in rows:
+            try:
+                require_customer_access(scope, repository, row["id"])
+            except DomainFailure:
+                continue
+            visible.append(
+                CustomerSummaryDto(
+                    id=row["id"],
+                    display_name=row.get("display_name"),
+                    channel=row.get("channel"),
+                    external_user_id=row.get("external_user_id"),
+                    conversation_count=int(row.get("conversation_count") or 0),
+                    order_count=int(row.get("order_count") or 0),
+                    version=row["version"],
+                    created_at=row["created_at"],
+                    updated_at=row["updated_at"],
+                )
+            )
+    return CustomerPageDto(items=visible)
+
+
 @router.get("/customers/{customer_id}", response_model=CustomerDto)
 def customer(customer_id: UUID, scope: Principal, http: Services) -> CustomerDto:
     item = http.queries.find_customer(scope, customer_id)
     if item is None:
         raise DomainFailure(ErrorCode.NOT_ACCESSIBLE, "Resource is not accessible")
-    return CustomerDto(id=item.id, display_name=item.display_name, version=item.version)
+    with http.database.transaction(scope.business_id) as repository:
+        identity = repository.get_customer_primary_identity(customer_id)
+        conversations_rows = repository.list_customer_conversations(customer_id, 50)
+        order_rows = repository.list_orders(50, None, None, customer_id)
+        active_products = repository.list_active_products(50)
+    return CustomerDto(
+        id=item.id,
+        display_name=item.display_name,
+        version=item.version,
+        channel=identity.get("channel") if identity else None,
+        external_user_id=identity.get("external_user_id") if identity else None,
+        conversations=[_conversation_summary(row) for row in conversations_rows],
+        orders=[_order_summary(row) for row in order_rows],
+        products=[product_dto(p) for p in active_products],
+    )
+
+
+@router.get("/orders", response_model=OrderPageDto)
+def orders(
+    scope: Principal,
+    http: Services,
+    q: Annotated[str | None, HttpQuery(max_length=120)] = None,
+    status: Annotated[
+        Literal["CREATED", "CONFIRMED", "NEEDS_ATTENTION"] | None, HttpQuery()
+    ] = None,
+    limit: Annotated[int, HttpQuery(ge=1, le=100)] = 50,
+) -> OrderPageDto:
+    with http.database.transaction(scope.business_id) as repository:
+        require_business_access(scope, repository)
+        rows = repository.list_orders(limit, status, q)
+        visible = []
+        for row in rows:
+            try:
+                require_customer_access(scope, repository, row["customer_id"])
+            except DomainFailure:
+                continue
+            visible.append(_order_summary(row))
+        active_products = repository.list_active_products(50)
+    return OrderPageDto(items=visible, products=[product_dto(p) for p in active_products])
+
+
+@router.post("/orders", response_model=OrderDto)
+def create_order_staff(
+    payload: StaffCreateOrderRequest, scope: Principal, http: Services
+) -> OrderDto:
+    if len({line.product_id for line in payload.items}) != len(payload.items):
+        raise DomainFailure(ErrorCode.VALIDATION_ERROR, "Duplicate products are not allowed")
+    parsed_lines = [
+        (line.product_id, decimal_4(line.quantity, positive=True))
+        for line in sorted(payload.items, key=lambda item: item.product_id.hex)
+    ]
+    order_id = uuid4()
+    correlation_id = uuid4()
+    with http.database.transaction(scope.business_id) as repository:
+        require_business_access(scope, repository)
+        if repository.get_customer(payload.customer_id) is None:
+            raise DomainFailure(ErrorCode.NOT_ACCESSIBLE, "Resource is not accessible")
+        require_customer_access(scope, repository, payload.customer_id)
+        products = []
+        for product_id, _qty in parsed_lines:
+            prod = repository.get_product(product_id, lock=True)
+            if prod is None or not prod.active:
+                raise DomainFailure(ErrorCode.NOT_ACCESSIBLE, "Resource is not accessible")
+            products.append(prod)
+        currencies = {prod.price.currency for prod in products}
+        if len(currencies) != 1:
+            raise DomainFailure(ErrorCode.VALIDATION_ERROR, "Mixed currencies are not allowed")
+        currency = currencies.pop()
+        repository.insert_order(order_id, payload.customer_id, currency)
+        line_records: list[tuple[UUID, Product, Any]] = []
+        for (_product_id, qty), prod in zip(parsed_lines, products, strict=True):
+            item_id = uuid4()
+            repository.insert_order_item(item_id, order_id, prod.id, qty, prod.price.amount)
+            line_records.append((item_id, prod, qty))
+        if payload.reserve_inventory:
+            locked_inv = {}
+            missing_or_short = False
+            for _item_id, prod, qty in line_records:
+                inv = repository.get_inventory(prod.id, lock=True)
+                if inv is None or inv.available_qty < qty:
+                    missing_or_short = True
+                else:
+                    locked_inv[prod.id] = inv
+            if missing_or_short:
+                repository.set_order_status(order_id, 1, OrderStatus.NEEDS_ATTENTION)
+            else:
+                for item_id, prod, qty in line_records:
+                    inv = locked_inv[prod.id]
+                    if repository.decrement_inventory(prod.id, qty, inv.version) is None:
+                        raise DomainFailure(ErrorCode.STALE_STATE, "Inventory version is stale")
+                    if not repository.mark_order_item_reserved(item_id, qty):
+                        raise DomainFailure(ErrorCode.STALE_STATE, "Order line changed")
+                repository.set_order_status(order_id, 1, OrderStatus.CONFIRMED)
+        repository.append_audit(
+            uuid4(),
+            correlation_id,
+            scope.actor_scope,
+            "STAFF_ORDER_CREATED",
+            "order",
+            order_id,
+            {"customer_id": str(payload.customer_id), "item_count": len(line_records)},
+        )
+        created = repository.get_order(order_id)
+        if created is None:
+            raise DomainFailure(ErrorCode.NOT_FOUND, "Order not found")
+    return OrderDto(
+        id=created.id,
+        customer_id=created.customer_id,
+        status=created.status,
+        currency=created.currency,
+        version=created.version,
+        created_at=created.created_at,
+        delivery_reference=created.delivery_reference,
+        items=[
+            OrderItemDto(
+                id=line.id,
+                product_id=line.product_id,
+                quantity=str(line.quantity),
+                reserved_quantity=str(line.reserved_qty),
+                unit_price=str(line.price.amount),
+                version=line.version,
+            )
+            for line in created.items
+        ],
+    )
 
 
 @router.get("/orders/{order_id}", response_model=OrderDto)
@@ -265,6 +481,37 @@ def conversations(
     return ConversationPageDto(items=visible)
 
 
+@router.get("/conversations/stream")
+async def stream_conversations(
+    request: Request,
+    scope: Principal,
+    http: Services,
+) -> StreamingResponse:
+    """Real-time SSE stream notifying the staff inbox immediately on new messages."""
+    with http.database.transaction(scope.business_id) as repository:
+        require_business_access(scope, repository)
+
+    async def event_stream() -> AsyncIterator[str]:
+        yield "event: connected\ndata: {}\n\n"
+        async with conversation_events.subscribe(scope.business_id) as queue:
+            while not await request.is_disconnected():
+                try:
+                    payload = await asyncio.wait_for(queue.get(), timeout=20.0)
+                    yield f"event: conversation_updated\ndata: {payload}\n\n"
+                except TimeoutError:
+                    yield ": ping\n\n"
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
 @router.get("/conversations/{conversation_id}", response_model=ConversationDetailDto)
 def conversation(conversation_id: UUID, scope: Principal, http: Services) -> ConversationDetailDto:
     with http.database.transaction(scope.business_id) as repository:
@@ -296,6 +543,7 @@ def conversation(conversation_id: UUID, scope: Principal, http: Services) -> Con
                 body=item["body"],
                 status=item["status"],
                 created_at=item["created_at"],
+                edited=bool(item.get("edited", False)),
             )
             for item in messages
         ],
@@ -311,3 +559,194 @@ def conversation(conversation_id: UUID, scope: Principal, http: Services) -> Con
             for item in runs
         ],
     )
+
+
+@router.post("/conversations/{conversation_id}/messages", response_model=ConversationMessageDto)
+def reply_to_conversation(
+    conversation_id: UUID,
+    payload: ConversationReplyRequest,
+    request: Request,
+    scope: Principal,
+    http: Services,
+) -> ConversationMessageDto:
+    text = payload.body.strip()
+    if not text:
+        raise DomainFailure(ErrorCode.VALIDATION_ERROR, "Message body is required")
+    message_id = uuid4()
+    correlation_id = uuid4()
+    created_at = datetime.now(UTC)
+    with http.database.transaction(scope.business_id) as repository:
+        require_business_access(scope, repository)
+        row = repository.get_conversation_detail(conversation_id)
+        if row is None or row["customer_id"] is None:
+            raise DomainFailure(ErrorCode.NOT_ACCESSIBLE, "Resource is not accessible")
+        require_customer_access(scope, repository, row["customer_id"])
+        repository.insert_message(
+            message_id,
+            conversation_id,
+            None,
+            None,
+            "OUTBOUND",
+            text,
+            "PENDING_DELIVERY",
+            correlation_id,
+        )
+        if row["status"] == "ESCALATED":
+            repository.set_conversation_status(conversation_id, "OPEN")
+        repository.append_audit(
+            uuid4(),
+            correlation_id,
+            scope.actor_scope,
+            "STAFF_MESSAGE_SENT",
+            "conversation",
+            conversation_id,
+            {"message_id": str(message_id)},
+        )
+
+    final_status = "PENDING_DELIVERY"
+    channel = row.get("channel")
+    if channel in CHANNEL_SENDERS and row.get("external_user_id"):
+        try:
+            sender = _channel_sender(request, channel)
+            provider_message_id = sender.send_text(str(row["external_user_id"]), text)
+            if getattr(sender, "confirms_delivery", False):
+                final_status = "DELIVERED"
+            with http.database.transaction(scope.business_id) as repository:
+                repository.update_message_status(
+                    message_id, final_status, provider_message_id
+                )
+        except (ChannelSendError, ValueError):
+            final_status = "FAILED"
+            with http.database.transaction(scope.business_id) as repository:
+                repository.update_message_status(message_id, "FAILED")
+
+    conversation_events.publish(scope.business_id, conversation_id, "outbound")
+    return ConversationMessageDto(
+        id=message_id,
+        direction="OUTBOUND",
+        body=text,
+        status=final_status,
+        created_at=created_at,
+        edited=False,
+    )
+
+
+@router.patch(
+    "/conversations/{conversation_id}/messages/{message_id}",
+    response_model=ConversationMessageDto,
+)
+def edit_conversation_message(
+    conversation_id: UUID,
+    message_id: UUID,
+    payload: ConversationEditMessageRequest,
+    request: Request,
+    scope: Principal,
+    http: Services,
+) -> ConversationMessageDto:
+    text = payload.body.strip()
+    if not text:
+        raise DomainFailure(ErrorCode.VALIDATION_ERROR, "Message body is required")
+    correlation_id = uuid4()
+    with http.database.transaction(scope.business_id) as repository:
+        require_business_access(scope, repository)
+        row = repository.get_conversation_detail(conversation_id)
+        if row is None or row["customer_id"] is None:
+            raise DomainFailure(ErrorCode.NOT_ACCESSIBLE, "Resource is not accessible")
+        require_customer_access(scope, repository, row["customer_id"])
+        existing = repository.get_conversation_message(conversation_id, message_id)
+        if existing is None:
+            raise DomainFailure(ErrorCode.NOT_FOUND, "Message not found")
+        if existing["direction"] != "OUTBOUND":
+            raise DomainFailure(
+                ErrorCode.VALIDATION_ERROR, "Only outbound messages can be edited"
+            )
+        updated = repository.update_message_body(conversation_id, message_id, text)
+        if updated is None:
+            raise DomainFailure(ErrorCode.NOT_FOUND, "Message not found")
+        repository.append_audit(
+            uuid4(),
+            correlation_id,
+            scope.actor_scope,
+            "STAFF_MESSAGE_EDITED",
+            "message",
+            message_id,
+            {
+                "conversation_id": str(conversation_id),
+                "old_body": existing["body"],
+                "new_body": text,
+            },
+        )
+
+    channel = row.get("channel")
+    if (
+        payload.notify_whatsapp
+        and channel in CHANNEL_SENDERS
+        and row.get("external_user_id")
+        and existing.get("provider_message_id")
+    ):
+        provider_message_id = str(existing["provider_message_id"])
+        try:
+            sender = _channel_sender(request, channel)
+            edit_in_place = getattr(sender, "edit_text", None)
+            if edit_in_place is not None:
+                # Telegram lets a bot rewrite its own message in the customer's chat.
+                try:
+                    edit_in_place(provider_message_id, text)
+                except ChannelSendError:
+                    sender.send_text(
+                        str(row["external_user_id"]),
+                        f"✏️ Исправлено: {text}",
+                        reply_to_message_id=provider_message_id,
+                    )
+            else:
+                # WhatsApp cannot edit a sent business message; send a quoted correction.
+                sender.send_text(
+                    str(row["external_user_id"]),
+                    f"✏️ Исправлено: {text}",
+                    reply_to_message_id=provider_message_id,
+                )
+        except (ChannelSendError, ValueError):
+            log.warning("Failed to deliver edited message %s via %s", message_id, channel)
+
+    conversation_events.publish(scope.business_id, conversation_id, "edited")
+    return ConversationMessageDto(
+        id=updated["id"],
+        direction=updated["direction"],
+        body=updated["body"],
+        status=updated["status"],
+        created_at=updated["created_at"],
+        edited=True,
+    )
+
+
+@router.delete(
+    "/conversations/{conversation_id}/messages",
+    response_model=ConversationClearResponse,
+)
+def clear_conversation_history(
+    conversation_id: UUID,
+    scope: Principal,
+    http: Services,
+) -> ConversationClearResponse:
+    """Audit-safe history clear: hides prior messages/runs without violating audit integrity."""
+    correlation_id = uuid4()
+    with http.database.transaction(scope.business_id) as repository:
+        require_business_access(scope, repository)
+        row = repository.get_conversation_detail(conversation_id)
+        if row is None or row["customer_id"] is None:
+            raise DomainFailure(ErrorCode.NOT_ACCESSIBLE, "Resource is not accessible")
+        require_customer_access(scope, repository, row["customer_id"])
+        if row["status"] == "ESCALATED":
+            repository.set_conversation_status(conversation_id, "OPEN")
+        repository.append_audit(
+            uuid4(),
+            correlation_id,
+            scope.actor_scope,
+            "STAFF_CONVERSATION_CLEARED",
+            "conversation",
+            conversation_id,
+            {"previous_status": row["status"]},
+        )
+
+    conversation_events.publish(scope.business_id, conversation_id, "cleared")
+    return ConversationClearResponse(cleared=True)

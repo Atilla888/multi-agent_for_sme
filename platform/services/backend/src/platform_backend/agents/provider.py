@@ -1,6 +1,7 @@
 """Bounded LLM adapters (Gemini, Claude). API responses are proposals, never tool authority."""
 
 import json
+import logging
 import os
 import time
 from dataclasses import dataclass
@@ -9,6 +10,8 @@ from typing import Any, Protocol
 
 import anthropic
 import httpx
+
+log = logging.getLogger("platform_backend.agents.provider")
 
 
 class ProviderErrorKind(StrEnum):
@@ -45,19 +48,33 @@ class DevModelConfig:
     timeout_seconds: float = 20.0
     max_retries: int = 1
     effort: str = "medium"
+    retry_delay_seconds: float = 0.0
+    fallback_models: tuple[str, ...] = ()
 
     @classmethod
     def from_environment(cls) -> "DevModelConfig":
         provider = os.getenv("DEV_LLM_PROVIDER", "gemini")
+        model = os.getenv("DEV_LLM_MODEL", DEFAULT_MODELS.get(provider, ""))
+        prefix = SUPPORTED_PROVIDERS.get(provider, "")
+        raw_fallbacks = os.getenv("DEV_LLM_FALLBACK_MODELS", "")
+        fallbacks = tuple(
+            item.strip()
+            for item in raw_fallbacks.split(",")
+            if item.strip()
+            and item.strip() != model
+            and (not prefix or item.strip().startswith(prefix))
+        )
         return cls(
             provider=provider,
-            model=os.getenv("DEV_LLM_MODEL", DEFAULT_MODELS.get(provider, "")),
+            model=model,
             temperature=float(os.getenv("DEV_LLM_TEMPERATURE", "0.2")),
             top_p=float(os.getenv("DEV_LLM_TOP_P", "0.95")),
             max_output_tokens=int(os.getenv("DEV_LLM_MAX_OUTPUT_TOKENS", "1024")),
             timeout_seconds=float(os.getenv("DEV_LLM_TIMEOUT_SECONDS", "20")),
             max_retries=int(os.getenv("DEV_LLM_MAX_RETRIES", "1")),
             effort=os.getenv("DEV_LLM_EFFORT", "medium"),
+            retry_delay_seconds=float(os.getenv("DEV_LLM_RETRY_DELAY_SECONDS", "0")),
+            fallback_models=fallbacks,
         )
 
     def __post_init__(self) -> None:
@@ -70,6 +87,7 @@ class DevModelConfig:
             or not 1 <= self.max_output_tokens <= 8192
             or not 1 <= self.timeout_seconds <= 120
             or not 0 <= self.max_retries <= 3
+            or not 0 <= self.retry_delay_seconds <= 10
         ):
             raise ValueError("Invalid DEVELOPMENT model configuration")
 
@@ -204,53 +222,111 @@ class GeminiProvider:
                 }
             ]
         started = time.monotonic()
-        url = (
-            "https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{self.config.model}:generateContent"
-        )
-        for attempt in range(self.config.max_retries + 1):
-            try:
-                response = self._client.post(
-                    url,
-                    headers={"x-goog-api-key": self._api_key},
-                    json=body,
-                    timeout=self.config.timeout_seconds,
-                )
-            except httpx.TimeoutException as exc:
-                failure = ProviderErrorKind.TIMEOUT
-                if attempt >= self.config.max_retries:
-                    raise ProviderFailure(failure, retry_count=attempt) from exc
-                continue
-            except httpx.TransportError as exc:
-                if attempt >= self.config.max_retries:
-                    raise ProviderFailure(
-                        ProviderErrorKind.UNAVAILABLE, retry_count=attempt
-                    ) from exc
-                continue
-            if response.status_code == 401 or response.status_code == 403:
-                raise ProviderFailure(ProviderErrorKind.AUTHENTICATION, retry_count=attempt)
-            if response.status_code == 429:
-                if attempt >= self.config.max_retries:
-                    raise ProviderFailure(ProviderErrorKind.RATE_LIMIT, retry_count=attempt)
-                continue
-            if response.status_code in {500, 502, 503, 504}:
-                if attempt >= self.config.max_retries:
-                    raise ProviderFailure(ProviderErrorKind.UNAVAILABLE, retry_count=attempt)
-                continue
-            if response.status_code == 400:
+        candidates = (self.config.model, *self.config.fallback_models)
+        last_failure: ProviderFailure | None = None
+        for idx, model_name in enumerate(candidates):
+            url = (
+                "https://generativelanguage.googleapis.com/v1beta/models/"
+                f"{model_name}:generateContent"
+            )
+            has_next_model = idx + 1 < len(candidates)
+            for attempt in range(self.config.max_retries + 1):
                 try:
-                    message = str(response.json().get("error", {}).get("message", "")).lower()
-                except (ValueError, AttributeError):
-                    message = ""
-                kind = (
-                    ProviderErrorKind.CONTEXT_LENGTH
-                    if "context" in message and ("limit" in message or "length" in message)
-                    else ProviderErrorKind.INVALID_RESPONSE
-                )
-                raise ProviderFailure(kind, retry_count=attempt)
-            if response.status_code >= 400:
-                raise ProviderFailure(ProviderErrorKind.UNKNOWN, retry_count=attempt)
-            return self._parse(response, started, attempt)
+                    response = self._client.post(
+                        url,
+                        headers={"x-goog-api-key": self._api_key},
+                        json=body,
+                        timeout=self.config.timeout_seconds,
+                    )
+                except httpx.TimeoutException as exc:
+                    last_failure = ProviderFailure(ProviderErrorKind.TIMEOUT, retry_count=attempt)
+                    if attempt < self.config.max_retries:
+                        if self.config.retry_delay_seconds > 0:
+                            time.sleep(self.config.retry_delay_seconds * (attempt + 1))
+                        continue
+                    if has_next_model:
+                        log.warning(
+                            "Gemini model %s timed out; trying fallback %s",
+                            model_name,
+                            candidates[idx + 1],
+                        )
+                        break
+                    raise last_failure from exc
+                except httpx.TransportError as exc:
+                    last_failure = ProviderFailure(
+                        ProviderErrorKind.UNAVAILABLE, retry_count=attempt
+                    )
+                    if attempt < self.config.max_retries:
+                        if self.config.retry_delay_seconds > 0:
+                            time.sleep(self.config.retry_delay_seconds * (attempt + 1))
+                        continue
+                    if has_next_model:
+                        log.warning(
+                            "Gemini model %s transport error; trying fallback %s",
+                            model_name,
+                            candidates[idx + 1],
+                        )
+                        break
+                    raise last_failure from exc
+                if response.status_code >= 400:
+                    log.warning(
+                        "Gemini API error (model=%s, attempt=%s): HTTP %s %s",
+                        model_name,
+                        attempt,
+                        response.status_code,
+                        response.text[:400],
+                    )
+                if response.status_code == 401 or response.status_code == 403:
+                    raise ProviderFailure(ProviderErrorKind.AUTHENTICATION, retry_count=attempt)
+                if response.status_code == 429:
+                    last_failure = ProviderFailure(
+                        ProviderErrorKind.RATE_LIMIT, retry_count=attempt
+                    )
+                    if attempt < self.config.max_retries:
+                        if self.config.retry_delay_seconds > 0:
+                            time.sleep(self.config.retry_delay_seconds * (attempt + 1))
+                        continue
+                    if has_next_model:
+                        log.warning(
+                            "Gemini model %s rate-limited; trying fallback %s",
+                            model_name,
+                            candidates[idx + 1],
+                        )
+                        break
+                    raise last_failure
+                if response.status_code in {500, 502, 503, 504}:
+                    last_failure = ProviderFailure(
+                        ProviderErrorKind.UNAVAILABLE, retry_count=attempt
+                    )
+                    if attempt < self.config.max_retries:
+                        if self.config.retry_delay_seconds > 0:
+                            time.sleep(self.config.retry_delay_seconds * (attempt + 1))
+                        continue
+                    if has_next_model:
+                        log.warning(
+                            "Gemini model %s unavailable (%s); trying fallback %s",
+                            model_name,
+                            response.status_code,
+                            candidates[idx + 1],
+                        )
+                        break
+                    raise last_failure
+                if response.status_code == 400:
+                    try:
+                        message = str(response.json().get("error", {}).get("message", "")).lower()
+                    except (ValueError, AttributeError):
+                        message = ""
+                    kind = (
+                        ProviderErrorKind.CONTEXT_LENGTH
+                        if "context" in message and ("limit" in message or "length" in message)
+                        else ProviderErrorKind.INVALID_RESPONSE
+                    )
+                    raise ProviderFailure(kind, retry_count=attempt)
+                if response.status_code >= 400:
+                    raise ProviderFailure(ProviderErrorKind.UNKNOWN, retry_count=attempt)
+                return self._parse(response, started, attempt)
+        if last_failure is not None:
+            raise last_failure
         raise AssertionError("bounded retry loop did not terminate")
 
     def _parse(self, response: httpx.Response, started: float, attempt: int) -> ModelReply:

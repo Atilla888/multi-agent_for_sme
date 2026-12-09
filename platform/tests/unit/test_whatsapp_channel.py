@@ -14,7 +14,12 @@ from fastapi.testclient import TestClient
 
 from platform_backend.agents.contracts import AgentEvent, AgentOutcome, Confidence, OutcomeStatus
 from platform_backend.api.app import create_app
-from platform_backend.channels.inbox import ChannelInbox, customer_wording, route
+from platform_backend.channels.inbox import (
+    FAILURE_REPLY,
+    ChannelInbox,
+    customer_wording,
+    route,
+)
 from platform_backend.channels.whatsapp import (
     ChannelSendError,
     InboundMessage,
@@ -205,6 +210,9 @@ class FakeRepository:
         for conversation in self.state["conversations"]:
             if conversation["id"] == conversation_id:
                 conversation["status"] = status
+
+    def has_staff_reply(self, conversation_id):
+        return conversation_id in self.state.setdefault("staff_conversations", set())
 
     def insert_message(
         self,
@@ -542,8 +550,48 @@ def test_routing_and_wording_helpers():
         customer_wording(
             _outcome(OutcomeStatus.DEPENDENCY_FAILURE, "Model service is unavailable.")
         )
-        == "Sorry, I can't help with that right now. A member of our team will follow up."
+        == FAILURE_REPLY
     )
+
+
+def test_operator_takeover_suppresses_auto_reply():
+    database, sender = FakeDatabase(), FakeSender()
+    sales = FakeSpecialist(
+        AgentRole.SALES,
+        [_outcome(OutcomeStatus.DEPENDENCY_FAILURE, "Provider down")],
+    )
+    inbox = _inbox(database, {AgentRole.SALES: sales}, sender)
+    first = inbox.handle("123456", InboundMessage("wamid.1", "7701", "Erbarak", "Привет", "text"))
+    assert first is not None and first.text == FAILURE_REPLY and len(sender.sent) == 1
+
+    # Operator joins the conversation.
+    database.state.setdefault("staff_conversations", set()).add(first.conversation_id)
+    second = inbox.handle(
+        "123456",
+        InboundMessage("wamid.2", "7701", "Erbarak", "Хочу футболку im hero", "text"),
+    )
+    assert second is not None and second.run_id is None and second.text == ""
+    assert len(sender.sent) == 1
+    assert len(sales.requests) == 1
+    assert database.state["messages"][-1]["direction"] == "INBOUND"
+    assert database.state["messages"][-1]["status"] == "PROCESSED"
+
+
+def test_repeated_agent_failure_does_not_spam_fallback_reply():
+    database, sender = FakeDatabase(), FakeSender()
+    sales = FakeSpecialist(
+        AgentRole.SALES,
+        [
+            _outcome(OutcomeStatus.DEPENDENCY_FAILURE, "Provider down"),
+            _outcome(OutcomeStatus.DEPENDENCY_FAILURE, "Provider down"),
+        ],
+    )
+    inbox = _inbox(database, {AgentRole.SALES: sales}, sender)
+    first = inbox.handle("123456", InboundMessage("wamid.1", "7701", None, "Привет", "text"))
+    second = inbox.handle("123456", InboundMessage("wamid.2", "7701", None, "Есть кто?", "text"))
+    assert first is not None and first.text == FAILURE_REPLY
+    assert second is not None and second.text == ""
+    assert len(sender.sent) == 1
 
 
 # --- HTTP surface ----------------------------------------------------------------------

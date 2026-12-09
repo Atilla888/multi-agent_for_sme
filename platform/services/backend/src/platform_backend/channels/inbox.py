@@ -13,6 +13,7 @@ from uuid import UUID, uuid4
 
 from platform_backend.agents.contracts import AgentOutcome, OutcomeStatus
 from platform_backend.agents.runtime import SpecialistAgent, SpecialistRequest
+from platform_backend.channels.events import conversation_events
 from platform_backend.channels.whatsapp import ChannelSendError, DeliveryStatus, InboundMessage
 from platform_backend.domain.context import AgentRole, PrincipalContext, PrincipalKind
 from platform_backend.repositories.postgres import PostgresDatabase
@@ -48,7 +49,9 @@ UNKNOWN_REPLY = (
     "We're checking whether your request went through. Please don't send it again; "
     "we'll confirm here shortly."
 )
-FAILURE_REPLY = "Sorry, I can't help with that right now. A member of our team will follow up."
+FAILURE_REPLY = (
+    "Здравствуйте! Спасибо за сообщение — сейчас к диалогу подключится наш менеджер и поможет вам."
+)
 CONFIRM_SUFFIX = " Reply YES to confirm."
 
 
@@ -114,9 +117,12 @@ class ChannelInbox:
             integration = repository.get_integration(self._channel, provider_account_id)
             if integration is None:
                 return False
-            return repository.update_message_status_by_provider_id(
+            updated = repository.update_message_status_by_provider_id(
                 status.provider_message_id, status.status
             )
+        if updated:
+            conversation_events.publish(self._business_id, None, "status")
+        return updated
 
     def handle(self, provider_account_id: str, inbound: InboundMessage) -> ChannelReply | None:
         """Process one inbound message end to end; None for duplicates or unknown numbers."""
@@ -144,6 +150,9 @@ class ChannelInbox:
             if conversation_id is None:
                 conversation_id = uuid4()
                 repository.insert_conversation(conversation_id, customer_id, identity_id)
+            staff_active = bool(
+                getattr(repository, "has_staff_reply", lambda _cid: False)(conversation_id)
+            )
             message_id = uuid4()
             repository.insert_message(
                 message_id,
@@ -152,10 +161,15 @@ class ChannelInbox:
                 inbound.provider_message_id,
                 "INBOUND",
                 inbound.text or f"[{inbound.message_type} message]",
-                "PROCESSING",
+                "PROCESSED" if staff_active else "PROCESSING",
                 correlation_id,
             )
             previous = repository.latest_run_for_conversation(conversation_id)
+
+        conversation_events.publish(self._business_id, conversation_id, "inbound")
+
+        if staff_active:
+            return ChannelReply(conversation_id, None, None, "", False)
 
         if inbound.text is None:
             self._reply(
@@ -223,6 +237,10 @@ class ChannelInbox:
                 repository.set_conversation_status(conversation_id, "ESCALATED")
             repository.update_message_status(message_id, "PROCESSED")
 
+        if status == "FAILED" and previous is not None and previous.get("status") == "FAILED":
+            conversation_events.publish(self._business_id, conversation_id, "run_updated")
+            return ChannelReply(conversation_id, run_id, outcome.status, "", False)
+
         text = customer_wording(outcome)
         delivered = self._reply(conversation_id, inbound.external_user_id, text, correlation_id)
         return ChannelReply(conversation_id, run_id, outcome.status, text, delivered)
@@ -286,7 +304,13 @@ class ChannelInbox:
         except ChannelSendError:
             with self._database.transaction(self._business_id) as repository:
                 repository.update_message_status(outbound_id, "FAILED")
+            conversation_events.publish(self._business_id, conversation_id, "outbound")
             return False
+        # Channels without delivery receipts (Telegram) report acceptance as delivery.
+        accepted = (
+            "DELIVERED" if getattr(self._sender, "confirms_delivery", False) else "PENDING_DELIVERY"
+        )
         with self._database.transaction(self._business_id) as repository:
-            repository.update_message_status(outbound_id, "PENDING_DELIVERY", provider_message_id)
+            repository.update_message_status(outbound_id, accepted, provider_message_id)
+        conversation_events.publish(self._business_id, conversation_id, "outbound")
         return True

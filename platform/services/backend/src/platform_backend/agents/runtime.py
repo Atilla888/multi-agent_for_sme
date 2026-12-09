@@ -172,6 +172,7 @@ class SpecialistAgent:
             payload = {
                 "context": projection,
                 "allowed_tools": sorted(visible_tools),
+                "valid_evidence_refs": sorted(evidence),
                 "previous_tool_results": [
                     {
                         "reference": f"tool:{item.tool_call_id}",

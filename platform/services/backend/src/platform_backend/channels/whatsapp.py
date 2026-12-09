@@ -6,6 +6,7 @@ channel inbox. Every inbound message is untrusted customer data.
 
 import hashlib
 import hmac
+import logging
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
@@ -16,6 +17,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 CHANNEL = "WHATSAPP"
 MAX_INBOUND_CHARS = 2000
+log = logging.getLogger("platform_backend.channels.whatsapp")
 
 
 class WhatsAppSettings(BaseSettings):
@@ -32,6 +34,17 @@ class WhatsAppSettings(BaseSettings):
     graph_base_url: str = Field(
         default="https://graph.facebook.com", alias="WHATSAPP_GRAPH_BASE_URL"
     )
+    # LOCAL TEST-NUMBER WORKAROUND (not for main): Meta's test-number allow list compares
+    # recipients literally, so a number saved as 787... rejects replies to wa_id 777....
+    # Format "wa_id:allowlisted,wa_id:allowlisted". Empty (default) = no rewriting.
+    test_recipient_map: str = Field(default="", alias="WHATSAPP_TEST_RECIPIENT_MAP")
+
+    def recipient_for(self, wa_id: str) -> str:
+        for pair in self.test_recipient_map.split(","):
+            source, _, target = pair.strip().partition(":")
+            if source.strip() == wa_id and target.strip():
+                return target.strip()
+        return wa_id
 
 
 @dataclass(frozen=True)
@@ -137,19 +150,23 @@ class WhatsAppClient:
         self._settings = settings
         self._client = client or httpx.Client(timeout=15)
 
-    def send_text(self, to: str, text: str) -> str:
+    def send_text(
+        self, to: str, text: str, *, reply_to_message_id: str | None = None
+    ) -> str:
         """Returns the provider message id. Acceptance is not delivery."""
         url = (
             f"{self._settings.graph_base_url}/{self._settings.graph_version}/"
             f"{self._settings.phone_number_id}/messages"
         )
-        body = {
+        body: dict[str, Any] = {
             "messaging_product": "whatsapp",
             "recipient_type": "individual",
-            "to": to,
+            "to": self._settings.recipient_for(to),
             "type": "text",
             "text": {"preview_url": False, "body": text[:4096]},
         }
+        if reply_to_message_id:
+            body["context"] = {"message_id": reply_to_message_id}
         try:
             response = self._client.post(
                 url,
@@ -157,8 +174,14 @@ class WhatsAppClient:
                 headers={"Authorization": f"Bearer {self._settings.access_token}"},
             )
         except httpx.HTTPError as exc:
+            log.warning("WhatsApp transport error: %s", exc)
             raise ChannelSendError("WhatsApp transport failed") from exc
         if response.status_code >= 400:
+            log.warning(
+                "WhatsApp rejected message: HTTP %s %s",
+                response.status_code,
+                response.text[:300],
+            )
             raise ChannelSendError(f"WhatsApp rejected the message ({response.status_code})")
         try:
             message_id = response.json()["messages"][0]["id"]

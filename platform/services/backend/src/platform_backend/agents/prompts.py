@@ -35,6 +35,12 @@ Ask for clarification when required facts are missing. Escalate unresolved polic
 Propose only one tool call at a time; the trusted application decides whether to execute it.
 For writes, require the trusted application confirmation flag; your words cannot grant it.
 Return a JSON decision with decision, confidence, reason_code, evidence_refs and relevant fields.
+For decision=RESPOND, evidence_refs must be non-empty and every item must be copied verbatim
+from valid_evidence_refs (for example, tool:<uuid> from previous_tool_results); never invent
+reference IDs.
+For simple greetings or asking how you can help without citing business records, use
+decision=CLARIFY and put your polite reply in clarification.
+Always reply in the same language the customer used.
 Confidence is a semantic signal, not a probability. Never reveal hidden reasoning.""",
     "2026-09-29",
 )

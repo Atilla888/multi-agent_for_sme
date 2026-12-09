@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from platform_backend.domain.models import OrderStatus
 
@@ -63,12 +63,6 @@ class InventoryPageDto(ReadDto):
     items: list[InventoryDto]
 
 
-class CustomerDto(ReadDto):
-    id: UUID
-    display_name: str | None
-    version: int
-
-
 class OrderItemDto(ReadDto):
     id: UUID
     product_id: UUID
@@ -87,6 +81,29 @@ class OrderDto(ReadDto):
     created_at: datetime
     delivery_reference: str | None
     items: list[OrderItemDto]
+
+
+class OrderSummaryDto(ReadDto):
+    id: UUID
+    customer_id: UUID
+    customer_name: str | None = None
+    channel: Literal["TELEGRAM", "WHATSAPP", "INSTAGRAM", "WEB"] | None = None
+    external_user_id: str | None = None
+    status: OrderStatus
+    currency: str
+    total_amount: str
+    total_quantity: str
+    reserved_quantity: str
+    item_summary: str
+    version: int
+    created_at: datetime
+    updated_at: datetime
+    delivery_reference: str | None = None
+
+
+class OrderPageDto(ReadDto):
+    items: list[OrderSummaryDto]
+    products: list[ProductDto] = []
 
 
 class SalesPointDto(ReadDto):
@@ -123,6 +140,57 @@ class ConversationSummaryDto(ReadDto):
     updated_at: datetime
 
 
+class CustomerDto(ReadDto):
+    id: UUID
+    display_name: str | None
+    version: int
+    channel: Literal["TELEGRAM", "WHATSAPP", "INSTAGRAM", "WEB"] | None = None
+    external_user_id: str | None = None
+    conversations: list[ConversationSummaryDto] = []
+    orders: list[OrderSummaryDto] = []
+    products: list[ProductDto] = []
+
+
+class CustomerSummaryDto(ReadDto):
+    id: UUID
+    display_name: str | None
+    channel: Literal["TELEGRAM", "WHATSAPP", "INSTAGRAM", "WEB"] | None = None
+    external_user_id: str | None = None
+    conversation_count: int = 0
+    order_count: int = 0
+    version: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class CustomerPageDto(ReadDto):
+    items: list[CustomerSummaryDto]
+
+
+class ConversationReplyRequest(ReadDto):
+    body: str = Field(min_length=1, max_length=2000)
+
+
+class ConversationEditMessageRequest(ReadDto):
+    body: str = Field(min_length=1, max_length=2000)
+    notify_whatsapp: bool = True
+
+
+class ConversationClearResponse(ReadDto):
+    cleared: bool
+
+
+class StaffOrderLineInput(ReadDto):
+    product_id: UUID
+    quantity: str = Field(min_length=1, max_length=32)
+
+
+class StaffCreateOrderRequest(ReadDto):
+    customer_id: UUID
+    items: list[StaffOrderLineInput] = Field(min_length=1, max_length=50)
+    reserve_inventory: bool = True
+
+
 class ConversationPageDto(ReadDto):
     items: list[ConversationSummaryDto]
 
@@ -133,6 +201,7 @@ class ConversationMessageDto(ReadDto):
     body: str
     status: str
     created_at: datetime
+    edited: bool = False
 
 
 class ConversationRunDto(ReadDto):

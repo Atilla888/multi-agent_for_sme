@@ -403,12 +403,39 @@ class PostgresRepository:
 
     def list_conversation_messages(self, conversation_id: UUID, limit: int) -> list[dict[str, Any]]:
         rows = self._connection.execute(
-            "SELECT id,direction,body,status,version,created_at "
-            "FROM messages WHERE business_id=%s AND conversation_id=%s "
-            "ORDER BY created_at DESC,id DESC LIMIT %s",
+            "SELECT m.id,m.direction,m.body,m.status,m.version,m.created_at,"
+            "EXISTS (SELECT 1 FROM audit_logs e WHERE e.business_id=m.business_id "
+            "AND e.resource_type='message' AND e.resource_id=m.id "
+            "AND e.event_type='STAFF_MESSAGE_EDITED') AS edited "
+            "FROM messages m WHERE m.business_id=%s AND m.conversation_id=%s "
+            "AND m.created_at > COALESCE(("
+            "  SELECT MAX(a.created_at) FROM audit_logs a "
+            "  WHERE a.business_id=m.business_id AND a.resource_type='conversation' "
+            "  AND a.resource_id=m.conversation_id AND a.event_type='STAFF_CONVERSATION_CLEARED'"
+            "), '-infinity'::timestamptz) "
+            "ORDER BY m.created_at DESC,m.id DESC LIMIT %s",
             (self.business_id, conversation_id, limit),
         ).fetchall()
         return list(reversed(rows))
+
+    def get_conversation_message(
+        self, conversation_id: UUID, message_id: UUID
+    ) -> dict[str, Any] | None:
+        return self._connection.execute(
+            "SELECT id,direction,body,status,provider_message_id,version,created_at "
+            "FROM messages WHERE business_id=%s AND conversation_id=%s AND id=%s",
+            (self.business_id, conversation_id, message_id),
+        ).fetchone()
+
+    def update_message_body(
+        self, conversation_id: UUID, message_id: UUID, body: str
+    ) -> dict[str, Any] | None:
+        return self._connection.execute(
+            "UPDATE messages SET body=%s,version=version+1,updated_at=now() "
+            "WHERE business_id=%s AND conversation_id=%s AND id=%s AND direction='OUTBOUND' "
+            "RETURNING id,direction,body,status,provider_message_id,version,created_at",
+            (body, self.business_id, conversation_id, message_id),
+        ).fetchone()
 
     # --- Channel conversations (M08 WhatsApp adapter) -------------------------------
 
@@ -471,6 +498,20 @@ class PostgresRepository:
             "WHERE business_id=%s AND id=%s",
             (status, self.business_id, conversation_id),
         )
+
+    def has_staff_reply(self, conversation_id: UUID) -> bool:
+        row = self._connection.execute(
+            "SELECT 1 FROM audit_logs a "
+            "WHERE a.business_id=%s AND a.resource_type='conversation' "
+            "AND a.resource_id=%s AND a.event_type='STAFF_MESSAGE_SENT' "
+            "AND a.created_at > COALESCE(("
+            "  SELECT MAX(cl.created_at) FROM audit_logs cl "
+            "  WHERE cl.business_id=a.business_id AND cl.resource_type='conversation' "
+            "  AND cl.resource_id=a.resource_id AND cl.event_type='STAFF_CONVERSATION_CLEARED'"
+            "), '-infinity'::timestamptz) LIMIT 1",
+            (self.business_id, conversation_id),
+        ).fetchone()
+        return row is not None
 
     def insert_message(
         self,
@@ -567,6 +608,11 @@ class PostgresRepository:
             "SELECT r.id,r.status,r.active_agent,r.execution_metadata FROM agent_runs r "
             "JOIN messages m ON m.business_id=r.business_id AND m.id=r.message_id "
             "WHERE r.business_id=%s AND m.conversation_id=%s "
+            "AND m.created_at > COALESCE(("
+            "  SELECT MAX(a.created_at) FROM audit_logs a "
+            "  WHERE a.business_id=r.business_id AND a.resource_type='conversation' "
+            "  AND a.resource_id=m.conversation_id AND a.event_type='STAFF_CONVERSATION_CLEARED'"
+            "), '-infinity'::timestamptz) "
             "ORDER BY r.created_at DESC LIMIT 1",
             (self.business_id, conversation_id),
         ).fetchone()
@@ -582,12 +628,19 @@ class PostgresRepository:
             "LEFT JOIN customers cu ON cu.business_id=c.business_id AND cu.id=c.customer_id "
             "LEFT JOIN customer_identities ci ON ci.business_id=c.business_id "
             "AND ci.id=c.identity_id "
+            "LEFT JOIN LATERAL ("
+            "  SELECT MAX(a.created_at) AS cleared_at FROM audit_logs a "
+            "  WHERE a.business_id=c.business_id AND a.resource_type='conversation' "
+            "  AND a.resource_id=c.id AND a.event_type='STAFF_CONVERSATION_CLEARED'"
+            ") cl ON true "
             "LEFT JOIN LATERAL (SELECT body,direction,created_at FROM messages m "
             "WHERE m.business_id=c.business_id AND m.conversation_id=c.id "
+            "AND m.created_at > COALESCE(cl.cleared_at, '-infinity'::timestamptz) "
             "ORDER BY m.created_at DESC,m.id DESC LIMIT 1) lm ON true "
             "LEFT JOIN LATERAL (SELECT ar.status,ar.active_agent,ar.reason_code FROM agent_runs ar "
             "JOIN messages m ON m.business_id=ar.business_id AND m.id=ar.message_id "
             "WHERE ar.business_id=c.business_id AND m.conversation_id=c.id "
+            "AND m.created_at > COALESCE(cl.cleared_at, '-infinity'::timestamptz) "
             "ORDER BY ar.created_at DESC LIMIT 1) r ON true "
             "WHERE c.business_id=%s AND c.customer_id IS NOT NULL "
             "AND (%s::text IS NULL OR c.status=%s) "
@@ -598,7 +651,7 @@ class PostgresRepository:
     def get_conversation_detail(self, conversation_id: UUID) -> dict[str, Any] | None:
         return self._connection.execute(
             "SELECT c.id,c.customer_id,c.identity_id,c.status,c.version,c.created_at,c.updated_at,"
-            "cu.display_name AS customer_name,ci.channel "
+            "cu.display_name AS customer_name,ci.channel,ci.external_user_id "
             "FROM conversations c "
             "LEFT JOIN customers cu ON cu.business_id=c.business_id AND cu.id=c.customer_id "
             "LEFT JOIN customer_identities ci ON ci.business_id=c.business_id "
@@ -607,12 +660,129 @@ class PostgresRepository:
             (self.business_id, conversation_id),
         ).fetchone()
 
+    def list_active_products(self, limit: int = 50) -> list[Product]:
+        rows = self._connection.execute(
+            "SELECT business_id,id,sku,name,unit_price,currency,active,version "
+            "FROM products WHERE business_id=%s AND active=true ORDER BY name,id LIMIT %s",
+            (self.business_id, limit),
+        ).fetchall()
+        return [self._product(row) for row in rows]
+
+    def list_customers(self, limit: int, query: str | None = None) -> list[dict[str, Any]]:
+        q = query.strip() if query and query.strip() else None
+        return self._connection.execute(
+            "SELECT cu.id,cu.display_name,cu.version,cu.created_at,cu.updated_at,"
+            "ci.channel,ci.external_user_id,"
+            "(SELECT COUNT(*) FROM conversations c "
+            "WHERE c.business_id=cu.business_id AND c.customer_id=cu.id) AS conversation_count,"
+            "(SELECT COUNT(*) FROM orders o "
+            "WHERE o.business_id=cu.business_id AND o.customer_id=cu.id) AS order_count "
+            "FROM customers cu "
+            "LEFT JOIN LATERAL ("
+            "  SELECT channel,external_user_id FROM customer_identities ci "
+            "  WHERE ci.business_id=cu.business_id AND ci.customer_id=cu.id "
+            "  ORDER BY ci.created_at DESC LIMIT 1"
+            ") ci ON true "
+            "WHERE cu.business_id=%s "
+            "AND (%s::text IS NULL OR strpos(lower(coalesce(cu.display_name,'')),lower(%s))>0 "
+            "  OR strpos(lower(coalesce(ci.external_user_id,'')),lower(%s))>0 "
+            "  OR strpos(lower(cu.id::text),lower(%s))>0) "
+            "ORDER BY cu.updated_at DESC,cu.id DESC LIMIT %s",
+            (self.business_id, q, q, q, q, limit),
+        ).fetchall()
+
+    def get_customer_primary_identity(self, customer_id: UUID) -> dict[str, Any] | None:
+        return self._connection.execute(
+            "SELECT id,channel,external_user_id,link_method FROM customer_identities "
+            "WHERE business_id=%s AND customer_id=%s ORDER BY created_at DESC LIMIT 1",
+            (self.business_id, customer_id),
+        ).fetchone()
+
+    def list_customer_conversations(
+        self, customer_id: UUID, limit: int = 50
+    ) -> list[dict[str, Any]]:
+        return self._connection.execute(
+            "SELECT c.id,c.customer_id,c.identity_id,c.status,c.version,c.created_at,c.updated_at,"
+            "cu.display_name AS customer_name,ci.channel,"
+            "lm.body AS last_body,lm.direction AS last_direction,lm.created_at AS last_at,"
+            "r.status AS run_status,r.active_agent,r.reason_code "
+            "FROM conversations c "
+            "LEFT JOIN customers cu ON cu.business_id=c.business_id AND cu.id=c.customer_id "
+            "LEFT JOIN customer_identities ci ON ci.business_id=c.business_id "
+            "AND ci.id=c.identity_id "
+            "LEFT JOIN LATERAL ("
+            "  SELECT MAX(a.created_at) AS cleared_at FROM audit_logs a "
+            "  WHERE a.business_id=c.business_id AND a.resource_type='conversation' "
+            "  AND a.resource_id=c.id AND a.event_type='STAFF_CONVERSATION_CLEARED'"
+            ") cl ON true "
+            "LEFT JOIN LATERAL (SELECT body,direction,created_at FROM messages m "
+            "WHERE m.business_id=c.business_id AND m.conversation_id=c.id "
+            "AND m.created_at > COALESCE(cl.cleared_at, '-infinity'::timestamptz) "
+            "ORDER BY m.created_at DESC,m.id DESC LIMIT 1) lm ON true "
+            "LEFT JOIN LATERAL (SELECT ar.status,ar.active_agent,ar.reason_code FROM agent_runs ar "
+            "JOIN messages m ON m.business_id=ar.business_id AND m.id=ar.message_id "
+            "WHERE ar.business_id=c.business_id AND m.conversation_id=c.id "
+            "AND m.created_at > COALESCE(cl.cleared_at, '-infinity'::timestamptz) "
+            "ORDER BY ar.created_at DESC LIMIT 1) r ON true "
+            "WHERE c.business_id=%s AND c.customer_id=%s "
+            "ORDER BY COALESCE(lm.created_at,c.updated_at) DESC,c.id DESC LIMIT %s",
+            (self.business_id, customer_id, limit),
+        ).fetchall()
+
+    def list_orders(
+        self,
+        limit: int,
+        status: str | None = None,
+        query: str | None = None,
+        customer_id: UUID | None = None,
+    ) -> list[dict[str, Any]]:
+        q = query.strip() if query and query.strip() else None
+        return self._connection.execute(
+            "SELECT o.id,o.customer_id,o.status,o.currency,o.version,o.created_at,o.updated_at,"
+            "o.delivery_reference,cu.display_name AS customer_name,ci.channel,ci.external_user_id,"
+            "COALESCE(agg.total_amount, 0::numeric(18,4)) AS total_amount,"
+            "COALESCE(agg.total_qty, 0::numeric(18,4)) AS total_qty,"
+            "COALESCE(agg.reserved_qty, 0::numeric(18,4)) AS reserved_qty,"
+            "COALESCE(agg.item_summary, '') AS item_summary "
+            "FROM orders o "
+            "LEFT JOIN customers cu ON cu.business_id=o.business_id AND cu.id=o.customer_id "
+            "LEFT JOIN LATERAL ("
+            "  SELECT channel,external_user_id FROM customer_identities ci "
+            "  WHERE ci.business_id=o.business_id AND ci.customer_id=o.customer_id "
+            "  ORDER BY ci.created_at DESC LIMIT 1"
+            ") ci ON true "
+            "LEFT JOIN LATERAL ("
+            "  SELECT SUM(oi.quantity * oi.unit_price)::numeric(18,4) AS total_amount,"
+            "         SUM(oi.quantity)::numeric(18,4) AS total_qty,"
+            "         SUM(oi.reserved_qty)::numeric(18,4) AS reserved_qty,"
+            "         string_agg(COALESCE(p.name, oi.product_id::text) || ' x ' || "
+            "           trim(trailing '.' from trim(trailing '0' from oi.quantity::text)), "
+            "           ', ' ORDER BY oi.id) AS item_summary "
+            "  FROM order_items oi "
+            "  LEFT JOIN products p ON p.business_id=oi.business_id AND p.id=oi.product_id "
+            "  WHERE oi.business_id=o.business_id AND oi.order_id=o.id"
+            ") agg ON true "
+            "WHERE o.business_id=%s "
+            "AND (%s::text IS NULL OR o.status=%s) "
+            "AND (%s::uuid IS NULL OR o.customer_id=%s::uuid) "
+            "AND (%s::text IS NULL OR strpos(lower(o.id::text),lower(%s))>0 "
+            "  OR strpos(lower(coalesce(cu.display_name,'')),lower(%s))>0 "
+            "  OR strpos(lower(coalesce(ci.external_user_id,'')),lower(%s))>0) "
+            "ORDER BY o.created_at DESC,o.id DESC LIMIT %s",
+            (self.business_id, status, status, customer_id, customer_id, q, q, q, q, limit),
+        ).fetchall()
+
     def list_conversation_runs(self, conversation_id: UUID, limit: int) -> list[dict[str, Any]]:
         return self._connection.execute(
             "SELECT r.id,r.message_id,r.status,r.active_agent,r.reason_code,r.handoff_count,"
             "r.execution_metadata,r.created_at FROM agent_runs r "
             "JOIN messages m ON m.business_id=r.business_id AND m.id=r.message_id "
             "WHERE r.business_id=%s AND m.conversation_id=%s "
+            "AND m.created_at > COALESCE(("
+            "  SELECT MAX(a.created_at) FROM audit_logs a "
+            "  WHERE a.business_id=r.business_id AND a.resource_type='conversation' "
+            "  AND a.resource_id=m.conversation_id AND a.event_type='STAFF_CONVERSATION_CLEARED'"
+            "), '-infinity'::timestamptz) "
             "ORDER BY r.created_at DESC LIMIT %s",
             (self.business_id, conversation_id, limit),
         ).fetchall()
