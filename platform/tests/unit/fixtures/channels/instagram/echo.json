@@ -1,0 +1,21 @@
+{
+  "object": "instagram",
+  "entry": [
+    {
+      "id": "17841400000000001",
+      "time": 1765280001123,
+      "messaging": [
+        {
+          "sender": {"id": "17841400000000001"},
+          "recipient": {"id": "1254459154682919"},
+          "timestamp": 1765280001000,
+          "message": {
+            "mid": "aWdfZAG1faXRlbToxOklHTWVzc2FnZAUlEOjE3ODQxNDAwMDAwMDAwMDAxOjM0MDI4MjM2Njg0MTcxMDMwMTI0NDI1OTk1NjE3OTc1NzAw",
+            "text": "Yes, we ship to Astana in 2-3 days.",
+            "is_echo": true
+          }
+        }
+      ]
+    }
+  ]
+}

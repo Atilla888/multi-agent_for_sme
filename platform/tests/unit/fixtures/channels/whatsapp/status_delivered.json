@@ -1,0 +1,26 @@
+{
+  "object": "whatsapp_business_account",
+  "entry": [
+    {
+      "id": "102290129340398",
+      "changes": [
+        {
+          "field": "messages",
+          "value": {
+            "messaging_product": "whatsapp",
+            "metadata": {"display_phone_number": "15550783881", "phone_number_id": "106540352242922"},
+            "statuses": [
+              {
+                "id": "wamid.OUTBOUND1",
+                "status": "delivered",
+                "timestamp": "1765280005",
+                "recipient_id": "77010000000",
+                "pricing": {"billable": true, "pricing_model": "PMP", "category": "service"}
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

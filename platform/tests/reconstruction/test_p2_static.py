@@ -48,7 +48,7 @@ def test_backend_absolute_imports_resolve_in_source_tree() -> None:
 
 def test_migration_chain_and_approved_schema_digest() -> None:
     revisions = sorted((ROOT / "infra/migrations/versions").glob("*.py"))
-    assert len(revisions) == 7
+    assert len(revisions) == 8
     previous = None
     for path in revisions:
         module = ast.parse(path.read_text(encoding="utf-8"))

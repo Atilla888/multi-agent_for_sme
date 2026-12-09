@@ -1,12 +1,16 @@
 """Purpose-specific public read DTOs; decimals remain exact strings."""
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from platform_backend.domain.models import OrderStatus
+
+# Built-in channels are TELEGRAM, WHATSAPP, INSTAGRAM and WEB; config-defined messengers
+# (channels/generic.py) add their own upper-case names.
+ChannelName = Annotated[str, Field(pattern=r"^[A-Z][A-Z0-9_]{1,31}$")]
 
 
 class ReadDto(BaseModel):
@@ -87,7 +91,7 @@ class OrderSummaryDto(ReadDto):
     id: UUID
     customer_id: UUID
     customer_name: str | None = None
-    channel: Literal["TELEGRAM", "WHATSAPP", "INSTAGRAM", "WEB"] | None = None
+    channel: ChannelName | None = None
     external_user_id: str | None = None
     status: OrderStatus
     currency: str
@@ -128,7 +132,7 @@ class ConversationSummaryDto(ReadDto):
     id: UUID
     customer_id: UUID
     customer_name: str | None
-    channel: Literal["TELEGRAM", "WHATSAPP", "INSTAGRAM", "WEB"] | None
+    channel: ChannelName | None
     status: Literal["OPEN", "ESCALATED", "CLOSED"]
     last_message: str | None
     last_direction: Literal["INBOUND", "OUTBOUND"] | None
@@ -144,7 +148,7 @@ class CustomerDto(ReadDto):
     id: UUID
     display_name: str | None
     version: int
-    channel: Literal["TELEGRAM", "WHATSAPP", "INSTAGRAM", "WEB"] | None = None
+    channel: ChannelName | None = None
     external_user_id: str | None = None
     conversations: list[ConversationSummaryDto] = []
     orders: list[OrderSummaryDto] = []
@@ -154,7 +158,7 @@ class CustomerDto(ReadDto):
 class CustomerSummaryDto(ReadDto):
     id: UUID
     display_name: str | None
-    channel: Literal["TELEGRAM", "WHATSAPP", "INSTAGRAM", "WEB"] | None = None
+    channel: ChannelName | None = None
     external_user_id: str | None = None
     conversation_count: int = 0
     order_count: int = 0

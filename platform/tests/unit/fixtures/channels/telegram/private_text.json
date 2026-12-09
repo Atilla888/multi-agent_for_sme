@@ -1,0 +1,10 @@
+{
+  "update_id": 905710001,
+  "message": {
+    "message_id": 41,
+    "from": {"id": 7000000001, "is_bot": false, "first_name": "Айгерим", "last_name": "С.", "username": "aigerim_s", "language_code": "ru"},
+    "chat": {"id": 7000000001, "first_name": "Айгерим", "last_name": "С.", "username": "aigerim_s", "type": "private"},
+    "date": 1765280000,
+    "text": "Где мой заказ?"
+  }
+}

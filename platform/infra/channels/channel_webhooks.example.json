@@ -1,0 +1,58 @@
+[
+  {
+    "slug": "viber",
+    "channel": "VIBER",
+    "business_id": "00000000-0000-4000-8000-00000000b001",
+    "account_id": "viber-shop-bot",
+    "auth": {
+      "type": "hmac-sha256",
+      "header": "X-Viber-Content-Signature",
+      "secret_env": "VIBER_AUTH_TOKEN"
+    },
+    "inbound": {
+      "match": {
+        "event": "message"
+      },
+      "fields": {
+        "message_id": "message_token",
+        "user_id": "sender.id",
+        "display_name": "sender.name",
+        "text": "message.text",
+        "type": "message.type"
+      },
+      "text_types": [
+        "text"
+      ]
+    },
+    "statuses": {
+      "fields": {
+        "message_id": "message_token",
+        "status": "event"
+      },
+      "map": {
+        "delivered": "DELIVERED",
+        "seen": "DELIVERED",
+        "failed": "FAILED"
+      }
+    },
+    "outbound": {
+      "url": "https://chatapi.viber.com/pa/send_message",
+      "headers": {
+        "X-Viber-Auth-Token": "${env:VIBER_AUTH_TOKEN}"
+      },
+      "body": {
+        "receiver": "{to}",
+        "type": "text",
+        "text": "{text}",
+        "sender": {
+          "name": "Shop"
+        }
+      },
+      "success": {
+        "status": 0
+      },
+      "message_id_path": "message_token",
+      "max_chars": 7000
+    }
+  }
+]
