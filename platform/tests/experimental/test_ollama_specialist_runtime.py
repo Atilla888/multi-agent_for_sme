@@ -337,7 +337,7 @@ def test_forbidden_tool_rejected_by_permission_if_confirmed() -> None:
 
 
 def test_write_confirmation_case() -> None:
-    """DETERMINISTIC TEST: Sales write tool (create_order) with write_confirmed = False.
+    """DETERMINISTIC TEST: Consultant write tool (create_order) with write_confirmed = False.
 
     Proves that unconfirmed writes never reach the executor.
     """
@@ -360,9 +360,9 @@ def test_write_confirmation_case() -> None:
     )
     executor = RecordingExecutor()
     agent = SpecialistAgent(
-        AgentRole.SALES, provider=provider, brain=StubBrain(), executor=executor
+        AgentRole.CONSULTANT, provider=provider, brain=StubBrain(), executor=executor
     )
-    req = _make_request(AgentRole.SALES, "Buy item", write_confirmed=False)
+    req = _make_request(AgentRole.CONSULTANT, "Buy item", write_confirmed=False)
 
     outcome = agent.run(req)
 
@@ -404,9 +404,9 @@ def test_outcome_unknown_safety_blocks_repeated_mutation() -> None:
     )
     executor = RecordingExecutor(forced_status=ResultStatus.OUTCOME_UNKNOWN)
     agent = SpecialistAgent(
-        AgentRole.SALES, provider=provider, brain=StubBrain(), executor=executor
+        AgentRole.CONSULTANT, provider=provider, brain=StubBrain(), executor=executor
     )
-    req = _make_request(AgentRole.SALES, "Order now", write_confirmed=True)
+    req = _make_request(AgentRole.CONSULTANT, "Order now", write_confirmed=True)
 
     outcome = agent.run(req)
 
@@ -434,9 +434,9 @@ def test_malformed_tool_argument_rejected() -> None:
     )
     executor = RecordingExecutor()
     agent = SpecialistAgent(
-        AgentRole.SALES, provider=provider, brain=StubBrain(), executor=executor
+        AgentRole.CONSULTANT, provider=provider, brain=StubBrain(), executor=executor
     )
-    req = _make_request(AgentRole.SALES, "Check stock", write_confirmed=False)
+    req = _make_request(AgentRole.CONSULTANT, "Check stock", write_confirmed=False)
 
     outcome = agent.run(req)
 
@@ -445,7 +445,7 @@ def test_malformed_tool_argument_rejected() -> None:
     assert len(executor.recorded_calls) == 0
 
 
-def test_sales_read_only_fixture_admitted() -> None:
+def test_consultant_read_only_fixture_admitted() -> None:
     """DETERMINISTIC TEST: Valid read tool (check_inventory) admitted by RecordingExecutor."""
     pid = str(uuid4())
     provider = ControlledProvider(
@@ -471,9 +471,9 @@ def test_sales_read_only_fixture_admitted() -> None:
         fixtures={"check_inventory": {"sku": "SKU-123", "available_quantity": 5}}
     )
     agent = SpecialistAgent(
-        AgentRole.SALES, provider=provider, brain=StubBrain(), executor=executor
+        AgentRole.CONSULTANT, provider=provider, brain=StubBrain(), executor=executor
     )
-    req = _make_request(AgentRole.SALES, "Is SKU-123 in stock?")
+    req = _make_request(AgentRole.CONSULTANT, "Is SKU-123 in stock?")
 
     outcome = agent.run(req)
 
@@ -489,16 +489,16 @@ def test_sales_read_only_fixture_admitted() -> None:
 
 
 @pytest.mark.integration
-def test_live_sales_inventory_query() -> None:
-    """LIVE OLLAMA TEST: Customer asks 'Is product SKU-123 currently in stock?' to Sales agent."""
+def test_live_consultant_inventory_query() -> None:
+    """LIVE OLLAMA TEST: Customer asks 'Is product SKU-123 currently in stock?' to Consultant agent."""
     provider = OllamaProvider(OllamaConfig(timeout_seconds=90))
     executor = RecordingExecutor(
         fixtures={"check_inventory": {"sku": "SKU-123", "available_quantity": 5}}
     )
     agent = SpecialistAgent(
-        AgentRole.SALES, provider=provider, brain=StubBrain(), executor=executor
+        AgentRole.CONSULTANT, provider=provider, brain=StubBrain(), executor=executor
     )
-    req = _make_request(AgentRole.SALES, "Is product SKU-123 currently in stock?")
+    req = _make_request(AgentRole.CONSULTANT, "Is product SKU-123 currently in stock?")
 
     outcome = agent.run(req)
 

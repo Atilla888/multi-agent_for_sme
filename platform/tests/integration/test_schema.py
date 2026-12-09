@@ -37,7 +37,7 @@ EXPECTED_TABLES = {
 def test_migration_revision_and_required_tables(admin_connection) -> None:
     with admin_connection.cursor() as cursor:
         cursor.execute("SELECT version_num FROM alembic_version")
-        assert cursor.fetchone() == ("0006_business_profile_update",)
+        assert cursor.fetchone() == ("0007_consultant_agent_role",)
         cursor.execute("SELECT extname FROM pg_extension WHERE extname = 'vector'")
         assert cursor.fetchone() == ("vector",)
         cursor.execute("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")

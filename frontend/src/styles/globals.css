@@ -818,7 +818,7 @@ small { font-size: var(--type-caption-size); line-height: var(--type-caption-lin
   line-height: var(--type-caption-line);
   white-space: nowrap;
 }
-/* Status tones colour the words only; agents (sales/support/analytics) stay neutral. */
+/* Status tones colour the words only; agents (consultant/support/analytics) stay neutral. */
 .badge--information, .badge--info { color: var(--status-information); }
 .badge--success { color: var(--status-success); }
 .badge--warning { color: var(--status-warning); }

@@ -21,7 +21,7 @@ flowchart LR
     A --> B[Business Brain<br/>shared context]
     A --> T[Tool executor<br/>10 validated tools]
     B --> D[(PostgreSQL + pgvector)]
-    B --> K[(Documents in MinIO)]
+    B --> K[(Documents in Cloudflare R2)]
     T --> D
     A -.-> H[Human escalation]
 ```
@@ -31,7 +31,7 @@ Details: [Architecture](docs/ARCHITECTURE.md) · [UML diagrams](docs/uml/README.
 | Layer | Technology |
 | --- | --- |
 | Backend | Python 3.12, FastAPI, Pydantic, SQLAlchemy, Alembic |
-| Data | PostgreSQL with pgvector and row-level security, Redis, MinIO |
+| Data | PostgreSQL with pgvector and row-level security, Redis, Cloudflare R2 (documents) |
 | Identity | Keycloak (OIDC, PKCE) |
 | LLM | Claude or Gemini via API; Ollama for local experiments |
 | Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS 4 |

@@ -20,7 +20,7 @@ import psycopg
 from platform_backend.domain.context import PrincipalContext, PrincipalKind, StaffRole
 from platform_backend.knowledge.embedding import LocalFastEmbed
 from platform_backend.knowledge.service import KnowledgeService
-from platform_backend.knowledge.storage import MinioPrivateStore
+from platform_backend.knowledge.storage import S3PrivateStore
 from platform_backend.repositories.postgres import PostgresDatabase
 
 DELETE_ORDER = (
@@ -210,12 +210,11 @@ def ingest_documents(
     owner_user_id: UUID,
     documents_dir: Path,
 ) -> list[tuple[str, int]]:
-    store = MinioPrivateStore(
-        endpoint=os.environ["MINIO_ENDPOINT"],
-        access_key=os.environ["MINIO_APP_USER"],
-        secret_key=os.environ["MINIO_APP_PASSWORD"],
-        bucket=os.environ["MINIO_APP_BUCKET"],
-        secure=os.environ.get("MINIO_SECURE", "false").lower() == "true",
+    store = S3PrivateStore(
+        os.environ["S3_ENDPOINT_URL"],
+        os.environ["S3_ACCESS_KEY_ID"],
+        os.environ["S3_SECRET_ACCESS_KEY"],
+        os.environ["S3_BUCKET"],
     )
     database = PostgresDatabase(app_database_url)
     service = KnowledgeService(database, store, LocalFastEmbed())

@@ -39,7 +39,7 @@ class ExecutorPort(Protocol):
 
 
 ROLE_PURPOSE = {
-    AgentRole.SALES: ContextPurpose.SALES,
+    AgentRole.CONSULTANT: ContextPurpose.CONSULTANT,
     AgentRole.SUPPORT: ContextPurpose.SUPPORT,
     AgentRole.ANALYTICS: ContextPurpose.ANALYTICS,
 }
@@ -84,7 +84,7 @@ class SpecialistAgent:
     ) -> None:
         self.role = role
         self.goal = {
-            AgentRole.SALES: "Resolve authorized sales tasks",
+            AgentRole.CONSULTANT: "Resolve authorized product and order tasks",
             AgentRole.SUPPORT: "Resolve authorized support questions",
             AgentRole.ANALYTICS: "Resolve owner-authorized analytics requests",
         }[role]

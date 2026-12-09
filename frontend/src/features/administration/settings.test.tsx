@@ -20,7 +20,7 @@ describe("Settings", () => {
     const model = getSettingsFixtureScreen({});
     expect(model.sections.flatMap((section) => section.fields).every((field) => field.editable === false)).toBe(true);
     const markup = render();
-    expect(markup.match(/<input[^>]*disabled=""/g)?.length).toBe(6);
+    expect(markup.match(/<input[^>]*disabled=""/g)?.length).toBe(9);
     expect(markup).toMatch(/<button[^>]*disabled=""[^>]*><span>Save changes<\/span>/);
   });
 

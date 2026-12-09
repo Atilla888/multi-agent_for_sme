@@ -134,7 +134,7 @@ class ConversationSummaryDto(ReadDto):
     last_direction: Literal["INBOUND", "OUTBOUND"] | None
     last_at: datetime | None
     run_status: Literal["RUNNING", "WAITING_HUMAN", "SUCCEEDED", "FAILED"] | None
-    active_agent: Literal["Sales", "Support", "Analytics"] | None
+    active_agent: Literal["Consultant", "Support", "Analytics"] | None
     outcome: str | None
     version: int
     updated_at: datetime
@@ -207,9 +207,11 @@ class ConversationMessageDto(ReadDto):
 class ConversationRunDto(ReadDto):
     id: UUID
     status: Literal["RUNNING", "WAITING_HUMAN", "SUCCEEDED", "FAILED"]
-    active_agent: Literal["Sales", "Support", "Analytics"] | None
+    active_agent: Literal["Consultant", "Support", "Analytics"] | None
     outcome: str | None
     handoff_count: int
+    mode: Literal["SINGLE", "STATIC_MULTI", "ADAPTIVE_MULTI"]
+    routing_confidence: Literal["HIGH", "MEDIUM", "LOW", "UNKNOWN"]
     created_at: datetime
 
 

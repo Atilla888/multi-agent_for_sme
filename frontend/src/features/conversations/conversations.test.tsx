@@ -31,7 +31,7 @@ describe("Inbox", () => {
   it("never colour-codes the agent and puts details in the side panel", () => {
     const markup = renderToStaticMarkup(<ConversationsScreen model={getConversationFixtureScreen("default", "default")} />);
     expect(markup).toContain("avatar--agent");
-    expect(markup).not.toMatch(/badge--(sales|support|analytics)/);
+    expect(markup).not.toMatch(/badge--(consultant|support|analytics)/);
     expect(markup).toContain("conversation-context details-panel");
     expect(markup).toContain("details-grid");
   });
@@ -58,10 +58,10 @@ describe("Inbox", () => {
     expect(markup).not.toMatch(/M08|fixture|backend/);
   });
 
-  it("hands over from Support to Sales without transferring access", () => {
+  it("hands over from Support to the Consultant without transferring access", () => {
     const workspace = demoConversationWorkspace("handoff");
     const markup = renderToStaticMarkup(<ConversationsScreen model={getConversationFixtureScreen("default", "handoff")} />);
-    expect(workspace.handler).toBe("Sales Agent");
+    expect(workspace.handler).toBe("Consultant Agent");
     expect(markup).toContain("access rights were not");
     expect(markup).toContain("do not transfer");
   });

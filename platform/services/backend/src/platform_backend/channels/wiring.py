@@ -16,7 +16,7 @@ from platform_backend.domain.context import AgentRole
 from platform_backend.infrastructure.settings import Settings
 from platform_backend.knowledge.embedding import LocalFastEmbed
 from platform_backend.knowledge.service import KnowledgeContextProvider, KnowledgeService
-from platform_backend.knowledge.storage import MinioPrivateStore
+from platform_backend.knowledge.storage import S3PrivateStore
 from platform_backend.repositories.postgres import PostgresDatabase
 from platform_backend.tools.executor import ToolExecutor, ToolLimits
 
@@ -34,19 +34,13 @@ class TelegramServices:
 
 
 def _knowledge_provider(database: PostgresDatabase) -> KnowledgeProvider | None:
-    endpoint = os.environ.get("MINIO_ENDPOINT", "").strip()
-    user = os.environ.get("MINIO_APP_USER", "").strip()
-    password = os.environ.get("MINIO_APP_PASSWORD", "").strip()
-    bucket = os.environ.get("MINIO_APP_BUCKET", "").strip()
-    if not (endpoint and user and password and bucket):
+    endpoint = os.environ.get("S3_ENDPOINT_URL", "").strip()
+    access_key = os.environ.get("S3_ACCESS_KEY_ID", "").strip()
+    secret_key = os.environ.get("S3_SECRET_ACCESS_KEY", "").strip()
+    bucket = os.environ.get("S3_BUCKET", "").strip()
+    if not (endpoint and access_key and secret_key and bucket):
         return None
-    store = MinioPrivateStore(
-        endpoint=endpoint,
-        access_key=user,
-        secret_key=password,
-        bucket=bucket,
-        secure=os.environ.get("MINIO_SECURE", "false").lower() == "true",
-    )
+    store = S3PrivateStore(endpoint, access_key, secret_key, bucket)
     return KnowledgeContextProvider(KnowledgeService(database, store, LocalFastEmbed()))
 
 

@@ -380,6 +380,7 @@ export function RealConversationsScreen({ model }: { readonly model: Conversatio
             {selected.runs.length ? <ul className="run-list">{selected.runs.slice(0, 5).map((run) => <li key={run.id} className="run-list__row">
               <span className="details-grid__inline"><Avatar variant="agent" accessibleName={agentName(t, run.active_agent)} initials="" />{agentName(t, run.active_agent)}</span>
               <span className="run-list__meta"><StatusBadge state={conversationState({ status: "OPEN", run_status: run.status, outcome: run.outcome })} /><time>{when(run.created_at, locale)}</time>{run.handoff_count ? <span>{t("inbox.handedOverOnce")}</span> : null}</span>
+              <span className="run-list__meta">{t(`inbox.mode.${run.mode}`)} · {t(`inbox.confidence.${run.routing_confidence}`)}</span>
             </li>)}</ul> : <p className="muted-copy">{t("inbox.noRuns")}</p>}
           </section>
           <ContextHelper>{t("inbox.helper")}</ContextHelper>

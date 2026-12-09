@@ -1,4 +1,4 @@
-"""Synthetic M07 engineering fixtures against real PostgreSQL/pgvector/MinIO."""
+"""Synthetic M07 engineering fixtures against real PostgreSQL/pgvector and the private object store."""
 
 import hashlib
 import os
@@ -18,21 +18,15 @@ from platform_backend.knowledge.contracts import (
     RetrievalRequest,
 )
 from platform_backend.knowledge.service import KnowledgeContextProvider, KnowledgeService
-from platform_backend.knowledge.storage import MinioPrivateStore
 from platform_backend.repositories.postgres import PostgresDatabase
-from tests.support import seed_tenant
+from tests.support import S3_ENV, private_store_from_env, seed_tenant
 from tests.unit.test_knowledge_processing import FakeTestEmbedding
 
 
 @pytest.fixture()
 def rag(admin_connection: psycopg.Connection, runtime_url: str):
     tenant = seed_tenant(admin_connection)
-    store = MinioPrivateStore(
-        os.environ["MINIO_ENDPOINT"],
-        os.environ["MINIO_APP_USER"],
-        os.environ["MINIO_APP_PASSWORD"],
-        os.environ["MINIO_APP_BUCKET"],
-    )
+    store = private_store_from_env()
     database = PostgresDatabase(runtime_url)
     service = KnowledgeService(database, store, FakeTestEmbedding())
     return tenant, database, store, service
@@ -60,7 +54,7 @@ def _publish(service, owner, doc, text: str, version: int = 1):
     return staged, revision
 
 
-def test_real_minio_pgvector_private_hash_and_provenance(rag, admin_connection):
+def test_object_store_pgvector_private_hash_and_provenance(rag, admin_connection):
     tenant, _, store, service = rag
     owner = _owner(tenant)
     document = service.create_document(owner, "Refund guidance", "CUSTOMER")
@@ -95,10 +89,12 @@ def test_real_minio_pgvector_private_hash_and_provenance(rag, admin_connection):
     assert store.read_verified(row[0], len("Refunds require receipt.\nReturn within 30 days."))
 
 
-def test_anonymous_minio_read_denied(rag, admin_connection):
+def test_anonymous_object_read_denied(rag, admin_connection):
     import urllib.error
     import urllib.request
 
+    if not all(os.environ.get(name) for name in S3_ENV):
+        pytest.skip("S3/R2 credentials are unavailable; real bucket test is BLOCKED")
     tenant, _, _, service = rag
     owner = _owner(tenant)
     doc = service.create_document(owner, "Private object", "STAFF")
@@ -108,10 +104,11 @@ def test_anonymous_minio_read_denied(rag, admin_connection):
         (tenant.business_id, staged.object_id),
     ).fetchone()[0]
     with pytest.raises(urllib.error.HTTPError) as failure:
-        urllib.request.urlopen(
-            f"http://minio:9000/{os.environ['MINIO_APP_BUCKET']}/{key}", timeout=5
+        urllib.request.urlopen(  # noqa: S310 - HTTPS endpoint from configuration
+            f"{os.environ['S3_ENDPOINT_URL'].rstrip('/')}/{os.environ['S3_BUCKET']}/{key}",
+            timeout=5,
         )
-    assert failure.value.code in {401, 403}
+    assert failure.value.code in {400, 401, 403}
 
 
 def test_v1_v2_stage_ready_publish_revoke_sequence(rag):

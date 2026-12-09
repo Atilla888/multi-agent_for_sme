@@ -3,7 +3,7 @@ import type { ProductState } from "@/types/states";
 export type ConversationActor =
   | "Customer"
   | "Human Operator"
-  | "Sales Agent"
+  | "Consultant Agent"
   | "Support Agent"
   | "Analytics Agent"
   | "System";
@@ -27,7 +27,7 @@ export interface ConversationListItem {
 
 /** An event the app writes into the timeline. The screen words it in the reader's language. */
 export type ConversationSystemEvent =
-  | { readonly key: "detailsChecked" | "handedToSales" | "handedToPerson" | "reservationUnconfirmed" | "orderComplete" }
+  | { readonly key: "detailsChecked" | "handedToConsultant" | "handedToPerson" | "reservationUnconfirmed" | "orderComplete" }
   | { readonly key: "reservationFailed"; readonly orderId: string };
 
 /** A message a customer, an agent or a person wrote (shown as written), or a system event. */

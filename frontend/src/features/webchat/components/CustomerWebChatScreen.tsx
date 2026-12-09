@@ -6,7 +6,7 @@ import type { WebChatMessage, WebChatScreenModel, WebChatSender } from "../types
 /** The sample order the preview cards talk about. Record content: shown as is in every language. */
 const sampleOrder = { reference: "ORD-1042", item: "Desk Lamp / Slate / standard size", quantity: "1" } as const;
 
-/** "You", the business itself, or a team at the business, e.g. "North Shop sales". */
+/** "You", the business itself, or a team at the business, e.g. "North Shop consultant". */
 function useSenderName(businessName: string): (sender: WebChatSender) => string {
   const t = useTranslations("webchat.senders");
   return (sender) => sender === "business" ? businessName : sender === "you" ? t("you") : t(sender, { business: businessName });

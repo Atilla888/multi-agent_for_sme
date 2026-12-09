@@ -57,10 +57,12 @@ CONFIRM_SUFFIX = " Reply YES to confirm."
 
 def route(text: str, available: frozenset[AgentRole] = frozenset(AgentRole)) -> AgentRole:
     """Deterministic first-hop routing; the specialist may still propose a handoff."""
-    preferred = AgentRole.SUPPORT if SUPPORT_HINTS.search(text) else AgentRole.SALES
+    preferred = AgentRole.SUPPORT if SUPPORT_HINTS.search(text) else AgentRole.CONSULTANT
     if preferred in available:
         return preferred
-    return AgentRole.SALES if AgentRole.SALES in available else next(iter(sorted(available)))
+    if AgentRole.CONSULTANT in available:
+        return AgentRole.CONSULTANT
+    return next(iter(sorted(available)))
 
 
 def customer_wording(outcome: AgentOutcome) -> str:
