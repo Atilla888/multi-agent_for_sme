@@ -50,7 +50,7 @@ def test_all_tenant_tables_have_forced_rls_and_policy(admin_connection) -> None:
             "AND c.relname NOT IN ('app_users','alembic_version')"
         )
         rows = cursor.fetchall()
-        assert len(rows) == 24
+        assert len(rows) == 27
         assert all(enabled and forced and policy for _, enabled, forced, policy in rows)
 
 
