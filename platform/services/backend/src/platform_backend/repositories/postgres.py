@@ -24,6 +24,7 @@ from platform_backend.domain.models import (
 )
 
 if TYPE_CHECKING:
+    from platform_backend.integrations.onec.repository import OneCRepository
     from platform_backend.knowledge.repository import KnowledgeRepository
 
 
@@ -57,6 +58,13 @@ class PostgresRepository:
         from platform_backend.knowledge.repository import KnowledgeRepository
 
         return KnowledgeRepository(self._connection, self.business_id)
+
+    @property
+    def onec(self) -> OneCRepository:
+        """1C integration adapter sharing this authorized, tenant-bound transaction."""
+        from platform_backend.integrations.onec.repository import OneCRepository
+
+        return OneCRepository(self._connection, self.business_id)
 
     def get_product(self, product_id: UUID, *, lock: bool = False) -> Product | None:
         suffix = " FOR UPDATE" if lock else ""

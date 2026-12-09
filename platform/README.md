@@ -64,6 +64,7 @@ All variables are listed in [`.env.example`](.env.example).
 - `GET /health/live`, `GET /health/ready`
 - `GET /me`, `/products`, `/products/{id}`, `/inventory`, `/customers/{id}`, `/orders/{id}`, `/analytics/sales`, `/conversations`, `/conversations/{id}` — require a staff token
 - `POST /webhooks/whatsapp` — WhatsApp Cloud API webhook (signature-checked)
+- `/integrations/1c/…` — 1C import (CommerceML upload, OData sync), sync runs, connection settings and order export; owner only. See [docs/integrations/1C.md](../docs/integrations/1C.md)
 
 ## Safety rules
 

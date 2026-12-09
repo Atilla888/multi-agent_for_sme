@@ -14,6 +14,7 @@ from platform_backend.api.reads import router
 from platform_backend.channels.routes import router as channel_router
 from platform_backend.domain.errors import DomainFailure, ErrorCode
 from platform_backend.infrastructure.settings import Settings
+from platform_backend.integrations.onec.api import router as onec_router
 
 
 def create_app(http_services: HttpServices | None = None) -> FastAPI:
@@ -31,9 +32,9 @@ def create_app(http_services: HttpServices | None = None) -> FastAPI:
         CORSMiddleware,
         allow_origins=origins,
         allow_credentials=False,
-        allow_methods=["GET", "POST", "PATCH", "DELETE"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Authorization", "X-Business-ID", "X-Request-ID"],
-        expose_headers=["X-Request-ID"],
+        expose_headers=["X-Request-ID", "X-Exported-Orders"],
     )
 
     @application.middleware("http")
@@ -97,6 +98,7 @@ def create_app(http_services: HttpServices | None = None) -> FastAPI:
 
     application.include_router(router)
     application.include_router(channel_router)
+    application.include_router(onec_router)
     application.add_api_route("/health/live", liveness, methods=["GET"])
     application.add_api_route("/health/ready", readiness, methods=["GET"])
     return application
