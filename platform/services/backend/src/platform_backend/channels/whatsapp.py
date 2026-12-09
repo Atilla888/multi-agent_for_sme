@@ -4,10 +4,8 @@ The adapter never interprets message text; it only moves bytes between Meta and 
 channel inbox. Every inbound message is untrusted customer data.
 """
 
-import hashlib
-import hmac
 import logging
-from dataclasses import dataclass
+from collections.abc import Mapping
 from typing import Any
 from uuid import UUID
 
@@ -15,8 +13,37 @@ import httpx
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# The shared types used to live here; they stay importable from this module.
+from platform_backend.channels.base import (
+    MAX_INBOUND_CHARS,
+    NO_EVENTS,
+    ChannelAdapter,
+    ChannelSendError,
+    DeliveryStatus,
+    InboundMessage,
+    WebhookEvents,
+)
+from platform_backend.channels.meta import (
+    SIGNATURE_HEADER,
+    verify_handshake,
+    verify_signature,
+)
+
+__all__ = [
+    "CHANNEL",
+    "MAX_INBOUND_CHARS",
+    "ChannelSendError",
+    "DeliveryStatus",
+    "InboundMessage",
+    "WebhookEvents",
+    "WhatsAppAdapter",
+    "WhatsAppClient",
+    "WhatsAppSettings",
+    "parse_webhook",
+    "verify_signature",
+]
+
 CHANNEL = "WHATSAPP"
-MAX_INBOUND_CHARS = 2000
 log = logging.getLogger("platform_backend.channels.whatsapp")
 
 
@@ -47,37 +74,6 @@ class WhatsAppSettings(BaseSettings):
         return wa_id
 
 
-@dataclass(frozen=True)
-class InboundMessage:
-    provider_message_id: str
-    external_user_id: str
-    display_name: str | None
-    text: str | None
-    """None when the message is not plain text (image, audio, sticker...)."""
-    message_type: str
-
-
-@dataclass(frozen=True)
-class DeliveryStatus:
-    provider_message_id: str
-    status: str
-
-
-@dataclass(frozen=True)
-class WebhookEvents:
-    messages: tuple[tuple[str, InboundMessage], ...]
-    """(phone_number_id, message) pairs."""
-    statuses: tuple[tuple[str, DeliveryStatus], ...]
-
-
-def verify_signature(app_secret: str, body: bytes, header: str | None) -> bool:
-    """Meta signs the raw body with HMAC-SHA256 under the app secret."""
-    if not header or not header.startswith("sha256="):
-        return False
-    expected = hmac.new(app_secret.encode("utf-8"), body, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(expected, header[len("sha256=") :])
-
-
 STATUS_MAP = {
     "sent": "PENDING_DELIVERY",
     "delivered": "DELIVERED",
@@ -91,7 +87,7 @@ def parse_webhook(payload: Any) -> WebhookEvents:
     messages: list[tuple[str, InboundMessage]] = []
     statuses: list[tuple[str, DeliveryStatus]] = []
     if not isinstance(payload, dict) or payload.get("object") != "whatsapp_business_account":
-        return WebhookEvents((), ())
+        return NO_EVENTS
     for entry in payload.get("entry") or []:
         for change in (entry or {}).get("changes") or []:
             value = (change or {}).get("value") or {}
@@ -141,10 +137,6 @@ def parse_webhook(payload: Any) -> WebhookEvents:
     return WebhookEvents(tuple(messages), tuple(statuses))
 
 
-class ChannelSendError(Exception):
-    """Outbound delivery failed; the business effect behind the message is unchanged."""
-
-
 class WhatsAppClient:
     def __init__(self, settings: WhatsAppSettings, client: httpx.Client | None = None) -> None:
         self._settings = settings
@@ -190,3 +182,28 @@ class WhatsAppClient:
         if not isinstance(message_id, str):
             raise ChannelSendError("WhatsApp returned an unexpected message id")
         return message_id
+
+
+class WhatsAppAdapter(ChannelAdapter):
+    channel = CHANNEL
+    slug = "whatsapp"
+    supports_handshake = True
+
+    def __init__(self, settings: WhatsAppSettings) -> None:
+        self.settings = settings
+
+    @property
+    def business_id(self) -> UUID:
+        return self.settings.business_id
+
+    def handshake(self, query: Mapping[str, str]) -> str | None:
+        return verify_handshake(self.settings.verify_token, query)
+
+    def authenticate(self, headers: Mapping[str, str], body: bytes) -> bool:
+        return verify_signature(self.settings.app_secret, body, headers.get(SIGNATURE_HEADER))
+
+    def parse(self, payload: Any) -> WebhookEvents:
+        return parse_webhook(payload)
+
+    def build_sender(self) -> "WhatsAppClient":
+        return WhatsAppClient(self.settings)

@@ -39,13 +39,9 @@ from platform_backend.api.schemas import (
     SalesReportDto,
     StaffCreateOrderRequest,
 )
+from platform_backend.channels.base import ChannelSendError
 from platform_backend.channels.events import conversation_events
-from platform_backend.channels.telegram import TelegramClient, TelegramSettings
-from platform_backend.channels.whatsapp import (
-    ChannelSendError,
-    WhatsAppClient,
-    WhatsAppSettings,
-)
+from platform_backend.channels.wiring import sender_for_channel
 from platform_backend.domain.context import PrincipalContext, StaffRole
 from platform_backend.domain.errors import DomainFailure, ErrorCode
 from platform_backend.domain.models import OrderStatus, Product, decimal_4
@@ -55,25 +51,12 @@ router = APIRouter()
 bearer = HTTPBearer(auto_error=False)
 log = logging.getLogger("platform_backend.api.reads")
 
-# Channels a staff member can answer from the inbox, and where their configured inbox lives.
-CHANNEL_SENDERS = {"WHATSAPP": "channel_services", "TELEGRAM": "telegram_services"}
-_fallback_senders: dict[str, Any] = {}
-
-
-def _channel_sender(request: Request, channel: str) -> Any:
-    """The sender wired into the app (tests), else one built from the environment.
-
-    Raises ValueError when the channel is not configured.
-    """
-    configured = getattr(request.app.state, CHANNEL_SENDERS[channel], None)
-    if configured is not None:
-        return configured.inbox._sender
-    if channel not in _fallback_senders:
-        if channel == "WHATSAPP":
-            _fallback_senders[channel] = WhatsAppClient(WhatsAppSettings.model_validate({}))
-        else:
-            _fallback_senders[channel] = TelegramClient(TelegramSettings.model_validate({}))
-    return _fallback_senders[channel]
+def _channel_sender(request: Request, channel: str | None) -> Any:
+    """The outbound client for a conversation's channel, or None when the channel has no
+    adapter (web chat). Raises ValueError when the adapter is not configured."""
+    if not channel:
+        return None
+    return sender_for_channel(request.app.state, channel)
 
 
 def services(request: Request) -> HttpServices:
@@ -607,17 +590,18 @@ def reply_to_conversation(
 
     final_status = "PENDING_DELIVERY"
     channel = row.get("channel")
-    if channel in CHANNEL_SENDERS and row.get("external_user_id"):
+    if row.get("external_user_id"):
         try:
             sender = _channel_sender(request, channel)
-            provider_message_id = sender.send_text(str(row["external_user_id"]), text)
-            if getattr(sender, "confirms_delivery", False):
-                final_status = "DELIVERED"
-            with http.database.transaction(scope.business_id) as repository:
-                repository.update_message_status(
-                    message_id, final_status, provider_message_id
-                )
-        except (ChannelSendError, ValueError):
+            if sender is not None:
+                provider_message_id = sender.send_text(str(row["external_user_id"]), text)
+                if getattr(sender, "confirms_delivery", False):
+                    final_status = "DELIVERED"
+                with http.database.transaction(scope.business_id) as repository:
+                    repository.update_message_status(
+                        message_id, final_status, provider_message_id
+                    )
+        except (ChannelSendError, ValueError, OSError):
             final_status = "FAILED"
             with http.database.transaction(scope.business_id) as repository:
                 repository.update_message_status(message_id, "FAILED")
@@ -682,13 +666,14 @@ def edit_conversation_message(
     channel = row.get("channel")
     if (
         payload.notify_whatsapp
-        and channel in CHANNEL_SENDERS
         and row.get("external_user_id")
         and existing.get("provider_message_id")
     ):
         provider_message_id = str(existing["provider_message_id"])
         try:
             sender = _channel_sender(request, channel)
+            if sender is None:
+                raise LookupError(channel)
             edit_in_place = getattr(sender, "edit_text", None)
             if edit_in_place is not None:
                 # Telegram lets a bot rewrite its own message in the customer's chat.
@@ -701,13 +686,16 @@ def edit_conversation_message(
                         reply_to_message_id=provider_message_id,
                     )
             else:
-                # WhatsApp cannot edit a sent business message; send a quoted correction.
+                # WhatsApp and Instagram cannot edit a sent business message; send a
+                # correction, quoting the original where the messenger supports it.
                 sender.send_text(
                     str(row["external_user_id"]),
                     f"✏️ Исправлено: {text}",
                     reply_to_message_id=provider_message_id,
                 )
-        except (ChannelSendError, ValueError):
+        except LookupError:
+            pass  # No adapter for this channel (web chat): nothing to notify.
+        except (ChannelSendError, ValueError, OSError):
             log.warning("Failed to deliver edited message %s via %s", message_id, channel)
 
     conversation_events.publish(scope.business_id, conversation_id, "edited")

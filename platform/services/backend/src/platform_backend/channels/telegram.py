@@ -6,6 +6,7 @@ between Telegram and the channel inbox. Every inbound message is untrusted custo
 
 import hmac
 import logging
+from collections.abc import Mapping
 from typing import Any
 from uuid import UUID
 
@@ -13,16 +14,20 @@ import httpx
 from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from platform_backend.channels.whatsapp import (
+from platform_backend.channels.base import (
     MAX_INBOUND_CHARS,
+    NO_EVENTS,
+    ChannelAdapter,
     ChannelSendError,
     InboundMessage,
+    WebhookEvents,
 )
 
 CHANNEL = "TELEGRAM"
+SECRET_HEADER = "X-Telegram-Bot-Api-Secret-Token"  # noqa: S105 - a header name
 log = logging.getLogger("platform_backend.channels.telegram")
-# The Bot API puts the bot token in the request path; httpx logs request URLs at INFO.
-logging.getLogger("httpx").setLevel(logging.WARNING)
+# The Bot API puts the bot token in the request path; channels.base holds the httpx
+# logger at WARNING so request URLs are never logged.
 
 NON_TEXT_KINDS = (
     "photo",
@@ -177,3 +182,32 @@ class TelegramClient:
             "editMessageText",
             {"chat_id": chat_id, "message_id": message_id, "text": text[:4096]},
         )
+
+
+class TelegramAdapter(ChannelAdapter):
+    channel = CHANNEL
+    slug = "telegram"
+    auth_failure_code = "INVALID_SECRET"
+
+    def __init__(self, settings: TelegramSettings) -> None:
+        self.settings = settings
+
+    @property
+    def business_id(self) -> UUID:
+        return self.settings.business_id
+
+    def authenticate(self, headers: Mapping[str, str], body: bytes) -> bool:
+        return verify_secret(self.settings.webhook_secret, headers.get(SECRET_HEADER))
+
+    def parse(self, payload: Any) -> WebhookEvents:
+        message = parse_update(payload)
+        if message is None:
+            return NO_EVENTS
+        # One bot is one integration; its numeric id is the provider account id.
+        return WebhookEvents(((self.settings.bot_id, message),), ())
+
+    def acknowledgement(self, events: WebhookEvents) -> dict[str, Any]:
+        return {"accepted": len(events.messages)}
+
+    def build_sender(self) -> TelegramClient:
+        return TelegramClient(self.settings)

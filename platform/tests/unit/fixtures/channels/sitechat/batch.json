@@ -1,0 +1,8 @@
+{
+  "events": [
+    {"kind": "message", "id": "sc-1001", "visitor": {"id": "v-77", "name": "Guest 77"}, "text": "Hello from the website"},
+    {"kind": "message", "id": "sc-1002", "visitor": {"id": "v-77"}, "text": "  ", "from_operator": false},
+    {"kind": "message", "id": "sc-1003", "visitor": {"id": "op-1"}, "text": "operator echo", "from_operator": true},
+    {"kind": "typing", "id": "sc-1004", "visitor": {"id": "v-77"}}
+  ]
+}

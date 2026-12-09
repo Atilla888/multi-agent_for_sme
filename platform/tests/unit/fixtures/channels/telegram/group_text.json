@@ -1,0 +1,10 @@
+{
+  "update_id": 905710003,
+  "message": {
+    "message_id": 7,
+    "from": {"id": 7000000001, "is_bot": false, "first_name": "Айгерим"},
+    "chat": {"id": -1001234567890, "title": "Sneaker fans", "type": "supergroup"},
+    "date": 1765280040,
+    "text": "hello group"
+  }
+}

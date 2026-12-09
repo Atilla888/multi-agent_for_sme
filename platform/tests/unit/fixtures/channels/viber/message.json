@@ -1,0 +1,9 @@
+{
+  "event": "message",
+  "timestamp": 1765280000000,
+  "chat_hostname": "SN-CHAT-05_",
+  "message_token": 5741311803571721087,
+  "sender": {"id": "01234567890A=", "name": "Данияр", "avatar": "https://avatar.example.com/1", "language": "ru", "country": "KZ", "api_version": 10},
+  "message": {"type": "text", "text": "Сколько стоит доставка?"},
+  "silent": false
+}

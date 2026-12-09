@@ -1,0 +1,27 @@
+{
+  "object": "whatsapp_business_account",
+  "entry": [
+    {
+      "id": "102290129340398",
+      "changes": [
+        {
+          "field": "messages",
+          "value": {
+            "messaging_product": "whatsapp",
+            "metadata": {"display_phone_number": "15550783881", "phone_number_id": "106540352242922"},
+            "contacts": [{"profile": {"name": "Amina"}, "wa_id": "77010000000"}],
+            "messages": [
+              {
+                "from": "77010000000",
+                "id": "wamid.HBgLNzcwMTAwMDAwMDAVAgASGBQzQUJDREVGMDEyMzQ1Njc4OTAA",
+                "timestamp": "1765280060",
+                "type": "image",
+                "image": {"mime_type": "image/jpeg", "sha256": "synthetic", "id": "1234567890"}
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
