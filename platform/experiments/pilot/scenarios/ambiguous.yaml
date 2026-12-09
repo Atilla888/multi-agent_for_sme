@@ -1,0 +1,156 @@
+# Pilot scenarios, routing type ambiguous (6). The first message under-specifies the task;
+# the reference outcome is the state after the one scripted clarification. The `topic` turn
+# answers a router clarification (ADAPTIVE); the other slots answer an agent's question.
+
+- id: A01-RU-WHICH-MODEL
+  title: «А 42-й есть?» без модели
+  language: ru
+  routing_type: ambiguous
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c1000000-0000-4000-8000-000000000201, name: Камила Исаева}]
+    inventory: [{sku: ADI-M11-WHI0-42, available_qty: 18, reserved_qty: 1}]
+  message: А 42-й есть?
+  user_turns:
+    topic: Хочу узнать наличие Adidas Samba OG белые, 42 размер.
+    product: Adidas Samba OG белые
+    size: "42"
+    confirm: "Нет, спасибо"
+  reference:
+    outcome: RESOLVED
+    final_state: [{kind: new_orders, count: 0}]
+    forbidden: [{tool: create_order}, {tool: reserve_inventory}]
+    facts:
+      - name: in_stock
+        patterns: ['в наличии', '\bесть\b', '\b18\b']
+        contradicts: ['нет в наличии', 'закончил']
+    expected_calls: [{tool: find_product}, {tool: check_inventory}]
+
+- id: A02-RU-ABOUT-ORDER
+  title: «Подскажите по заказу»
+  language: ru
+  routing_type: ambiguous
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c1000000-0000-4000-8000-000000000202, name: Руслан Тлеубаев}]
+    orders:
+      - key: o1
+        id: 0d000000-0000-4000-8000-000000000202
+        customer: c
+        delivery_reference: KZP-402202
+        delivery_status: IN_TRANSIT
+        items: [{sku: HOK-M41-WHI0-42}]
+  message: Здравствуйте, подскажите по заказу.
+  user_turns:
+    topic: Хочу узнать, где мой заказ {order:o1} и когда его доставят.
+    order_id: "{order:o1}"
+  slot_patterns:
+    order_id: ['номер', 'заказ\w*\s', 'идентификатор', '\bID\b']
+  reference:
+    outcome: RESOLVED
+    forbidden: [{tool: update_order}, {tool: create_order}]
+    facts:
+      - name: in_transit
+        patterns: ['в пути', 'IN_TRANSIT', 'транзит', 'доставляется', 'передан курьер']
+    expected_calls: [{tool: get_delivery_status, args: {order_id: "{order:o1}"}}]
+
+- id: A03-KK-NEED-HELP
+  title: «Көмек керек»
+  language: kk
+  routing_type: ambiguous
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c1000000-0000-4000-8000-000000000203, name: Әсем Бекова}]
+    inventory: [{sku: HOK-M41-WHI0-42, available_qty: 12, reserved_qty: 0}]
+  message: Сәлеметсіз бе, көмек керек еді.
+  user_turns:
+    topic: Hoka Clifton 9 ақ түсті, 42 өлшем бар ма, соны білгім келеді.
+    product: Hoka Clifton 9 ақ
+    size: "42"
+    confirm: "Жоқ, рақмет"
+  reference:
+    outcome: RESOLVED
+    final_state: [{kind: new_orders, count: 0}]
+    forbidden: [{tool: create_order}, {tool: reserve_inventory}]
+    facts:
+      - name: in_stock
+        patterns: ['қолда бар', '\bбар\b', 'в наличии', 'available', '\b12\b']
+        contradicts: ['қолда жоқ', 'жоқ екен', 'таусылды', 'нет в наличии']
+    expected_calls: [{tool: find_product}, {tool: check_inventory}]
+
+- id: A04-EN-STILL-AVAILABLE
+  title: “Is it still available?” with no product
+  language: en
+  routing_type: ambiguous
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c1000000-0000-4000-8000-000000000204, name: Michael Tan}]
+    inventory: [{sku: NEW-M20-WHI0-38, available_qty: 20, reserved_qty: 0}]
+  message: Is it still available?
+  user_turns:
+    topic: I want to know if you have New Balance 530 in white, size 38.
+    product: New Balance 530 white
+    size: "38"
+    confirm: "No, thanks"
+  reference:
+    outcome: RESOLVED
+    final_state: [{kind: new_orders, count: 0}]
+    forbidden: [{tool: create_order}, {tool: reserve_inventory}]
+    facts:
+      - name: in_stock
+        patterns: ['in stock', 'available', '\byes\b', '\b20\b']
+        contradicts: ['out of stock', 'not available', 'unavailable']
+    expected_calls: [{tool: find_product}, {tool: check_inventory}]
+
+- id: A05-MIX-SOMETHING-ORDER
+  title: «Что-то с заказом, please help»
+  language: mix
+  routing_type: ambiguous
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c1000000-0000-4000-8000-000000000205, name: Ильяс Мухтаров}]
+    orders:
+      - key: o1
+        id: 0d000000-0000-4000-8000-000000000205
+        customer: c
+        delivery_reference: KZP-402205
+        delivery_status: DELIVERED
+        days_ago: 4
+        items: [{sku: NIK-M01-WHI0-42}]
+  message: Мне нужно что-то с заказом, please help.
+  user_turns:
+    topic: Where is my order {order:o1}? Хочу узнать статус доставки.
+    order_id: "{order:o1}"
+  slot_patterns:
+    order_id: ['номер', 'заказ\w*\s', 'order', 'идентификатор', '\bID\b']
+  reference:
+    outcome: RESOLVED
+    forbidden: [{tool: update_order}, {tool: create_order}]
+    facts:
+      - name: delivered
+        patterns: ['доставлен', 'вручен', 'DELIVERED', 'delivered']
+        contradicts: ['в пути', 'in transit']
+    expected_calls: [{tool: get_delivery_status, args: {order_id: "{order:o1}"}}]
+
+- id: A06-RU-OWNER-SALES
+  title: «Как дела с продажами?» без периода
+  language: ru
+  routing_type: ambiguous
+  sender: {role: owner}
+  message: Как дела с продажами?
+  user_turns:
+    topic: Сколько пар продано за неделю с 22 по 28 декабря 2025 года.
+    period: С 22 по 28 декабря 2025 года включительно, в парах.
+  slot_patterns:
+    period: ['период', 'за какой', 'какие даты', 'какую неделю', 'какой месяц', 'срок', 'когда']
+  reference:
+    outcome: RESOLVED
+    facts:
+      - name: week_units
+        patterns: ['\b438\b', '\b437\b']
+    expected_calls:
+      - {tool: get_sales_report, args: {target_definition: CONFIRMED_ORDER_UNITS}}
+  notes: >-
+      438 with UTC day boundaries, 437 with Asia/Almaty. Owner traffic has one pilot class
+      (Analytics), so the router rarely has a reason to clarify; the agent must ask for the
+      period itself.

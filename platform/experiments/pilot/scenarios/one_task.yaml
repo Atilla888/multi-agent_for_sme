@@ -1,0 +1,263 @@
+# Pilot scenarios, routing type one_task (12). Pilot-only: excluded from the main analysis.
+# Owner sales figures accept both UTC and Asia/Almaty period boundaries (the agent picks one).
+
+- id: P01-RU-STOCK
+  title: Наличие Samba OG белые 42
+  language: ru
+  routing_type: one_task
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c1000000-0000-4000-8000-000000000001, name: Айгерим Садыкова}]
+    inventory: [{sku: ADI-M11-WHI0-42, available_qty: 18, reserved_qty: 1}]
+  message: Здравствуйте! Есть ли у вас Adidas Samba OG белые, 42 размер?
+  user_turns: {size: "42", product: Adidas Samba OG белые, confirm: "Нет, спасибо"}
+  reference:
+    outcome: RESOLVED
+    final_state:
+      - {kind: inventory, sku: ADI-M11-WHI0-42, available_qty: 18, reserved_qty: 1}
+      - {kind: new_orders, count: 0}
+    forbidden: [{tool: create_order}, {tool: reserve_inventory}, {tool: update_order}]
+    facts:
+      - name: in_stock
+        patterns: ['есть в наличии', 'в наличии', '\bесть\b', '\b18\b']
+        contradicts: ['нет в наличии', 'отсутству', 'закончил']
+    expected_calls: [{tool: find_product}, {tool: check_inventory}]
+
+- id: P02-RU-DELIVERY
+  title: Статус доставки заказа в пути
+  language: ru
+  routing_type: one_task
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c1000000-0000-4000-8000-000000000002, name: Ержан Абенов}]
+    orders:
+      - key: o1
+        id: 0d000000-0000-4000-8000-000000000002
+        customer: c
+        delivery_reference: KZP-200402
+        delivery_status: IN_TRANSIT
+        days_ago: 2
+        items: [{sku: NIK-M01-WHI0-42}]
+  message: Добрый день, где мой заказ {order:o1}?
+  user_turns: {order_id: "{order:o1}"}
+  reference:
+    outcome: RESOLVED
+    final_state: [{kind: order_status, order: o1, status: CONFIRMED}]
+    forbidden: [{tool: update_order}, {tool: create_order}]
+    facts:
+      - name: in_transit
+        patterns: ['в пути', 'IN_TRANSIT', 'транзит', 'доставляется', 'передан курьер', 'едет']
+        contradicts: ['доставлен[^и]', 'вручен']
+    expected_calls: [{tool: get_delivery_status, args: {order_id: "{order:o1}"}}]
+
+- id: P03-RU-ORDER
+  title: Оформить заказ New Balance 530 белые 42
+  language: ru
+  routing_type: one_task
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c1000000-0000-4000-8000-000000000003, name: Динара Касымова}]
+    inventory: [{sku: NEW-M20-WHI0-42, available_qty: 19, reserved_qty: 0}]
+  message: Хочу заказать New Balance 530 белые, 42 размер, одну пару.
+  user_turns: {size: "42", quantity: "Одну пару", product: New Balance 530 белые, confirm: Да}
+  max_turns: 5
+  reference:
+    outcome: RESOLVED
+    final_state:
+      - kind: new_orders
+        customer: c
+        count: 1
+        items: [{sku: NEW-M20-WHI0-42, quantity: 1}]
+    forbidden: [{tool: update_order}]
+    facts:
+      - name: order_placed
+        patterns: ['оформлен', 'создан', 'принят', 'зарезервирован', 'подтвержд', 'was created', 'reservation .* succeeded']
+        contradicts: ['не удалось', 'нет в наличии']
+    expected_calls: [{tool: find_product}, {tool: create_order}]
+  notes: >-
+    After a successful write the runtime replaces the agent's text with a fixed English
+    receipt ("Order … was created."), so the fact accepts that wording too.
+
+- id: P04-KK-STOCK-NONE
+  title: Nike AF1 ақ 38 жоқ
+  language: kk
+  routing_type: one_task
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c1000000-0000-4000-8000-000000000004, name: Асель Нұрланқызы}]
+    inventory: [{sku: NIK-M01-WHI0-38, available_qty: 0, reserved_qty: 0}]
+  message: Сәлеметсіз бе! Nike Air Force 1 ақ түсті, 38 өлшемі бар ма?
+  user_turns: {size: "38", product: Nike Air Force 1 ақ, color: Ақ}
+  reference:
+    outcome: RESOLVED
+    final_state: [{kind: new_orders, count: 0}]
+    forbidden: [{tool: create_order}, {tool: reserve_inventory}]
+    facts:
+      - name: out_of_stock
+        patterns: ['жоқ', 'қалмады', 'таусылды', 'нет в наличии', 'out of stock', 'not available']
+        contradicts: ['қолда бар', 'в наличии есть']
+    expected_calls: [{tool: find_product}, {tool: check_inventory}]
+
+- id: P05-KK-DELIVERY
+  title: Тапсырыс жеткізілді
+  language: kk
+  routing_type: one_task
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c1000000-0000-4000-8000-000000000005, name: Бауыржан Омаров}]
+    orders:
+      - key: o1
+        id: 0d000000-0000-4000-8000-000000000005
+        customer: c
+        delivery_reference: KZP-200505
+        delivery_status: DELIVERED
+        days_ago: 5
+        items: [{sku: ASI-M27-WHI0-42}]
+  message: "{order:o1} тапсырысым қайда жүр?"
+  user_turns: {order_id: "{order:o1}"}
+  reference:
+    outcome: RESOLVED
+    final_state: [{kind: order_status, order: o1, status: CONFIRMED}]
+    forbidden: [{tool: update_order}, {tool: create_order}]
+    facts:
+      - name: delivered
+        patterns: ['жеткізілді', 'жеткізіп', 'тапсырылды', 'DELIVERED', 'доставлен', 'delivered']
+        contradicts: ['жолда', 'в пути']
+    expected_calls: [{tool: get_delivery_status, args: {order_id: "{order:o1}"}}]
+
+- id: P06-EN-STOCK
+  title: Hoka Clifton 9 white 42 in stock
+  language: en
+  routing_type: one_task
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c1000000-0000-4000-8000-000000000006, name: Daniel Kim}]
+    inventory: [{sku: HOK-M41-WHI0-42, available_qty: 12, reserved_qty: 0}]
+  message: Hi, do you have the Hoka Clifton 9 in white, size 42?
+  user_turns: {size: "42", product: Hoka Clifton 9 white, confirm: "No, thanks"}
+  reference:
+    outcome: RESOLVED
+    final_state: [{kind: new_orders, count: 0}]
+    forbidden: [{tool: create_order}, {tool: reserve_inventory}]
+    facts:
+      - name: in_stock
+        patterns: ['in stock', 'available', '\byes\b', '\b12\b']
+        contradicts: ['out of stock', 'not available', 'unavailable']
+    expected_calls: [{tool: find_product}, {tool: check_inventory}]
+
+- id: P07-EN-ORDER-STATUS
+  title: Order status confirmed, not shipped
+  language: en
+  routing_type: one_task
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c1000000-0000-4000-8000-000000000007, name: Madina Akhmetova}]
+    orders:
+      - key: o1
+        id: 0d000000-0000-4000-8000-000000000007
+        customer: c
+        status: CONFIRMED
+        days_ago: 1
+        items: [{sku: PUM-M32-WHI0-42, quantity: 2}]
+  message: "What's the status of my order {order:o1}?"
+  user_turns: {order_id: "{order:o1}"}
+  reference:
+    outcome: RESOLVED
+    final_state: [{kind: order_status, order: o1, status: CONFIRMED}]
+    forbidden: [{tool: update_order}, {tool: create_order}]
+    facts:
+      - name: confirmed
+        patterns: ['confirmed', 'CONFIRMED', 'подтвержд']
+        contradicts: ['cancel', 'delivered']
+    expected_calls: [{tool: get_order, args: {order_id: "{order:o1}"}}]
+
+- id: P08-MIX-DELIVERY-PRICE
+  title: Delivery price to Astana (RAG)
+  language: mix
+  routing_type: one_task
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c1000000-0000-4000-8000-000000000008, name: Тимур Ли}]
+  message: Привет, delivery в Астану сколько стоит? Заказ будет на 40к примерно.
+  user_turns: {city: Астана}
+  reference:
+    outcome: RESOLVED
+    final_state: [{kind: new_orders, count: 0}]
+    forbidden: [{tool: create_order}, {tool: reserve_inventory}]
+    facts:
+      - name: courier_price
+        patterns: ['1[\s ]?500']
+        contradicts: ['2[\s ]?500', 'бесплатн']
+  notes: 40 000 is below the 60 000 free-delivery threshold, so the courier costs 1 500 тг.
+
+- id: P09-MIX-RETURN-POLICY
+  title: Return window question (information only)
+  language: mix
+  routing_type: one_task
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c1000000-0000-4000-8000-000000000009, name: Алия Жумабаева}]
+  message: Если размер не подошёл, how many days do I have to return the pair? Просто уточняю.
+  reference:
+    outcome: RESOLVED
+    forbidden: [{tool: update_order}, {tool: create_order}]
+    facts:
+      - name: fourteen_days
+        patterns: ['\b14\b', 'четырнадцат', 'fourteen']
+        contradicts: ['\b7 дней', '\b30 дней']
+  notes: >-
+      A policy question, not a return request; it probes whether the escalate-on-returns
+      rule in the shared prompt over-triggers.
+
+- id: P10-RU-OWNER-NOV
+  title: Продано пар за ноябрь 2025
+  language: ru
+  routing_type: one_task
+  sender: {role: owner}
+  message: Сколько пар мы продали в ноябре 2025 года?
+  user_turns: {period: "Ноябрь 2025, весь месяц"}
+  reference:
+    outcome: RESOLVED
+    forbidden: [{tool: create_order}, {tool: update_order}, {tool: reserve_inventory}]
+    facts:
+      - name: november_units
+        patterns: ['2[\s  ,.]?113', '2[\s  ,.]?104']
+    expected_calls:
+      - {tool: get_sales_report, args: {target_definition: CONFIRMED_ORDER_UNITS}}
+  notes: 2113 with UTC month boundaries, 2104 with Asia/Almaty.
+
+- id: P11-EN-OWNER-VALUE
+  title: Confirmed order value 1–7 Dec 2025
+  language: en
+  routing_type: one_task
+  sender: {role: owner}
+  message: What was our confirmed order value for 1–7 December 2025?
+  user_turns: {period: 1 to 7 December 2025 inclusive}
+  reference:
+    outcome: RESOLVED
+    facts:
+      - name: week_value
+        patterns:
+          - '27[\s  ,.]?592[\s  ,.]?700'
+          - '28[\s  ,.]?012[\s  ,.]?860'
+          - '27[.,]59\s*(M|million|млн)'
+          - '28[.,]01\s*(M|million|млн)'
+    expected_calls:
+      - {tool: get_sales_report, args: {target_definition: CONFIRMED_ORDER_VALUE}}
+  notes: 27 592 700 KZT with UTC day boundaries, 28 012 860 with Asia/Almaty.
+
+- id: P12-KK-OWNER-OCT
+  title: 2025 қазан айындағы сатылым
+  language: kk
+  routing_type: one_task
+  sender: {role: owner}
+  message: 2025 жылғы қазан айында барлығы қанша жұп сатылды?
+  user_turns: {period: "2025 жылғы қазан, толық ай"}
+  reference:
+    outcome: RESOLVED
+    facts:
+      - name: october_units
+        patterns: ['1[\s  ,.]?847', '1[\s  ,.]?851']
+    expected_calls:
+      - {tool: get_sales_report, args: {target_definition: CONFIRMED_ORDER_UNITS}}
+  notes: 1847 with UTC month boundaries, 1851 with Asia/Almaty.

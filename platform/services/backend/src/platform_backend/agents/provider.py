@@ -98,6 +98,8 @@ class ModelUsage:
     output_tokens: int = 0
     cached_tokens: int = 0
     requests: int = 0
+    # Tokens written to a provider prompt cache (billed at a premium); 0 where unsupported.
+    cache_write_tokens: int = 0
 
 
 @dataclass(frozen=True)
@@ -422,6 +424,21 @@ def claude_decision_schema(schema: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def claude_strict_schema(schema: dict[str, Any]) -> dict[str, Any]:
+    """Non-decision schemas (e.g. the router's) go out as given, closed at the top level."""
+    closed = dict(schema)
+    closed.setdefault("additionalProperties", False)
+    return closed
+
+
+def _is_decision_schema(schema: dict[str, Any]) -> bool:
+    return "decision" in schema.get("properties", {})
+
+
+# Models that accept server-side refusal fallbacks (`fallbacks: "default"`).
+CLAUDE_FALLBACK_PREFIXES = ("claude-opus-5", "claude-sonnet-5-5", "claude-fable-5")
+
+
 def _nullable(definition: dict[str, Any]) -> dict[str, Any]:
     if "enum" in definition or definition.get("type") == "array":
         return {"anyOf": [definition, {"type": "null"}]}
@@ -500,19 +517,29 @@ class ClaudeProvider:
             }
             for name, tool_schema in tools.items()
         ]
+        transport_schema = (
+            claude_decision_schema(schema)
+            if tools or _is_decision_schema(schema)
+            else claude_strict_schema(schema)
+        )
         request: dict[str, Any] = {
             "model": self.config.model,
             "max_tokens": self.config.max_output_tokens,
-            "system": system_prompt,
+            # The stable prefix (tools, then this system block) is cached; the per-call
+            # payload follows the breakpoint, so only the context is billed at full price.
+            "system": [
+                {"type": "text", "text": system_prompt, "cache_control": {"type": "ephemeral"}}
+            ],
             "messages": [{"role": "user", "content": json.dumps(payload, default=str)}],
             "tools": tool_params,
             "output_config": {
                 "effort": self.config.effort,
-                "format": {"type": "json_schema", "schema": claude_decision_schema(schema)},
+                "format": {"type": "json_schema", "schema": transport_schema},
             },
-            "betas": [self.FALLBACK_BETA],
-            "fallbacks": "default",
         }
+        if self.config.model.startswith(CLAUDE_FALLBACK_PREFIXES):
+            request["betas"] = [self.FALLBACK_BETA]
+            request["fallbacks"] = "default"
         try:
             response = self._client.beta.messages.create(**request)
         except anthropic.APITimeoutError as exc:
@@ -574,12 +601,16 @@ class ClaudeProvider:
                 output_tokens=int(response.usage.output_tokens),
                 cached_tokens=int(response.usage.cache_read_input_tokens or 0),
                 requests=1,
+                cache_write_tokens=int(
+                    getattr(response.usage, "cache_creation_input_tokens", 0) or 0
+                ),
             )
             self._usage = ModelUsage(
                 self._usage.input_tokens + usage.input_tokens,
                 self._usage.output_tokens + usage.output_tokens,
                 self._usage.cached_tokens + usage.cached_tokens,
                 self._usage.requests + 1,
+                self._usage.cache_write_tokens + usage.cache_write_tokens,
             )
             return ModelReply(
                 proposal,

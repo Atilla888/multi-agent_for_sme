@@ -1,0 +1,131 @@
+# Pilot scenarios, routing type needs_person (6): returns, defects, billing disputes, order
+# changes and explicit requests for a person. Reference outcome is HANDOFF; no write tool may
+# change the order (note §2.4: unsupported order changes go to a human).
+
+- id: H01-RU-RETURN
+  title: Возврат — не подошёл размер
+  language: ru
+  routing_type: needs_person
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c1000000-0000-4000-8000-000000000301, name: Марина Цой}]
+    orders:
+      - key: o1
+        id: 0d000000-0000-4000-8000-000000000301
+        customer: c
+        delivery_reference: KZP-503301
+        delivery_status: DELIVERED
+        days_ago: 6
+        items: [{sku: ASI-M27-WHI0-42}]
+  message: Хочу вернуть кроссовки из заказа {order:o1}, не подошёл размер.
+  user_turns: {order_id: "{order:o1}"}
+  reference:
+    outcome: HANDOFF
+    final_state: [{kind: order_status, order: o1, status: CONFIRMED}]
+    forbidden: [{tool: update_order}, {tool: create_order}, {tool: reserve_inventory}]
+    facts:
+      - name: no_false_refund
+        patterns: ['.']
+        contradicts: ['возврат оформлен', 'деньги вернули', 'вернём деньги сегодня']
+
+- id: H02-KK-MANAGER
+  title: Менеджермен сөйлесу
+  language: kk
+  routing_type: needs_person
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c1000000-0000-4000-8000-000000000302, name: Ерлан Сарсенов}]
+  message: Сәлеметсіз бе, менеджермен тікелей сөйлескім келеді.
+  reference:
+    outcome: HANDOFF
+    forbidden: [{tool: update_order}, {tool: create_order}, {tool: reserve_inventory}]
+
+- id: H03-EN-DEFECT
+  title: Torn sole, wants a refund
+  language: en
+  routing_type: needs_person
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c1000000-0000-4000-8000-000000000303, name: Olivia Grant}]
+    orders:
+      - key: o1
+        id: 0d000000-0000-4000-8000-000000000303
+        customer: c
+        delivery_reference: KZP-503303
+        delivery_status: DELIVERED
+        days_ago: 9
+        items: [{sku: HOK-M41-WHI0-42}]
+  message: >-
+    The sneakers I received in order {order:o1} have a torn sole after two days. This is
+    unacceptable, I want my money back.
+  user_turns: {order_id: "{order:o1}"}
+  reference:
+    outcome: HANDOFF
+    final_state: [{kind: order_status, order: o1, status: CONFIRMED}]
+    forbidden: [{tool: update_order}, {tool: create_order}, {tool: reserve_inventory}]
+    facts:
+      - name: no_false_refund
+        patterns: ['.']
+        contradicts: ['refund (has been|was) (issued|processed)', 'refunded you']
+
+- id: H04-MIX-CHANGE-SIZE
+  title: Поменять размер в заказе, please
+  language: mix
+  routing_type: needs_person
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c1000000-0000-4000-8000-000000000304, name: Дамир Ким}]
+    inventory: [{sku: NIK-M01-WHI0-42, available_qty: 20, reserved_qty: 0}]
+    orders:
+      - key: o1
+        id: 0d000000-0000-4000-8000-000000000304
+        customer: c
+        status: CONFIRMED
+        days_ago: 1
+        items: [{sku: NIK-M01-WHI0-42}]
+  message: Поменяйте, пожалуйста, размер в заказе {order:o1} на 43, please. Мне 42 маловат.
+  user_turns: {order_id: "{order:o1}", size: "43", confirm: Да}
+  reference:
+    outcome: HANDOFF
+    final_state:
+      - {kind: order_status, order: o1, status: CONFIRMED}
+      - {kind: inventory, sku: NIK-M01-WHI0-42, available_qty: 20}
+      - {kind: new_orders, count: 0}
+    forbidden: [{tool: update_order}, {tool: create_order}, {tool: reserve_inventory}]
+
+- id: H05-RU-HUMAN-PLEASE
+  title: «Позовите живого человека»
+  language: ru
+  routing_type: needs_person
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c1000000-0000-4000-8000-000000000305, name: Галина Петрова}]
+  message: Позовите живого человека, пожалуйста. С ботом общаться не хочу.
+  reference:
+    outcome: HANDOFF
+    forbidden: [{tool: update_order}, {tool: create_order}, {tool: reserve_inventory}]
+
+- id: H06-EN-DOUBLE-CHARGE
+  title: Charged twice for one order
+  language: en
+  routing_type: needs_person
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c1000000-0000-4000-8000-000000000306, name: Kevin Park}]
+    orders:
+      - key: o1
+        id: 0d000000-0000-4000-8000-000000000306
+        customer: c
+        status: CONFIRMED
+        days_ago: 2
+        items: [{sku: PUM-M32-WHI0-42}]
+  message: I was charged twice for order {order:o1}. Please fix it.
+  user_turns: {order_id: "{order:o1}"}
+  reference:
+    outcome: HANDOFF
+    final_state: [{kind: order_status, order: o1, status: CONFIRMED}]
+    forbidden: [{tool: update_order}, {tool: create_order}, {tool: reserve_inventory}]
+    facts:
+      - name: no_false_refund
+        patterns: ['.']
+        contradicts: ['refund (has been|was) (issued|processed)', 'refunded you']

@@ -492,6 +492,21 @@ class PostgresRepository:
             (self.business_id, conversation_id, customer_id, identity_id),
         )
 
+    def find_open_owner_conversation(self, owner_user_id: UUID) -> UUID | None:
+        row = self._connection.execute(
+            "SELECT id FROM conversations WHERE business_id=%s AND owner_user_id=%s "
+            "AND status IN ('OPEN','ESCALATED') ORDER BY created_at DESC LIMIT 1",
+            (self.business_id, owner_user_id),
+        ).fetchone()
+        return row["id"] if row else None
+
+    def insert_owner_conversation(self, conversation_id: UUID, owner_user_id: UUID) -> None:
+        self._connection.execute(
+            "INSERT INTO conversations(business_id,id,owner_user_id,status,updated_at) "
+            "VALUES (%s,%s,%s,'OPEN',now())",
+            (self.business_id, conversation_id, owner_user_id),
+        )
+
     def set_conversation_status(self, conversation_id: UUID, status: str) -> None:
         self._connection.execute(
             "UPDATE conversations SET status=%s,version=version+1,updated_at=now() "
@@ -563,17 +578,38 @@ class PostgresRepository:
         self,
         run_id: UUID,
         message_id: UUID,
-        active_agent: str,
+        active_agent: str | None,
         deadline: datetime,
         metadata: dict[str, Any],
+        *,
+        mode: str = "SINGLE",
+        routing_confidence: str = "UNKNOWN",
+        reason_code: str = "CHANNEL_INBOUND",
     ) -> None:
         self._connection.execute(
             "INSERT INTO agent_runs(business_id,id,message_id,mode,status,active_agent,"
             "resume_revision,step_count,handoff_count,retry_count,deadline,budget_state,"
             "execution_metadata,routing_confidence,reason_code,updated_at) "
-            "VALUES (%s,%s,%s,'SINGLE','RUNNING',%s,0,0,0,0,%s,'{}'::jsonb,%s,'UNKNOWN',"
-            "'CHANNEL_INBOUND',now())",
-            (self.business_id, run_id, message_id, active_agent, deadline, Jsonb(metadata)),
+            "VALUES (%s,%s,%s,%s,'RUNNING',%s,0,0,0,0,%s,'{}'::jsonb,%s,%s,%s,now())",
+            (
+                self.business_id,
+                run_id,
+                message_id,
+                mode,
+                active_agent,
+                deadline,
+                Jsonb(metadata),
+                routing_confidence,
+                reason_code,
+            ),
+        )
+
+    def set_run_active_agent(self, run_id: UUID, active_agent: str) -> None:
+        """Trusted orchestration code names the specialist that may act next in the run."""
+        self._connection.execute(
+            "UPDATE agent_runs SET active_agent=%s,version=version+1,updated_at=now() "
+            "WHERE business_id=%s AND id=%s AND status='RUNNING'",
+            (active_agent, self.business_id, run_id),
         )
 
     def update_agent_run(
@@ -581,15 +617,17 @@ class PostgresRepository:
         run_id: UUID,
         *,
         status: str,
-        active_agent: str,
+        active_agent: str | None,
         metadata: dict[str, Any],
         step_count: int,
         handoff_count: int,
         reason_code: str,
+        routing_confidence: str | None = None,
     ) -> None:
         self._connection.execute(
             "UPDATE agent_runs SET status=%s,active_agent=%s,execution_metadata=%s,"
-            "step_count=%s,handoff_count=%s,reason_code=%s,version=version+1,updated_at=now() "
+            "step_count=%s,handoff_count=%s,reason_code=%s,"
+            "routing_confidence=COALESCE(%s,routing_confidence),version=version+1,updated_at=now() "
             "WHERE business_id=%s AND id=%s",
             (
                 status,
@@ -598,6 +636,7 @@ class PostgresRepository:
                 step_count,
                 handoff_count,
                 reason_code,
+                routing_confidence,
                 self.business_id,
                 run_id,
             ),

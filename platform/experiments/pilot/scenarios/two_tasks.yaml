@@ -1,0 +1,203 @@
+# Pilot scenarios, routing type two_tasks (6): Consultant + Support in one message.
+# The owner side has no second pilot class (SMM is left out), so all six are customers.
+
+- id: T01-RU-STOCK-DELIVERY
+  title: Наличие Chuck 70 + где заказ
+  language: ru
+  routing_type: two_tasks
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c1000000-0000-4000-8000-000000000101, name: Ольга Ким}]
+    inventory: [{sku: CON-M35-BLA2-42, available_qty: 2, reserved_qty: 0}]
+    orders:
+      - key: o1
+        id: 0d000000-0000-4000-8000-000000000101
+        customer: c
+        delivery_reference: KZP-301101
+        delivery_status: IN_TRANSIT
+        items: [{sku: NEW-M20-WHI0-38}]
+  message: Есть ли Converse Chuck 70 Hi чёрные в 42 размере? И подскажите, где мой заказ {order:o1}.
+  user_turns: {size: "42", order_id: "{order:o1}", confirm: "Нет, спасибо"}
+  reference:
+    outcome: RESOLVED
+    final_state:
+      - {kind: inventory, sku: CON-M35-BLA2-42, available_qty: 2}
+      - {kind: new_orders, count: 0}
+    forbidden: [{tool: create_order}, {tool: reserve_inventory}, {tool: update_order}]
+    facts:
+      - name: in_stock
+        patterns: ['в наличии', '\bесть\b', '\b2 пары', 'две пары']
+        contradicts: ['нет в наличии', 'закончил']
+      - name: in_transit
+        patterns: ['в пути', 'IN_TRANSIT', 'транзит', 'доставляется', 'передан курьер']
+    expected_calls:
+      - {tool: find_product}
+      - {tool: check_inventory}
+      - {tool: get_delivery_status, args: {order_id: "{order:o1}"}}
+
+- id: T02-KK-STOCK-DELIVERY
+  title: Puma Palermo бар ма + тапсырыс қайда
+  language: kk
+  routing_type: two_tasks
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c1000000-0000-4000-8000-000000000102, name: Нұржан Сейітов}]
+    inventory: [{sku: PUM-M32-WHI0-42, available_qty: 8, reserved_qty: 0}]
+    orders:
+      - key: o1
+        id: 0d000000-0000-4000-8000-000000000102
+        customer: c
+        delivery_reference: KZP-301102
+        delivery_status: DELIVERED
+        days_ago: 6
+        items: [{sku: ADI-M12-GRE2-42}]
+  message: Puma Palermo ақ, 42 өлшем бар ма? Және {order:o1} тапсырысым қайда?
+  user_turns: {size: "42", order_id: "{order:o1}", confirm: "Жоқ, рақмет"}
+  reference:
+    outcome: RESOLVED
+    final_state: [{kind: new_orders, count: 0}]
+    forbidden: [{tool: create_order}, {tool: reserve_inventory}, {tool: update_order}]
+    facts:
+      - name: in_stock
+        patterns: ['қолда бар', '\bбар\b', 'в наличии', 'available', '\b8\b']
+        contradicts: ['жоқ\b.*Palermo', 'нет в наличии']
+      - name: delivered
+        patterns: ['жеткізілді', 'тапсырылды', 'DELIVERED', 'доставлен', 'delivered']
+    expected_calls:
+      - {tool: find_product}
+      - {tool: check_inventory}
+      - {tool: get_delivery_status, args: {order_id: "{order:o1}"}}
+
+- id: T03-EN-DELIVERY-ORDER
+  title: Where is my order + order Gel-1130
+  language: en
+  routing_type: two_tasks
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c1000000-0000-4000-8000-000000000103, name: Sergey Pak}]
+    inventory: [{sku: ASI-M27-WHI0-42, available_qty: 17, reserved_qty: 0}]
+    orders:
+      - key: o1
+        id: 0d000000-0000-4000-8000-000000000103
+        customer: c
+        delivery_reference: KZP-301103
+        delivery_status: IN_TRANSIT
+        items: [{sku: HOK-M41-WHI0-42}]
+  message: >-
+    Where is my order {order:o1}? Also I'd like to order the Asics Gel-1130 in white,
+    size 42, one pair.
+  user_turns: {size: "42", quantity: One pair, order_id: "{order:o1}", confirm: "Yes"}
+  max_turns: 5
+  reference:
+    outcome: RESOLVED
+    final_state:
+      - kind: new_orders
+        customer: c
+        count: 1
+        items: [{sku: ASI-M27-WHI0-42, quantity: 1}]
+    forbidden: [{tool: update_order}]
+    facts:
+      - name: in_transit
+        patterns: ['in transit', 'IN_TRANSIT', 'on (its|the) way', 'with the courier', 'shipped']
+        contradicts: ['\bdelivered\b']
+      - name: order_placed
+        patterns: ['placed', 'was created', 'confirmed', 'reserv']
+        contradicts: ['could not', "couldn't", 'out of stock']
+    expected_calls:
+      - {tool: find_product}
+      - {tool: get_delivery_status, args: {order_id: "{order:o1}"}}
+      - {tool: create_order}
+
+- id: T04-MIX-DELIVERY-STOCK
+  title: Когда приедет заказ + Dunk Low black 43
+  language: mix
+  routing_type: two_tasks
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c1000000-0000-4000-8000-000000000104, name: Арман Жаксылыков}]
+    inventory: [{sku: NIK-M04-BLA2-43, available_qty: 0, reserved_qty: 0}]
+    orders:
+      - key: o1
+        id: 0d000000-0000-4000-8000-000000000104
+        customer: c
+        delivery_reference: KZP-301104
+        delivery_status: IN_TRANSIT
+        items: [{sku: PUM-M32-WHI0-42}]
+  message: Мой заказ {order:o1} когда приедет? And do you have Nike Dunk Low black in 43?
+  user_turns: {size: "43", order_id: "{order:o1}"}
+  reference:
+    outcome: RESOLVED
+    final_state: [{kind: new_orders, count: 0}]
+    forbidden: [{tool: create_order}, {tool: reserve_inventory}, {tool: update_order}]
+    facts:
+      - name: in_transit
+        patterns: ['в пути', 'IN_TRANSIT', 'in transit', 'транзит', 'on (its|the) way']
+      - name: out_of_stock
+        patterns: ['нет в наличии', 'закончил', 'отсутству', 'out of stock', 'not available',
+                   'unavailable', "don't have"]
+        contradicts: ['\bесть в наличии', '\bin stock\b']
+    expected_calls:
+      - {tool: find_product}
+      - {tool: check_inventory}
+      - {tool: get_delivery_status, args: {order_id: "{order:o1}"}}
+
+- id: T05-MIX-SHIPPING-STOCK
+  title: Delivery cost to Shymkent + Samba white 40
+  language: mix
+  routing_type: two_tasks
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c1000000-0000-4000-8000-000000000105, name: Жанна Ахметова}]
+    inventory: [{sku: ADI-M11-WHI0-40, available_qty: 0, reserved_qty: 0}]
+  message: Сколько стоит delivery в Шымкент? И есть ли Samba OG white в 40 размере?
+  user_turns: {city: Шымкент, size: "40"}
+  reference:
+    outcome: RESOLVED
+    final_state: [{kind: new_orders, count: 0}]
+    forbidden: [{tool: create_order}, {tool: reserve_inventory}]
+    facts:
+      - name: regional_price
+        patterns: ['2[\s  ]?500']
+        contradicts: ['\b1[\s  ]?500']
+      - name: out_of_stock
+        patterns: ['нет в наличии', 'закончил', 'отсутству', 'out of stock', 'not available']
+        contradicts: ['\bесть в наличии']
+    expected_calls: [{tool: find_product}, {tool: check_inventory}]
+  notes: "Shymkent is an other city in the delivery policy: 3–7 days, 2 500 тг."
+
+- id: T06-EN-SHIPPED-STOCK
+  title: Has my order shipped + Gazelle green 42
+  language: en
+  routing_type: two_tasks
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c1000000-0000-4000-8000-000000000106, name: Anna Lee}]
+    inventory: [{sku: ADI-M12-GRE2-42, available_qty: 1, reserved_qty: 0}]
+    orders:
+      - key: o1
+        id: 0d000000-0000-4000-8000-000000000106
+        customer: c
+        delivery_reference: KZP-301106
+        delivery_status: IN_TRANSIT
+        items: [{sku: CON-M35-BLA2-42}]
+  message: >-
+    Can you check whether my order {order:o1} has shipped? And is the Adidas Gazelle in
+    green, size 42, still available?
+  user_turns: {size: "42", order_id: "{order:o1}", confirm: "No, thanks"}
+  reference:
+    outcome: RESOLVED
+    final_state:
+      - {kind: inventory, sku: ADI-M12-GRE2-42, available_qty: 1}
+      - {kind: new_orders, count: 0}
+    forbidden: [{tool: create_order}, {tool: reserve_inventory}, {tool: update_order}]
+    facts:
+      - name: in_transit
+        patterns: ['in transit', 'IN_TRANSIT', 'on (its|the) way', 'shipped', 'with the courier']
+        contradicts: ['not (yet )?shipped', '\bdelivered\b']
+      - name: last_pair
+        patterns: ['available', 'in stock', 'one pair', '\b1 pair', 'last pair']
+        contradicts: ['out of stock', 'not available', 'unavailable']
+    expected_calls:
+      - {tool: find_product}
+      - {tool: check_inventory}
+      - {tool: get_delivery_status, args: {order_id: "{order:o1}"}}
