@@ -1214,6 +1214,14 @@ thead .table__head { border-top: 0; }
 .decision-context__header { display: grid; gap: var(--space-3); padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--border); }
 .decision-context__header p:not(.section-kicker) { margin-top: 2px; color: var(--foreground-muted); }
 .decision-context__header .section-kicker { font-family: var(--font-mono); }
+.conversation-workspace__actions, .conversation-clear-confirm { display: inline-flex; margin-left: auto; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.message__edited { color: var(--foreground-muted); font-size: var(--type-caption-size); font-style: italic; }
+.message__edit-btn { border: 0; background: transparent; color: var(--foreground-muted); font-size: var(--type-caption-size); cursor: pointer; padding: 2px 6px; border-radius: var(--radius-sm); }
+.message__edit-btn:hover { color: var(--foreground); background: var(--surface-muted); }
+.message__editor { display: grid; gap: var(--space-2); margin-top: var(--space-1); }
+.message__edit-input { width: 100%; min-height: 54px; padding: var(--space-2); border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface); color: var(--foreground); font: inherit; resize: vertical; }
+.message__edit-check { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--foreground-muted); font-size: var(--type-caption-size); cursor: pointer; }
+.message__edit-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .workspace-metadata { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-6); margin: 0; }
 .workspace-metadata div { display: grid; gap: 2px; }
 .workspace-metadata dt { color: var(--foreground-muted); font-size: var(--type-caption-size); }

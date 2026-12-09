@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { NextResponse } from "next/server";
 import { ApiError, createApiClient } from "@/services/api/client";
 import { readApi, writeApi } from "@/services/api/reads";
 import { oidcEnvironment, safeReturnTo } from "./configuration";
@@ -31,9 +32,9 @@ export const serverAuthAdapter: AuthAdapter = {
   async logout() { const store = await cookies(); sessions.take(store.get(sessionCookie)?.value); store.delete(sessionCookie); },
 };
 
-export async function authenticatedReadApi() {
+export async function authenticatedSessionApi() {
   const session = await currentServerSession();
-  if (!session) redirect("/login?state=session-expired");
+  if (!session) return null;
   const env = oidcEnvironment();
   return readApi(createApiClient({ baseUrl: env.backendUrl, businessId: env.businessId, getAccessToken: async () => session.accessToken }));
 }
@@ -43,4 +44,33 @@ export async function authenticatedWriteApi() {
   if (!session) redirect("/login?state=session-expired");
   const env = oidcEnvironment();
   return writeApi(createApiClient({ baseUrl: env.backendUrl, businessId: env.businessId, getAccessToken: async () => session.accessToken }));
+}
+
+export async function authenticatedReadApi() {
+  const api = await authenticatedSessionApi();
+  if (!api) redirect("/login?state=session-expired");
+  return api;
+}
+
+export async function bffJson(
+  run: (api: ReturnType<typeof readApi>) => Promise<NextResponse | unknown>,
+) {
+  try {
+    const api = await authenticatedSessionApi();
+    if (!api) {
+      return NextResponse.json({ code: "UNAUTHENTICATED" }, { status: 401, headers: { "Cache-Control": "no-store" } });
+    }
+    const result = await run(api);
+    return result instanceof NextResponse
+      ? result
+      : NextResponse.json(result, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return NextResponse.json(
+        { code: error.kind, message: error.message, requestId: error.requestId },
+        { status: error.status || 503, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+    return NextResponse.json({ code: "DEPENDENCY_UNAVAILABLE" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  }
 }

@@ -1,17 +1,66 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { Button, Card, CardContent, CardHeader, CardTitle, Input, Select, StateNotice, Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui";
-import { BusinessFactList } from "@/features/business";
+import { intlLocale } from "@/i18n/locales";
+import {
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  Input,
+  Select,
+  StateNotice,
+  StatusBadge,
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui";
+import { BusinessFactList, EntityToolbar } from "@/features/business";
 import { ApiError } from "@/services/api/client";
-import type { AnalyticsRead, CustomerRead, InventoryRead, OrderRead, ProductsRead } from "./adapters";
+import type { ProductState } from "@/types/states";
+import type {
+  AnalyticsRead,
+  CustomerRead,
+  CustomersRead,
+  InventoryRead,
+  OrderRead,
+  OrdersRead,
+  ProductsRead,
+} from "./adapters";
+import { CreateOrderForm } from "./CreateOrderForm";
 import { RealActualCharts } from "./RealActualCharts";
+import { conversationState } from "./conversationState";
 
 export { RealConversationsScreen } from "./RealConversationsScreen";
 
 /** Which live screen is shown; picks its translated title ("Analytics" is titled Reports). */
-export type ReadScreen = "Products" | "Inventory" | "Customer" | "Order" | "Analytics" | "Inbox";
+export type ReadScreen = "Products" | "Inventory" | "Customer" | "Customers" | "Order" | "Orders" | "Analytics" | "Inbox";
+
+const channelLabels = { WHATSAPP: "WhatsApp", TELEGRAM: "Telegram", INSTAGRAM: "Instagram", WEB: "Web Chat" } as const;
+const orderStateMap: Record<"CREATED" | "CONFIRMED" | "NEEDS_ATTENTION", ProductState> = {
+  CONFIRMED: "confirmed",
+  CREATED: "pending",
+  NEEDS_ATTENTION: "waiting-human",
+};
+
+function shortDate(value: string, locale: string): string {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return value;
+  return date.toLocaleString(locale, {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Asia/Almaty",
+  });
+}
 
 export function RealReadFrame({ title, children }: { readonly title: ReadScreen; readonly children: ReactNode }) {
   const t = useTranslations("integration");
@@ -56,9 +105,250 @@ export function RealInventoryScreen({ model }: { readonly model: InventoryRead }
   </RealReadFrame>;
 }
 
+export function RealCustomersScreen({ model }: { readonly model: CustomersRead }) {
+  const t = useTranslations("integration");
+  const common = useTranslations("common");
+  const locale = intlLocale(useLocale());
+  return (
+    <RealReadFrame title="Customers">
+      <section className="card list-card" aria-label={t("customers.listLabel")}>
+        <EntityToolbar
+          action="/customers"
+          query={model.query}
+          searchLabel={t("customers.searchLabel")}
+          searchPlaceholder={t("customers.searchPlaceholder")}
+          status="all"
+          statusLabel={t("customers.filterLabel")}
+          options={[{ value: "all", label: t("customers.all") }]}
+        />
+        {model.items.length ? (
+          <Table scrollLabel={t("titles.Customers")} className="responsive-table">
+            <TableCaption className="sr-only">{t("customers.caption")}</TableCaption>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t("titles.Customer")}</TableHead>
+                <TableHead>{t("customers.contactChannel")}</TableHead>
+                <TableHead className="col-secondary">{t("customers.activity")}</TableHead>
+                <TableHead className="col-secondary">{t("customers.updated")}</TableHead>
+                <TableHead>
+                  <span className="sr-only">{common("open")}</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {model.items.map((customer) => (
+                <TableRow key={customer.id}>
+                  <TableCell data-label={t("titles.Customer")}>
+                    <Link className="row-link" href={`/customers/${customer.id}`}>
+                      {customer.display_name ?? t("titles.Customer")}
+                    </Link>
+                    <span className="table-cell-note">{customer.id}</span>
+                  </TableCell>
+                  <TableCell data-label={t("customers.contactChannel")}>
+                    {customer.channel ? channelLabels[customer.channel] : t("customers.direct")}
+                    {customer.external_user_id ? <span className="table-cell-note">{customer.external_user_id}</span> : null}
+                  </TableCell>
+                  <TableCell data-label={t("customers.activity")} className="col-secondary">
+                    {t("customers.activitySummary", { conversations: customer.conversation_count, orders: customer.order_count })}
+                  </TableCell>
+                  <TableCell data-label={t("customers.updated")} className="col-secondary">
+                    {shortDate(customer.updated_at, locale)}
+                  </TableCell>
+                  <TableCell data-label="">
+                    <Link className="context-link" href={`/customers/${customer.id}`}>
+                      {common("view")}
+                    </Link>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        ) : (
+          <EmptyState
+            title={t("customers.emptyTitle")}
+            description={model.query ? t("customers.emptySearch") : t("customers.emptyDefault")}
+          />
+        )}
+      </section>
+    </RealReadFrame>
+  );
+}
+
 export function RealCustomerScreen({ model }: { readonly model: CustomerRead }) {
   const t = useTranslations("integration");
-  return <RealReadFrame title="Customer"><Card><CardHeader><CardTitle>{model.customer.display_name ?? t("customer.noName")}</CardTitle></CardHeader><CardContent><BusinessFactList facts={[{ label: t("columns.customerId"), value: model.customer.id }, { label: t("customer.recordVersion"), value: String(model.customer.version) }]} /><p className="muted-copy">{t("customer.notHereYet")}</p><Link className="context-link" href="/customers">{t("customer.back")}</Link></CardContent></Card></RealReadFrame>;
+  const locale = intlLocale(useLocale());
+  const conversations = model.customer.conversations ?? [];
+  const orders = model.customer.orders ?? [];
+  const channelText = model.customer.channel ? channelLabels[model.customer.channel] : t("customer.notLinked");
+  return (
+    <RealReadFrame title="Customer">
+      <div className="detail-layout">
+        <div className="detail-layout__main">
+          <Card>
+            <CardHeader>
+              <CardTitle>{model.customer.display_name ?? t("customer.noName")}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <BusinessFactList
+                facts={[
+                  { label: t("columns.customerId"), value: model.customer.id },
+                  { label: t("customer.channel"), value: channelText },
+                  { label: t("customer.contact"), value: model.customer.external_user_id ?? t("customer.notProvided") },
+                  { label: t("customer.recordVersion"), value: String(model.customer.version) },
+                ]}
+              />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("customer.conversationsTitle", { count: String(conversations.length) })}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {conversations.length ? (
+                <ul className="record-links">
+                  {conversations.map((conv) => (
+                    <li key={conv.id}>
+                      <Link href={`/conversations/${conv.id}`}>
+                        <span className="record-links__row">
+                          <strong>{conv.channel ? channelLabels[conv.channel] : t("customer.channel")}</strong>
+                          <span>
+                            <StatusBadge state={conversationState(conv)} /> {conv.last_at ? shortDate(conv.last_at, locale) : shortDate(conv.updated_at, locale)}
+                          </span>
+                        </span>
+                        <span>{conv.last_message ?? t("inbox.noMessages")}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="muted-copy">{t("customer.noConversations")}</p>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("customer.ordersTitle", { count: String(orders.length) })}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {orders.length ? (
+                <ul className="record-links">
+                  {orders.map((ord) => (
+                    <li key={ord.id}>
+                      <Link href={`/orders/${ord.id}`}>
+                        <span className="record-links__row">
+                          <strong>
+                            {ord.total_amount} {ord.currency}
+                          </strong>
+                          <span>
+                            <StatusBadge state={orderStateMap[ord.status]} /> {shortDate(ord.created_at, locale)}
+                          </span>
+                        </span>
+                        <span>{ord.item_summary || ord.id}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="muted-copy">{t("customer.noOrders")}</p>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        <aside className="detail-layout__side">
+          <CreateOrderForm customerId={model.customer.id} products={model.customer.products ?? []} />
+          <Link className="context-link" href="/customers">{t("customer.back")}</Link>
+        </aside>
+      </div>
+    </RealReadFrame>
+  );
+}
+
+export function RealOrdersScreen({ model }: { readonly model: OrdersRead }) {
+  const t = useTranslations("integration");
+  const locale = intlLocale(useLocale());
+  const orderFilterOptions = [
+    { value: "all", label: t("orders.filters.all") },
+    { value: "CONFIRMED", label: t("orders.filters.CONFIRMED") },
+    { value: "CREATED", label: t("orders.filters.CREATED") },
+    { value: "NEEDS_ATTENTION", label: t("orders.filters.NEEDS_ATTENTION") },
+  ] as const;
+  return (
+    <RealReadFrame title="Orders">
+      <section className="card list-card" aria-label={t("orders.listLabel")}>
+        <EntityToolbar
+          action="/orders"
+          query={model.query}
+          searchLabel={t("orders.searchLabel")}
+          searchPlaceholder={t("orders.searchPlaceholder")}
+          status={model.status}
+          statusLabel={t("orders.filterLabel")}
+          options={orderFilterOptions}
+        />
+        {model.items.length ? (
+          <Table scrollLabel={t("titles.Orders")} className="responsive-table">
+            <TableCaption className="sr-only">{t("orders.caption")}</TableCaption>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t("orders.order")}</TableHead>
+                <TableHead>{t("orders.customer")}</TableHead>
+                <TableHead className="col-secondary">{t("orders.channel")}</TableHead>
+                <TableHead className="col-secondary">{t("orders.items")}</TableHead>
+                <TableHead>{t("orders.total")}</TableHead>
+                <TableHead>{t("orders.orderStatus")}</TableHead>
+                <TableHead>{t("orders.stockReservation")}</TableHead>
+                <TableHead className="col-secondary">{t("orders.created")}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {model.items.map((order) => (
+                <TableRow key={order.id}>
+                  <TableCell data-label={t("orders.order")}>
+                    <Link className="row-link" href={`/orders/${order.id}`}>
+                      {order.id.slice(0, 8)}…
+                    </Link>
+                    <span className="table-cell-note">{order.id}</span>
+                  </TableCell>
+                  <TableCell data-label={t("orders.customer")}>
+                    <Link className="row-link" href={`/customers/${order.customer_id}`}>
+                      {order.customer_name ?? t("orders.customer")}
+                    </Link>
+                    {order.external_user_id ? <span className="table-cell-note">{order.external_user_id}</span> : null}
+                  </TableCell>
+                  <TableCell data-label={t("orders.channel")} className="col-secondary">
+                    {order.channel ? channelLabels[order.channel] : t("customers.direct")}
+                  </TableCell>
+                  <TableCell data-label={t("orders.items")} className="col-secondary">
+                    {order.item_summary || "—"}
+                  </TableCell>
+                  <TableCell data-label={t("orders.total")} className="cell-number">
+                    {order.total_amount} {order.currency}
+                  </TableCell>
+                  <TableCell data-label={t("orders.orderStatus")}>
+                    <StatusBadge state={orderStateMap[order.status]} />
+                  </TableCell>
+                  <TableCell data-label={t("orders.stockReservation")}>
+                    {order.reserved_quantity} / {order.total_quantity}
+                  </TableCell>
+                  <TableCell data-label={t("orders.created")} className="col-secondary">
+                    {shortDate(order.created_at, locale)}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        ) : (
+          <EmptyState
+            title={t("orders.emptyTitle")}
+            description={model.query || model.status !== "all" ? t("orders.emptySearch") : t("orders.emptyDefault")}
+          />
+        )}
+      </section>
+      <CreateOrderForm products={model.products} />
+    </RealReadFrame>
+  );
 }
 
 export function RealOrderScreen({ model }: { readonly model: OrderRead }) {

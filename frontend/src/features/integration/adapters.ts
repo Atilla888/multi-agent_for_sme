@@ -1,5 +1,16 @@
 import { ApiError } from "@/services/api/client";
-import type { ConversationDetailDto, ConversationSummaryDto, CustomerDto, InventoryDto, OrderDto, ProductDto, ProductPageDto, SalesDto } from "@/services/api/reads";
+import type {
+  ConversationDetailDto,
+  ConversationSummaryDto,
+  CustomerDto,
+  CustomerSummaryDto,
+  InventoryDto,
+  OrderDto,
+  OrderSummaryDto,
+  ProductDto,
+  ProductPageDto,
+  SalesDto,
+} from "@/services/api/reads";
 import { readApi } from "@/services/api/reads";
 import { uuidPattern } from "@/services/auth/configuration";
 
@@ -9,7 +20,9 @@ export function first(query: Query, key: string): string { const value = query[k
 function checkedId(id: string): string { if (!uuidPattern.test(id)) throw new ApiError("A valid resource reference is required.", 422, null); return id; }
 export interface ProductsRead { readonly mode: "REAL"; readonly query: string; readonly products: ProductPageDto; readonly selected: ProductDto | null; }
 export interface InventoryRead { readonly mode: "REAL"; readonly query: string; readonly products: readonly ProductDto[]; readonly items: readonly InventoryDto[]; }
+export interface CustomersRead { readonly mode: "REAL"; readonly query: string; readonly items: readonly CustomerSummaryDto[]; }
 export interface CustomerRead { readonly mode: "REAL"; readonly customer: CustomerDto; }
+export interface OrdersRead { readonly mode: "REAL"; readonly query: string; readonly status: string; readonly items: readonly OrderSummaryDto[]; readonly products: readonly ProductDto[]; }
 export interface OrderRead { readonly mode: "REAL"; readonly order: OrderDto; }
 export const channels = ["WHATSAPP", "INSTAGRAM", "TELEGRAM", "WEB"] as const;
 export type ConversationChannel = (typeof channels)[number];
@@ -38,7 +51,25 @@ export async function loadInventory(api: RealReadApi, query: Query): Promise<Inv
   return { mode: "REAL", query: q, products, items };
 }
 
+export async function loadCustomers(api: RealReadApi, query: Query): Promise<CustomersRead> {
+  const q = first(query, "q").trim();
+  const items = await api.customers(q || undefined);
+  return { mode: "REAL", query: q, items };
+}
+
 export async function loadCustomer(api: RealReadApi, id: string): Promise<CustomerRead> { return { mode: "REAL", customer: await api.customer(checkedId(id)) }; }
+
+export async function loadOrders(api: RealReadApi, query: Query): Promise<OrdersRead> {
+  const q = first(query, "q").trim();
+  const rawStatus = first(query, "status");
+  const status = ["CREATED", "CONFIRMED", "NEEDS_ATTENTION"].includes(rawStatus) ? rawStatus : "";
+  const params = new URLSearchParams();
+  if (q) params.set("q", q);
+  if (status) params.set("status", status);
+  const page = await api.orders(params);
+  return { mode: "REAL", query: q, status: status || "all", items: page.items, products: page.products };
+}
+
 export async function loadOrder(api: RealReadApi, id: string): Promise<OrderRead> { return { mode: "REAL", order: await api.order(checkedId(id)) }; }
 
 const isoDay = /^\d{4}-\d{2}-\d{2}$/;

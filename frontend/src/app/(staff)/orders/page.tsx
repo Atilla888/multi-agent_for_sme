@@ -1,2 +1,11 @@
 import { getOrdersFixtureScreen, OrdersScreen } from "@/features/orders";
-export default async function OrdersPage({ searchParams }: { readonly searchParams: Promise<Record<string, string | string[] | undefined>> }) { return <OrdersScreen model={getOrdersFixtureScreen(await searchParams)} />; }
+import { fixtureReview, OrdersReadPage } from "@/features/integration/serverScreens";
+
+export default async function OrdersPage({
+  searchParams,
+}: {
+  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const query = await searchParams;
+  return fixtureReview(query) ? <OrdersScreen model={getOrdersFixtureScreen(query)} /> : <OrdersReadPage query={query} />;
+}
