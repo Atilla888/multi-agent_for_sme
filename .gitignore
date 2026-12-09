@@ -68,3 +68,7 @@ ChromeProfile*/
 
 # Regenerable synthetic dataset CSVs (reproduced by generate_sneaker_dataset.py)
 data/sneaker_dataset/*.csv
+
+# Generated message dataset (reproduced by data/messages/generate_messages.py; stats.json and sample.jsonl are committed)
+data/messages/generated/
+!data/messages/sample.jsonl

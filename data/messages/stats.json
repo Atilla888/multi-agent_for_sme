@@ -1,0 +1,129 @@
+{
+  "generator": "messages-gen-1",
+  "seed": 2026,
+  "records": 10000,
+  "by_split": {
+    "train": 8800,
+    "val": 1200
+  },
+  "by_language": {
+    "ru": 3700,
+    "kk": 2562,
+    "mix": 2282,
+    "en": 1456
+  },
+  "by_language_split": {
+    "train/ru": 3265,
+    "train/kk": 2242,
+    "train/mix": 2016,
+    "train/en": 1277,
+    "val/ru": 435,
+    "val/kk": 320,
+    "val/mix": 266,
+    "val/en": 179
+  },
+  "by_sender_role": {
+    "customer": 7824,
+    "owner": 2176
+  },
+  "by_routing_class": {
+    "CONSULTANT": 4284,
+    "SUPPORT": 2575,
+    "HUMAN": 2119,
+    "ANALYTICS": 1849,
+    "SMM": 711,
+    "(none: out of scope)": 186
+  },
+  "by_routing_set": {
+    "CONSULTANT": 3192,
+    "SUPPORT": 1792,
+    "ANALYTICS": 1417,
+    "HUMAN": 1410,
+    "CONSULTANT+SUPPORT": 583,
+    "CONSULTANT+HUMAN": 509,
+    "ANALYTICS+SMM": 432,
+    "SMM": 279,
+    "SUPPORT+HUMAN": 200,
+    "(none)": 186
+  },
+  "by_intent": {
+    "product_availability": 1593,
+    "sales_report": 1296,
+    "place_order": 1273,
+    "order_status": 1121,
+    "delivery_status": 978,
+    "product_price": 783,
+    "draft_post": 711,
+    "return_request": 633,
+    "sales_forecast": 553,
+    "change_order": 532,
+    "delivery_info": 476,
+    "exchange_request": 448,
+    "size_advice": 423,
+    "complaint": 348,
+    "payment_question": 212,
+    "out_of_scope": 186,
+    "talk_to_human": 158
+  },
+  "by_language_class": {
+    "ru/CONSULTANT": 1609,
+    "kk/CONSULTANT": 1103,
+    "mix/CONSULTANT": 938,
+    "ru/SUPPORT": 935,
+    "ru/HUMAN": 818,
+    "ru/ANALYTICS": 666,
+    "kk/SUPPORT": 647,
+    "en/CONSULTANT": 634,
+    "mix/SUPPORT": 630,
+    "kk/HUMAN": 542,
+    "mix/HUMAN": 486,
+    "kk/ANALYTICS": 480,
+    "mix/ANALYTICS": 426,
+    "en/SUPPORT": 363,
+    "en/ANALYTICS": 277,
+    "ru/SMM": 277,
+    "en/HUMAN": 273,
+    "mix/SMM": 155,
+    "kk/SMM": 154,
+    "en/SMM": 125,
+    "ru/(none)": 57,
+    "kk/(none)": 53,
+    "mix/(none)": 49,
+    "en/(none)": 27
+  },
+  "two_task": 1724,
+  "entities": {
+    "PRODUCT": 5590,
+    "ORDER_ID": 3502,
+    "DATE": 2006,
+    "CITY": 1309,
+    "QTY": 1273
+  },
+  "records_with_entities": 9469,
+  "tool_calls": {
+    "find_product": 4916,
+    "check_inventory": 2866,
+    "get_sales_report": 1296,
+    "create_order": 1273,
+    "get_order": 1121,
+    "get_delivery_status": 978,
+    "draft_post": 711,
+    "forecast_sales": 553
+  },
+  "noise": {
+    "lowercase": 3486,
+    "typos": 3142,
+    "(clean)": 2123,
+    "greeting": 2036,
+    "kk_without_special_letters": 1732,
+    "no_final_punctuation": 1726,
+    "tail": 890
+  },
+  "needs_review": 4844,
+  "machine_translated": 0,
+  "templates_used": 310,
+  "templates_val_only": 44,
+  "mean_tokens": 10.3,
+  "records_with_contract_notes": 776,
+  "sha256": "4513df7fbaa36b15c6b3723c1148465bf80d802a049abf8ce9fa6a0cf8d94ce5"
+}

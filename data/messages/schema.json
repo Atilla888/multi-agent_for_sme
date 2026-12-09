@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/sme-platform/data/messages/schema.json",
+  "title": "Labelled customer/owner message",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "text", "language", "sender_role", "channel", "routing", "intents", "actions",
+               "two_task", "entities", "tokens", "ner_tags", "tool_calls", "knowledge_docs",
+               "context", "gold", "contract_notes", "template_ids", "noise", "source",
+               "machine_translated", "needs_review", "split"],
+  "properties": {
+    "id": {"type": "string", "pattern": "^[a-z]+-[0-9]+-[0-9]{6}$"},
+    "text": {"type": "string", "minLength": 1, "maxLength": 1000},
+    "language": {"enum": ["ru", "kk", "en", "mix"]},
+    "sender_role": {"enum": ["customer", "owner"]},
+    "channel": {"enum": ["WHATSAPP", "TELEGRAM", "INSTAGRAM", "WEB"]},
+    "routing": {
+      "type": "array", "uniqueItems": true, "maxItems": 2,
+      "items": {"enum": ["CONSULTANT", "SUPPORT", "HUMAN", "ANALYTICS", "SMM"]}
+    },
+    "intents": {
+      "type": "array", "minItems": 1, "maxItems": 2,
+      "items": {"enum": ["product_availability", "product_price", "place_order", "size_advice",
+                         "payment_question", "order_status", "delivery_status", "delivery_info",
+                         "return_request", "exchange_request", "complaint", "change_order",
+                         "talk_to_human", "sales_report", "sales_forecast", "draft_post",
+                         "out_of_scope"]}
+    },
+    "actions": {
+      "type": "array", "minItems": 1, "maxItems": 2,
+      "items": {"enum": ["tool_calls", "answer_from_knowledge", "handoff", "out_of_scope"]}
+    },
+    "two_task": {"type": "boolean"},
+    "entities": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["type", "start", "end", "text"],
+        "properties": {
+          "type": {"enum": ["PRODUCT", "QTY", "ORDER_ID", "CITY", "DATE"]},
+          "start": {"type": "integer", "minimum": 0},
+          "end": {"type": "integer", "minimum": 1},
+          "text": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "tokens": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+    "ner_tags": {
+      "type": "array", "minItems": 1,
+      "items": {"type": "string", "pattern": "^(O|[BI]-(PRODUCT|QTY|ORDER_ID|CITY|DATE))$"}
+    },
+    "tool_calls": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["name", "arguments"],
+        "properties": {
+          "name": {"enum": ["find_product", "check_inventory", "find_customer", "get_order",
+                            "create_order", "update_order", "reserve_inventory",
+                            "get_delivery_status", "get_sales_report", "forecast_sales",
+                            "draft_post"]},
+          "arguments": {"type": "object"}
+        }
+      }
+    },
+    "knowledge_docs": {
+      "type": "array", "uniqueItems": true,
+      "items": {"enum": ["care_faq.txt", "delivery.txt", "payment.txt",
+                         "return_exchange_policy.txt", "size_guide.txt"]}
+    },
+    "context": {
+      "type": "object", "additionalProperties": false,
+      "required": ["business_id", "reference_time", "customer_id"],
+      "properties": {
+        "business_id": {"type": "string", "format": "uuid"},
+        "reference_time": {"type": "string", "format": "date-time"},
+        "customer_id": {"type": ["string", "null"], "format": "uuid"}
+      }
+    },
+    "gold": {"type": "object"},
+    "contract_notes": {"type": "array", "items": {"type": "string"}},
+    "template_ids": {"type": "array", "minItems": 1, "maxItems": 2, "items": {"type": "string"}},
+    "noise": {"type": "array", "items": {"enum": ["typos", "kk_without_special_letters", "lowercase",
+                                                  "no_final_punctuation", "greeting", "tail"]}},
+    "source": {"type": "string"},
+    "machine_translated": {"type": "boolean"},
+    "needs_review": {"type": "boolean"},
+    "split": {"enum": ["train", "val"]}
+  }
+}
