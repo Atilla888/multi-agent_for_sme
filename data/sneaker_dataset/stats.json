@@ -1,0 +1,12 @@
+{
+  "business_id": "e24e4dc7-1629-5f51-9c55-3253fb216595",
+  "models": 42,
+  "skus": 1089,
+  "customers": 43964,
+  "orders": 56389,
+  "order_items": 67961,
+  "pairs": 67961,
+  "revenue_kzt": 4002018350.0,
+  "returns": 4372,
+  "sold_out_skus": 191
+}

@@ -65,3 +65,6 @@ ChromeProfile*/
 *.out
 *.synctex.gz
 *.toc
+
+# Regenerable synthetic dataset CSVs (reproduced by generate_sneaker_dataset.py)
+data/sneaker_dataset/*.csv
