@@ -1,5 +1,6 @@
-import { ForecastsScreen, getForecastFixtureScreen } from "@/features/forecasts";
+import { redirect } from "next/navigation";
 
-export default async function ForecastsPage({ searchParams }: { readonly searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  return <ForecastsScreen model={getForecastFixtureScreen(await searchParams)} />;
+/** Sales forecasting was dropped from the product; old links land on the sales dashboard. */
+export default function ForecastsPage(): never {
+  redirect("/analytics");
 }

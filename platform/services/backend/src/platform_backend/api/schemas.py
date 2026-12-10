@@ -66,6 +66,7 @@ class InventoryPageDto(ReadDto):
 class OrderItemDto(ReadDto):
     id: UUID
     product_id: UUID
+    product_name: str | None = None
     quantity: str
     reserved_quantity: str
     unit_price: str
@@ -75,6 +76,7 @@ class OrderItemDto(ReadDto):
 class OrderDto(ReadDto):
     id: UUID
     customer_id: UUID
+    customer_name: str | None = None
     status: OrderStatus
     currency: str
     version: int

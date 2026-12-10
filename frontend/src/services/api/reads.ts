@@ -28,8 +28,10 @@ export interface CustomerSummaryDto {
   created_at: string;
   updated_at: string;
 }
-export interface OrderItemDto { id: string; product_id: string; quantity: string; reserved_quantity: string; unit_price: string; version: number; }
-export interface OrderDto { id: string; customer_id: string; status: "CREATED" | "CONFIRMED" | "NEEDS_ATTENTION"; currency: string; version: number; created_at: string; delivery_reference: string | null; items: OrderItemDto[]; }
+/** One order line. `product_name` is filled by GET /orders/{id}; older responses leave it null. */
+export interface OrderItemDto { id: string; product_id: string; product_name: string | null; quantity: string; reserved_quantity: string; unit_price: string; version: number; }
+/** An order. `customer_name` is filled by GET /orders/{id}; older responses leave it null. */
+export interface OrderDto { id: string; customer_id: string; customer_name: string | null; status: "CREATED" | "CONFIRMED" | "NEEDS_ATTENTION"; currency: string; version: number; created_at: string; delivery_reference: string | null; items: OrderItemDto[]; }
 export interface OrderSummaryDto {
   id: string;
   customer_id: string;
@@ -52,6 +54,8 @@ export interface ConversationSummaryDto { id: string; customer_id: string; custo
 export interface ConversationMessageDto { id: string; direction: "INBOUND" | "OUTBOUND"; body: string; status: string; created_at: string; edited?: boolean; }
 export interface ConversationRunDto { id: string; status: "RUNNING" | "WAITING_HUMAN" | "SUCCEEDED" | "FAILED"; active_agent: "Sales" | "Support" | "Analytics" | null; outcome: string | null; handoff_count: number; created_at: string; }
 export interface ConversationDetailDto { conversation: ConversationSummaryDto; messages: ConversationMessageDto[]; runs: ConversationRunDto[]; }
+/** GET /analytics/breakdown: confirmed orders in [start, end), their revenue and the best-selling models by revenue. */
+export interface SalesBreakdownDto { orders: number; value: string; average_check: string | null; top_models: { name: string; units: string; value: string }[]; }
 export interface SalesDto { series: { period: string; currency: string; value: string }[]; target_definition: "CONFIRMED_ORDER_UNITS" | "CONFIRMED_ORDER_VALUE"; included_statuses: ["CONFIRMED"]; event_timestamp: "orders.created_at"; cutoff: string; as_of: string; granularity: "DAY" | "WEEK" | "MONTH"; currency_scope: "PER_CURRENCY"; product_id: string | null; }
 
 function invalid(): never { throw new ApiError("Invalid backend read response.", 502, null); }
@@ -150,7 +154,16 @@ export function parseOrders(value: unknown): OrderPageDto {
 }
 export function parseOrder(value: unknown): OrderDto {
   const v = object(value);
-  return { id: uuid(v.id), customer_id: uuid(v.customer_id), status: literal(v.status, ["CREATED", "CONFIRMED", "NEEDS_ATTENTION"]), currency: currency(v.currency), version: number(v.version), created_at: date(v.created_at), delivery_reference: nullable(v.delivery_reference), items: list(v.items, 1000).map(item => { const line = object(item); return { id: uuid(line.id), product_id: uuid(line.product_id), quantity: decimal(line.quantity), reserved_quantity: decimal(line.reserved_quantity), unit_price: decimal(line.unit_price), version: number(line.version) }; }) };
+  return { id: uuid(v.id), customer_id: uuid(v.customer_id), customer_name: optional(v.customer_name, string), status: literal(v.status, ["CREATED", "CONFIRMED", "NEEDS_ATTENTION"]), currency: currency(v.currency), version: number(v.version), created_at: date(v.created_at), delivery_reference: nullable(v.delivery_reference), items: list(v.items, 1000).map(item => { const line = object(item); return { id: uuid(line.id), product_id: uuid(line.product_id), product_name: optional(line.product_name, string), quantity: decimal(line.quantity), reserved_quantity: decimal(line.reserved_quantity), unit_price: decimal(line.unit_price), version: number(line.version) }; }) };
+}
+export function parseSalesBreakdown(value: unknown): SalesBreakdownDto {
+  const v = object(value);
+  return {
+    orders: typeof v.orders === "number" && Number.isSafeInteger(v.orders) && v.orders >= 0 ? v.orders : invalid(),
+    value: decimal(v.value),
+    average_check: v.average_check === null || v.average_check === undefined ? null : decimal(v.average_check),
+    top_models: list(v.top_models, 50).map((item) => { const model = object(item); return { name: string(model.name), units: decimal(model.units), value: decimal(model.value) }; }),
+  };
 }
 export function parseSales(value: unknown): SalesDto {
   const v = object(value);
@@ -182,6 +195,113 @@ export function parseConversationDetail(value: unknown): ConversationDetailDto {
   };
 }
 
+// ---- Owner onboarding: what the assistant knows (see docs/STORE_DATA_API.md) ----
+
+export type ImportKind = "catalog" | "sales";
+export const importKinds: readonly ImportKind[] = ["catalog", "sales"];
+/** A row problem or a file error, as the backend reports it: a code plus parameters, never a sentence. */
+export interface CodedProblemDto { code: string; params: Record<string, string>; }
+export interface ImportFieldDto { key: string; required: boolean; }
+export interface ImportColumnDto { index: number; header: string; field: string | null; samples: string[]; }
+export interface ImportPreviewRowDto { line: number; values: Record<string, string>; problem: CodedProblemDto | null; }
+export interface ImportPreviewDto {
+  kind: ImportKind; file_name: string; rows_total: number; fields: ImportFieldDto[]; columns: ImportColumnDto[];
+  missing_required: string[]; preview: ImportPreviewRowDto[]; problems_total: number;
+}
+export interface ImportSkippedDto { line: number; code: string; params: Record<string, string>; }
+export interface ImportResultDto { kind: ImportKind; rows: number; imported: number; created: number; updated: number; skipped: ImportSkippedDto[]; skipped_total: number; }
+export interface ImportHistoryDto { kind: ImportKind; file_name: string | null; rows: number; imported: number; at: string; }
+export interface AssistantKnowledgeDto { products: number; in_stock: number; stock_updated_at: string | null; sales: number; rules: number; last_sale_at: string | null; }
+export interface ShopRuleDto { id: string; question: string; answer: string; updated_at: string | null; }
+/** Field name → column index, as confirmed by the owner. */
+export type ImportMapping = Record<string, number>;
+
+function text(value: unknown, max = 20_000): string { return typeof value === "string" && value.length <= max ? value : invalid(); }
+function cellText(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  return typeof value === "string" ? value.slice(0, 2000) : "";
+}
+function params(value: unknown): Record<string, string> {
+  if (value === null || value === undefined) return {};
+  return Object.fromEntries(Object.entries(object(value)).map(([key, item]) => [key, cellText(item)]));
+}
+function problemCode(value: unknown): string { const result = string(value); return /^[A-Z][A-Z0-9_]{0,63}$/.test(result) ? result : invalid(); }
+function fieldKey(value: unknown): string { const result = string(value); return /^[a-z][a-z0-9_]{0,40}$/.test(result) ? result : invalid(); }
+function ruleId(value: unknown): string { const id = typeof value === "number" && Number.isSafeInteger(value) ? String(value) : string(value); return /^[A-Za-z0-9_-]{1,100}$/.test(id) ? id : invalid(); }
+function importKind(value: unknown): ImportKind {
+  // Older uploads were recorded per file type; products and stock are both the catalog now.
+  if (value === "products" || value === "inventory") return "catalog";
+  return literal(value, importKinds);
+}
+
+export function parseCodedProblem(value: unknown): CodedProblemDto | null {
+  if (value === null || value === undefined) return null;
+  const v = object(value);
+  return { code: problemCode(v.code), params: params(v.params) };
+}
+export function parseImportPreview(value: unknown): ImportPreviewDto {
+  const v = object(value);
+  return {
+    kind: literal(v.kind, importKinds),
+    file_name: typeof v.file_name === "string" ? v.file_name.slice(0, 300) : "",
+    rows_total: count(v.rows_total),
+    fields: list(v.fields, 40).map(item => { const f = object(item); return { key: fieldKey(f.key), required: f.required === true }; }),
+    columns: list(v.columns, 500).map(item => {
+      const c = object(item);
+      return { index: count(c.index), header: cellText(c.header).slice(0, 300), field: c.field === null || c.field === undefined ? null : fieldKey(c.field), samples: list(c.samples ?? [], 50).map(cellText) };
+    }),
+    missing_required: list(v.missing_required ?? [], 40).map(fieldKey),
+    preview: list(v.preview ?? [], 50).map(item => {
+      const r = object(item);
+      return { line: count(r.line), values: params(r.values), problem: parseCodedProblem(r.problem) };
+    }),
+    problems_total: v.problems_total === undefined ? 0 : count(v.problems_total),
+  };
+}
+export function parseImportResult(value: unknown): ImportResultDto {
+  const v = object(value);
+  return {
+    kind: literal(v.kind, importKinds), rows: count(v.rows), imported: count(v.imported),
+    created: v.created === undefined ? 0 : count(v.created), updated: v.updated === undefined ? 0 : count(v.updated),
+    skipped: list(v.skipped ?? [], 1000).map(item => { const s = object(item); return { line: count(s.line), code: problemCode(s.code), params: params(s.params) }; }),
+    skipped_total: v.skipped_total === undefined ? 0 : count(v.skipped_total),
+  };
+}
+/** Upload history; an entry this screen cannot read is left out rather than failing the page. */
+export function parseImportHistory(value: unknown): ImportHistoryDto[] {
+  return list(object(value).items, 200).flatMap(item => {
+    try {
+      const v = object(item);
+      const rows = count(v.rows);
+      return [{ kind: importKind(v.kind), file_name: typeof v.file_name === "string" && v.file_name ? v.file_name.slice(0, 300) : null, rows, imported: v.imported === undefined ? rows : count(v.imported), at: date(v.at) }];
+    } catch { return []; }
+  });
+}
+export function parseAssistantKnowledge(value: unknown): AssistantKnowledgeDto {
+  const v = object(value);
+  return {
+    products: count(v.products), in_stock: count(v.in_stock ?? 0), stock_updated_at: optional(v.stock_updated_at, date),
+    sales: count(v.sales ?? 0), rules: count(v.rules ?? 0), last_sale_at: optional(v.last_sale_at, date),
+  };
+}
+export function parseShopRule(value: unknown): ShopRuleDto {
+  const v = object(value);
+  return { id: ruleId(v.id), question: text(v.question, 1000), answer: text(v.answer), updated_at: optional(v.updated_at, date) };
+}
+export function parseShopRules(value: unknown): ShopRuleDto[] { return list(object(value).items, 500).map(parseShopRule); }
+export function parseExtractedText(value: unknown): string { return text(object(value).text, 200_000); }
+
+/** Header value for the original file name (the backend decodes it). */
+export function encodeFileName(name: string): string { return encodeURIComponent(name.slice(0, 255)); }
+
+/** Tables can be large (up to 25 MB) and rules are indexed synchronously, so allow much longer than reads. */
+const uploadTimeoutMs = 120_000;
+
+function upload(file: ArrayBuffer, fileName: string): RequestInit {
+  return { method: "POST", headers: { "Content-Type": "application/octet-stream", "X-Filename": encodeFileName(fileName) }, body: file, signal: AbortSignal.timeout(uploadTimeoutMs) };
+}
+
 export function readApi(client: ApiClient) {
   return {
     me: async () => parsePrincipal(await client.request("/me")),
@@ -189,13 +309,14 @@ export function readApi(client: ApiClient) {
     products: async (query: URLSearchParams) => parseProducts(await client.request(`/products?${query}`)),
     product: async (id: string) => parseProduct(await client.request(`/products/${encodeURIComponent(id)}`)),
     inventory: async (ids: readonly string[]) => parseInventory(await client.request(`/inventory?${new URLSearchParams(ids.map(id => ["product_id", id]))}`)),
-    customers: async (q?: string) => parseCustomers(await client.request(q ? `/customers?${new URLSearchParams({ q })}` : "/customers")),
+    customers: async (q?: string, query?: URLSearchParams) => { const params = new URLSearchParams(query); if (q) params.set("q", q); const search = params.toString(); return parseCustomers(await client.request(search ? `/customers?${search}` : "/customers")); },
     customer: async (id: string) => parseCustomer(await client.request(`/customers/${encodeURIComponent(id)}`)),
     orders: async (query?: URLSearchParams) => parseOrders(await client.request(query && query.toString() ? `/orders?${query}` : "/orders")),
     order: async (id: string) => parseOrder(await client.request(`/orders/${encodeURIComponent(id)}`)),
     createOrder: async (payload: { customer_id: string; items: { product_id: string; quantity: string }[]; reserve_inventory: boolean }) =>
       parseOrder(await client.request("/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) })),
     sales: async (query: URLSearchParams) => parseSales(await client.request(`/analytics/sales?${query}`)),
+    salesBreakdown: async (query: URLSearchParams) => parseSalesBreakdown(await client.request(`/analytics/breakdown?${query}`)),
     conversations: async (status?: string) => parseConversations(await client.request(status ? `/conversations?${new URLSearchParams({ status })}` : "/conversations")),
     conversation: async (id: string) => parseConversationDetail(await client.request(`/conversations/${encodeURIComponent(id)}`)),
     replyConversation: async (id: string, body: string) =>
@@ -210,6 +331,21 @@ export function readApi(client: ApiClient) {
       ),
     clearConversationMessages: async (id: string) =>
       await client.request<{ cleared: boolean }>(`/conversations/${encodeURIComponent(id)}/messages`, { method: "DELETE" }),
+    // Owner onboarding ("What your assistant knows"). The backend rejects non-owners with 403.
+    assistantKnowledge: async () => parseAssistantKnowledge(await client.request("/assistant/knowledge")),
+    imports: async () => parseImportHistory(await client.request("/imports")),
+    previewImport: async (kind: ImportKind, file: ArrayBuffer, fileName: string) =>
+      parseImportPreview(await client.request(`/imports/${encodeURIComponent(kind)}/preview`, upload(file, fileName))),
+    /** Partial import: good rows are saved, skipped rows are reported. Without a mapping the backend detects columns itself. */
+    runImport: async (kind: ImportKind, file: ArrayBuffer, fileName: string, mapping?: ImportMapping) =>
+      parseImportResult(await client.request(`/imports/${encodeURIComponent(kind)}${mapping ? `?${new URLSearchParams({ mapping: JSON.stringify(mapping) })}` : ""}`, upload(file, fileName))),
+    rules: async () => parseShopRules(await client.request("/rules")),
+    createRule: async (question: string, answer: string) =>
+      parseShopRule(await client.request("/rules", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question, answer }), signal: AbortSignal.timeout(uploadTimeoutMs) })),
+    updateRule: async (id: string, question: string, answer: string) =>
+      parseShopRule(await client.request(`/rules/${encodeURIComponent(id)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question, answer }), signal: AbortSignal.timeout(uploadTimeoutMs) })),
+    deleteRule: async (id: string) => { await client.request<unknown>(`/rules/${encodeURIComponent(id)}`, { method: "DELETE" }); return { deleted: true as const }; },
+    extractRuleText: async (file: ArrayBuffer, fileName: string) => parseExtractedText(await client.request("/rules/extract", upload(file, fileName))),
   };
 }
 

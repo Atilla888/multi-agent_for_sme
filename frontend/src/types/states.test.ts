@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { demoOrderDetail } from "@/features/orders/fixtures/demoOrders";
-import { currentForecastCapability } from "@/features/forecasts/fixtures/demoForecasts";
 import { demoIntegrations } from "@/features/administration/fixtures/demoAdministration";
 import { statePresentation, type ProductState } from "./states";
 
@@ -26,8 +25,7 @@ describe("product-state wording", () => {
     expect(statePresentation["target-only"].guidance).toMatch(/not available yet/i);
   });
 
-  it("keeps forecasts in the not-ready state", () => {
-    expect(currentForecastCapability.status).toBe("MODEL_NOT_READY");
+  it("names a feature that is not ready without promising a result", () => {
     expect(statePresentation["model-not-ready"].label).toBe("Not ready yet");
   });
 

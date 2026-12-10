@@ -68,3 +68,5 @@ ChromeProfile*/
 
 # Regenerable synthetic dataset CSVs (reproduced by generate_sneaker_dataset.py)
 data/sneaker_dataset/*.csv
+# Owner upload files built from the sneaker dataset (reproduced by data/store_upload/build_upload_files.py)
+data/store_upload/sneaker_shop/

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { useLocale, useTranslations } from "next-intl";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { initials } from "@/components/layout/sessionDisplay";
-import { Avatar, Button, ChannelBadge, ChannelIcon, ContextHelper, EmptyState, StateNotice, StatusBadge, Textarea, channelNames } from "@/components/ui";
+import { Avatar, Button, ChannelBadge, ChannelIcon, EmptyState, StateNotice, StatusBadge, Textarea, channelNames } from "@/components/ui";
 import { avatarHue } from "@/components/ui/Avatar";
 import { intlLocale } from "@/i18n/locales";
 import type { ConversationMessageDto, ConversationSummaryDto } from "@/services/api/reads";
@@ -38,13 +38,14 @@ function when(value: string | null, locale: string): string {
 
 type InboxTranslator = ReturnType<typeof useTranslations<"integration">>;
 
-function agentName(t: InboxTranslator, agent: ConversationSummaryDto["active_agent"]): string {
-  return agent ? t("inbox.agent", { agent }) : t("inbox.assistant");
+/** Who answers: always "Assistant" for the shop owner; internal agent roles stay behind the scenes. */
+function agentName(t: InboxTranslator): string {
+  return t("inbox.assistant");
 }
 
 function handler(t: InboxTranslator, item: Pick<ConversationSummaryDto, "active_agent" | "status">): string {
   if (item.status === "ESCALATED") return t("inbox.humanOperator");
-  return item.active_agent ? t("inbox.agent", { agent: item.active_agent }) : t("inbox.waiting");
+  return item.active_agent ? t("inbox.assistant") : t("inbox.waiting");
 }
 
 function deliveryState(t: InboxTranslator, status: string): string {
@@ -121,7 +122,7 @@ export function RealConversationsScreen({ model }: { readonly model: Conversatio
   const [liveModel, setLiveModel] = useState<ConversationsRead>(model);
   const [replyBody, setReplyBody] = useState("");
   const [sending, setSending] = useState(false);
-  const [liveConnected, setLiveConnected] = useState(false);
+  const [liveLost, setLiveLost] = useState(false);
   const [sendNotice, setSendNotice] = useState<{ state: ProductState; title: string; description: string } | null>(null);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState("");
@@ -183,13 +184,13 @@ export function RealConversationsScreen({ model }: { readonly model: Conversatio
     let source: EventSource | null = null;
     if (typeof EventSource !== "undefined") {
       source = new EventSource("/api/conversations/stream");
-      source.addEventListener("connected", () => setLiveConnected(true));
+      source.addEventListener("connected", () => setLiveLost(false));
       source.addEventListener("conversation_updated", () => triggerRefresh());
       source.onopen = () => {
-        setLiveConnected(true);
+        setLiveLost(false);
         triggerRefresh();
       };
-      source.onerror = () => setLiveConnected(false);
+      source.onerror = () => setLiveLost(true);
     }
 
     const onVisibility = () => {
@@ -248,7 +249,7 @@ export function RealConversationsScreen({ model }: { readonly model: Conversatio
       setReplyBody("");
       if (created.status === "FAILED") {
         const channelName = selected.conversation.channel ? channelNames[selected.conversation.channel] : t("inbox.connectedChannel");
-        setSendNotice({ state: "message-delivery-failed", title: t("inbox.notice.deliveryFailed", { channel: channelName }), description: t("inbox.notice.deliveryFailedDescription", { channel: channelName }) });
+        setSendNotice({ state: "message-delivery-failed", title: t("inbox.notice.deliveryFailed", { channel: channelName }), description: t("inbox.notice.deliveryFailedDescription") });
       }
       await refreshConversations();
     } catch {
@@ -334,7 +335,7 @@ export function RealConversationsScreen({ model }: { readonly model: Conversatio
             <span className="conversation-row__preview">{item.last_message ?? t("inbox.noMessages")}</span>
             <span className="conversation-row__meta"><ChannelBadge channel={item.channel} fallback={t("inbox.channel")} /><span className="conversation-row__handler">{handler(t, item)}</span><StatusBadge state={conversationState(item)} /></span>
           </Link></li>;
-        })}</ul></nav> : <EmptyState title={t("inbox.empty")} description={t("inbox.emptyDescription")} />}
+        })}</ul></nav> : <EmptyState title={t("inbox.empty")} description={t("inbox.emptyDescription")} action={<Link className="context-link" href="/integrations">{t("inbox.connectChannel")}</Link>} />}
       </aside>
       {selected ? <>
         <section className="conversation-workspace" aria-labelledby="conversation-title">
@@ -351,7 +352,7 @@ export function RealConversationsScreen({ model }: { readonly model: Conversatio
           </header>
           <div ref={threadRef} className="message-thread" aria-label={t("inbox.messages")}>
             {selected.messages.length
-              ? selected.messages.map((message) => <TimelineEntry key={message.id} message={message} customer={customerName(selected.conversation)} agent={agentName(t, selected.conversation.active_agent)} edit={editControls(message)} />)
+              ? selected.messages.map((message) => <TimelineEntry key={message.id} message={message} customer={customerName(selected.conversation)} agent={agentName(t)} edit={editControls(message)} />)
               : <EmptyState title={t("inbox.emptyThread")} description={t("inbox.emptyThreadDescription")} />}
           </div>
           {sendNotice ? <StateNotice state={sendNotice.state} title={sendNotice.title} description={sendNotice.description} /> : null}
@@ -359,8 +360,8 @@ export function RealConversationsScreen({ model }: { readonly model: Conversatio
             <Textarea id="conversation-message" label={t("inbox.composer.label")} value={replyBody} onChange={(event) => setReplyBody(event.target.value)} placeholder={t("inbox.composer.placeholder")} rows={2} maxLength={2000} disabled={sending} />
             <Button type="submit" loading={sending} loadingLabel={t("inbox.composer.sending")} disabled={sending || !replyBody.trim()}>{t("inbox.composer.send")}</Button>
             <p className="muted-copy">
-              {t("inbox.composer.sentVia", { channel: selected.conversation.channel ? channelNames[selected.conversation.channel] : t("inbox.connectedChannel") })}{" "}
-              {liveConnected ? t("inbox.composer.liveOn") : t("inbox.composer.liveReconnecting")}
+              {t("inbox.composer.sentVia", { channel: selected.conversation.channel ? channelNames[selected.conversation.channel] : t("inbox.connectedChannel") })}
+              {liveLost ? <> {t("inbox.composer.liveReconnecting")}</> : null}
             </p>
           </form>
         </section>
@@ -378,11 +379,10 @@ export function RealConversationsScreen({ model }: { readonly model: Conversatio
           <section className="details-panel__group">
             <h3>{t("inbox.runs")}</h3>
             {selected.runs.length ? <ul className="run-list">{selected.runs.slice(0, 5).map((run) => <li key={run.id} className="run-list__row">
-              <span className="details-grid__inline"><Avatar variant="agent" accessibleName={agentName(t, run.active_agent)} initials="" />{agentName(t, run.active_agent)}</span>
+              <span className="details-grid__inline"><Avatar variant="agent" accessibleName={agentName(t)} initials="" />{agentName(t)}</span>
               <span className="run-list__meta"><StatusBadge state={conversationState({ status: "OPEN", run_status: run.status, outcome: run.outcome })} /><time>{when(run.created_at, locale)}</time>{run.handoff_count ? <span>{t("inbox.handedOverOnce")}</span> : null}</span>
             </li>)}</ul> : <p className="muted-copy">{t("inbox.noRuns")}</p>}
           </section>
-          <ContextHelper>{t("inbox.helper")}</ContextHelper>
         </aside>
       </> : <section className="conversation-workspace"><EmptyState title={t("inbox.select")} description={t("inbox.selectDescription")} /></section>}
     </div>

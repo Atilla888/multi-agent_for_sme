@@ -42,7 +42,7 @@ export function oidcEnvironment(): OidcEnvironment {
 }
 
 export function safeReturnTo(value: string | null): string {
-  const supported = /^\/(overview|conversations|escalations|customers|orders|products|inventory|documents|analytics|forecasts|integrations|settings|audit|agent-runs)(\/|\?|$)/;
+  const supported = /^\/(overview|conversations|escalations|customers|orders|products|inventory|documents|analytics|integrations|settings|audit|agent-runs)(\/|\?|$)/;
   return value && supported.test(value) && !value.includes("\\") && !/[\r\n]/.test(value)
     ? value : "/overview";
 }

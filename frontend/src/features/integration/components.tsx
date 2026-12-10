@@ -2,7 +2,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { intlLocale } from "@/i18n/locales";
+import type { AppLocale } from "@/i18n/locales";
+import { formatCount, formatMoney } from "@/features/analytics/format";
 import {
   Button,
   Card,
@@ -11,9 +12,9 @@ import {
   CardTitle,
   EmptyState,
   Input,
-  Select,
   StateNotice,
   StatusBadge,
+  StatusIcon,
   Table,
   TableBody,
   TableCaption,
@@ -24,9 +25,8 @@ import {
 } from "@/components/ui";
 import { BusinessFactList, EntityToolbar } from "@/features/business";
 import { ApiError } from "@/services/api/client";
-import type { ProductState } from "@/types/states";
+import { statePresentation, type ProductState } from "@/types/states";
 import type {
-  AnalyticsRead,
   CustomerRead,
   CustomersRead,
   InventoryRead,
@@ -35,31 +35,44 @@ import type {
   ProductsRead,
 } from "./adapters";
 import { CreateOrderForm } from "./CreateOrderForm";
-import { RealActualCharts } from "./RealActualCharts";
 import { conversationState } from "./conversationState";
+import { formatDay, formatDayTime, formatShortDayTime } from "./format";
 
 export { RealConversationsScreen } from "./RealConversationsScreen";
 
 /** Which live screen is shown; picks its translated title ("Analytics" is titled Reports). */
-export type ReadScreen = "Products" | "Inventory" | "Customer" | "Customers" | "Order" | "Orders" | "Analytics" | "Inbox";
+export type ReadScreen = "Products" | "Inventory" | "Customer" | "Customers" | "Order" | "Orders" | "Analytics" | "Inbox" | "Documents";
 
 const channelLabels = { WHATSAPP: "WhatsApp", TELEGRAM: "Telegram", INSTAGRAM: "Instagram", WEB: "Web Chat" } as const;
-const orderStateMap: Record<"CREATED" | "CONFIRMED" | "NEEDS_ATTENTION", ProductState> = {
+type OrderStatus = "CREATED" | "CONFIRMED" | "NEEDS_ATTENTION";
+const orderStateMap: Record<OrderStatus, ProductState> = {
   CONFIRMED: "confirmed",
   CREATED: "pending",
   NEEDS_ATTENTION: "waiting-human",
 };
 
-function shortDate(value: string, locale: string): string {
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return value;
-  return date.toLocaleString(locale, {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Asia/Almaty",
-  });
+/** The order's status as a coloured mark with the same word the status filter uses. */
+function OrderStatusMark({ status }: { readonly status: OrderStatus }) {
+  const t = useTranslations("integration");
+  const state = orderStateMap[status];
+  return <span className={`status-badge status-badge--${statePresentation[state].tone}`}><span className="status-badge__marker" aria-hidden="true"><StatusIcon state={state} /></span><span>{t(`orders.filters.${status}`)}</span></span>;
+}
+
+/** Previous / next page links for a server-paged list; nothing when everything fits on one page. */
+function PageLinks({ action, params, page, hasMore }: { readonly action: string; readonly params: Record<string, string>; readonly page: number; readonly hasMore: boolean }) {
+  const t = useTranslations("integration");
+  const common = useTranslations("common");
+  if (page <= 1 && !hasMore) return null;
+  const href = (target: number) => {
+    const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value));
+    if (target > 1) query.set("page", String(target));
+    const search = query.toString();
+    return search ? `${action}?${search}` : action;
+  };
+  return <footer className="list-card__footer"><span>{t("pageOf", { page: String(page) })}</span><nav className="list-card__pager" aria-label={common("pagination.label")}>
+    {page > 1 ? <Link className="button button--secondary" href={href(page - 1)}>{common("pagination.previous")}</Link> : null}
+    {hasMore ? <Link className="button button--secondary" href={href(page + 1)}>{common("pagination.next")}</Link> : null}
+  </nav></footer>;
 }
 
 export function RealReadFrame({ title, children }: { readonly title: ReadScreen; readonly children: ReactNode }) {
@@ -75,8 +88,9 @@ export function ReadError({ title, error }: { readonly title: ReadScreen; readon
 function ReadErrorNotice({ title, error }: { readonly title: ReadScreen; readonly error: ApiError }) {
   const t = useTranslations("integration");
   const state = error.kind === "unauthenticated" ? "permission-denied" : error.kind === "validation-error" ? "known-failure" : error.kind === "not-found" ? "permission-denied" : error.kind;
-  const heading = error.status === 401 ? t("error.sessionEnded") : error.status === 403 ? t("error.noAccess") : error.status === 404 ? t("error.notAvailable") : error.status === 409 ? t("error.changed") : error.status === 422 ? t("error.invalid") : t("error.unavailable");
-  return <RealReadFrame title={title}><StateNotice state={state} title={heading} description={t("error.description")} />{error.requestId ? <p className="muted-copy">{t("error.reference", { id: error.requestId })}</p> : null}</RealReadFrame>;
+  const missing = error.status === 404 || error.status === 422;
+  const heading = error.status === 401 ? t("error.sessionEnded") : error.status === 403 ? t("error.noAccess") : missing ? t("error.notFound") : error.status === 409 ? t("error.changed") : t("error.unavailable");
+  return <RealReadFrame title={title}><StateNotice state={state} title={heading} description={missing ? t("error.notFoundDescription") : t("error.retryDescription")} />{error.requestId ? <p className="muted-copy">{t("error.reference", { id: error.requestId })}</p> : null}</RealReadFrame>;
 }
 
 function Search({ action, query }: { readonly action: string; readonly query: string }) {
@@ -84,31 +98,47 @@ function Search({ action, query }: { readonly action: string; readonly query: st
   return <form className="integration-read-search" action={action} method="get"><Input id="real-read-query" label={t("search.label")} name="q" defaultValue={query} required maxLength={120} placeholder={t("search.placeholder")} /><Button type="submit">{t("search.submit")}</Button></form>;
 }
 
+/** "20" in stock, or a muted "Out of stock" when nothing is left. */
+function StockCount({ value }: { readonly value: string }) {
+  const t = useTranslations("integration");
+  const locale = useLocale() as AppLocale;
+  const amount = Number(value);
+  return amount > 0 ? <>{formatCount(locale, amount)}</> : <span className="muted-copy">{t("inventory.outOfStock")}</span>;
+}
+
 export function RealProductsScreen({ model }: { readonly model: ProductsRead }) {
   const t = useTranslations("integration");
   const common = useTranslations("common");
+  const locale = useLocale() as AppLocale;
+  const price = (value: string, currency: string) => formatMoney(locale, Number(value), currency);
   const selected = model.selected;
+  const stock = model.stock ?? null;
   const cursor = model.products.next_id && model.products.next_name ? new URLSearchParams({ q: model.query, after_id: model.products.next_id, after_name: model.products.next_name }) : null;
+  const stockFact = stock ? [{ label: t("columns.inStock"), value: Number(stock.available_quantity) > 0 ? t("products.pairs", { count: formatCount(locale, Number(stock.available_quantity)) }) : t("inventory.outOfStock") }] : [];
   return <RealReadFrame title="Products"><Search action="/products" query={model.query} />
-    {!model.products.items.length ? <StateNotice state="valid-empty" title={model.query ? t("products.noMatch") : t("products.start")} description={model.query ? t("products.noMatchDescription") : t("products.startDescription")} /> : <Table scrollLabel={t("titles.Products")} className="responsive-table"><TableCaption className="sr-only">{t("products.caption")}</TableCaption><TableHeader><TableRow><TableHead>{t("columns.product")}</TableHead><TableHead>{t("columns.sku")}</TableHead><TableHead>{t("columns.price")}</TableHead><TableHead>{t("columns.status")}</TableHead><TableHead><span className="sr-only">{common("open")}</span></TableHead></TableRow></TableHeader><TableBody>{model.products.items.map(product => <TableRow key={product.id}><TableCell data-label={t("columns.product")}><strong>{product.name}</strong></TableCell><TableCell data-label={t("columns.sku")} className="cell-id">{product.sku}</TableCell><TableCell data-label={t("columns.price")} className="cell-number">{product.unit_price} {product.currency}</TableCell><TableCell data-label={t("columns.status")}>{product.active ? t("products.active") : t("products.inactive")}<span className="table-cell-note">{t("version", { version: String(product.version) })}</span></TableCell><TableCell data-label=""><Link className="context-link" href={`/products?${new URLSearchParams({ q: model.query, product: product.id })}`}>{common("view")}</Link></TableCell></TableRow>)}</TableBody></Table>}
+    {selected ? <Card><CardHeader><CardTitle><span id="product">{selected.name}</span></CardTitle></CardHeader><CardContent><BusinessFactList facts={[{ label: t("columns.price"), value: price(selected.unit_price, selected.currency) }, ...stockFact]} /><div className="related-actions"><Link className="context-link" href={`/inventory?product=${selected.id}`}>{t("products.checkStock")}</Link>{model.query ? <Link className="context-link" href={`/products?${new URLSearchParams({ q: model.query })}`}>{t("products.close")}</Link> : null}</div></CardContent></Card> : null}
+    {!model.products.items.length ? (selected ? null : <StateNotice state="valid-empty" title={model.query ? t("products.noMatch") : t("products.start")} description={model.query ? t("products.noMatchDescription") : t("products.startDescription")} />) : <Table scrollLabel={t("titles.Products")} className="responsive-table"><TableCaption className="sr-only">{t("products.caption")}</TableCaption><TableHeader><TableRow><TableHead>{t("columns.product")}</TableHead><TableHead>{t("columns.price")}</TableHead><TableHead>{t("columns.status")}</TableHead><TableHead><span className="sr-only">{common("open")}</span></TableHead></TableRow></TableHeader><TableBody>{model.products.items.map(product => <TableRow key={product.id}><TableCell data-label={t("columns.product")}><strong>{product.name}</strong></TableCell><TableCell data-label={t("columns.price")} className="cell-number">{price(product.unit_price, product.currency)}</TableCell><TableCell data-label={t("columns.status")}>{product.active ? t("products.active") : t("products.inactive")}</TableCell><TableCell data-label=""><Link className="context-link" href={`/products?${new URLSearchParams({ q: model.query, product: product.id })}#product`}>{common("view")}</Link></TableCell></TableRow>)}</TableBody></Table>}
     {cursor ? <Link className="context-link" href={`/products?${cursor}`}>{common("pagination.next")}</Link> : null}
-    {selected ? <Card><CardHeader><CardTitle>{selected.name}</CardTitle></CardHeader><CardContent><BusinessFactList facts={[{ label: t("columns.productId"), value: selected.id }, { label: t("columns.sku"), value: selected.sku }, { label: t("columns.price"), value: `${selected.unit_price} ${selected.currency}` }, { label: t("catalogVersion"), value: String(selected.version) }]} /><Link className="context-link" href={`/inventory?product=${selected.id}`}>{t("products.checkStock")}</Link></CardContent></Card> : null}
   </RealReadFrame>;
 }
 
 export function RealInventoryScreen({ model }: { readonly model: InventoryRead }) {
   const t = useTranslations("integration");
   const common = useTranslations("common");
+  const locale = useLocale() as AppLocale;
+  const count = (value: string) => formatCount(locale, Number(value));
+  const next = model.next ? new URLSearchParams({ q: model.query, after_id: model.next.id, after_name: model.next.name }) : null;
   return <RealReadFrame title="Inventory"><Search action="/inventory" query={model.query} />
-    {!model.items.length ? <StateNotice state="valid-empty" title={model.query ? t("products.noMatch") : t("inventory.start")} description={t("inventory.description")} /> : <Table scrollLabel={t("titles.Inventory")} className="responsive-table"><TableCaption className="sr-only">{t("inventory.caption")}</TableCaption><TableHeader><TableRow><TableHead>{t("columns.product")}</TableHead><TableHead>{t("columns.inStock")}</TableHead><TableHead>{t("columns.reserved")}</TableHead><TableHead>{t("inventory.lastRecorded")}</TableHead><TableHead><span className="sr-only">{common("open")}</span></TableHead></TableRow></TableHeader><TableBody>{model.items.map(item => <TableRow key={item.id}><TableCell data-label={t("columns.product")}><strong>{model.products.find(product => product.id === item.product_id)?.name}</strong><span className="table-cell-note cell-id">{item.product_id}</span></TableCell><TableCell data-label={t("columns.inStock")} className="quantity-cell">{item.available_quantity}</TableCell><TableCell data-label={t("columns.reserved")} className="cell-number">{item.reserved_quantity}</TableCell><TableCell data-label={t("inventory.lastRecorded")}>{item.observed_at}<span className="table-cell-note">{t("version", { version: String(item.version) })}</span></TableCell><TableCell data-label=""><Link className="context-link" href={`/products?product=${item.product_id}`}>{t("inventory.openProduct")}</Link></TableCell></TableRow>)}</TableBody></Table>}
-    <p className="rule-note">{t("inventory.rule")}</p>
+    {!model.items.length ? <StateNotice state="valid-empty" title={model.query ? t("products.noMatch") : t("inventory.start")} description={model.query ? t("products.noMatchDescription") : t("inventory.startDescription")} /> : <><Table scrollLabel={t("titles.Inventory")} className="responsive-table"><TableCaption className="sr-only">{t("inventory.caption")}</TableCaption><TableHeader><TableRow><TableHead>{t("columns.product")}</TableHead><TableHead>{t("columns.inStock")}</TableHead><TableHead>{t("columns.reserved")}</TableHead><TableHead>{t("inventory.lastRecorded")}</TableHead><TableHead><span className="sr-only">{common("open")}</span></TableHead></TableRow></TableHeader><TableBody>{model.items.map(item => <TableRow key={item.id}><TableCell data-label={t("columns.product")}><strong>{model.products.find(product => product.id === item.product_id)?.name}</strong></TableCell><TableCell data-label={t("columns.inStock")} className="quantity-cell"><StockCount value={item.available_quantity} /></TableCell><TableCell data-label={t("columns.reserved")} className="cell-number">{count(item.reserved_quantity)}</TableCell><TableCell data-label={t("inventory.lastRecorded")}>{formatDayTime(locale, item.observed_at)}</TableCell><TableCell data-label=""><Link className="context-link" href={`/products?product=${item.product_id}#product`}>{t("inventory.openProduct")}</Link></TableCell></TableRow>)}</TableBody></Table>
+      {next ? <Link className="context-link" href={`/inventory?${next}`}>{t("inventory.more")}</Link> : null}
+      <p className="rule-note">{t("inventory.rule")}</p></>}
   </RealReadFrame>;
 }
 
 export function RealCustomersScreen({ model }: { readonly model: CustomersRead }) {
   const t = useTranslations("integration");
   const common = useTranslations("common");
-  const locale = intlLocale(useLocale());
+  const locale = useLocale() as AppLocale;
   return (
     <RealReadFrame title="Customers">
       <section className="card list-card" aria-label={t("customers.listLabel")}>
@@ -127,8 +157,8 @@ export function RealCustomersScreen({ model }: { readonly model: CustomersRead }
             <TableHeader>
               <TableRow>
                 <TableHead>{t("titles.Customer")}</TableHead>
-                <TableHead>{t("customers.contactChannel")}</TableHead>
-                <TableHead className="col-secondary">{t("customers.activity")}</TableHead>
+                <TableHead>{t("customers.orders")}</TableHead>
+                <TableHead className="col-secondary">{t("customers.contactChannel")}</TableHead>
                 <TableHead className="col-secondary">{t("customers.updated")}</TableHead>
                 <TableHead>
                   <span className="sr-only">{common("open")}</span>
@@ -140,19 +170,18 @@ export function RealCustomersScreen({ model }: { readonly model: CustomersRead }
                 <TableRow key={customer.id}>
                   <TableCell data-label={t("titles.Customer")}>
                     <Link className="row-link" href={`/customers/${customer.id}`}>
-                      {customer.display_name ?? t("titles.Customer")}
+                      {customer.display_name ?? t("customer.noName")}
                     </Link>
-                    <span className="table-cell-note">{customer.id}</span>
                   </TableCell>
-                  <TableCell data-label={t("customers.contactChannel")}>
-                    {customer.channel ? channelLabels[customer.channel] : t("customers.direct")}
-                    {customer.external_user_id ? <span className="table-cell-note">{customer.external_user_id}</span> : null}
+                  <TableCell data-label={t("customers.orders")}>
+                    {t("customers.orderCount", { count: customer.order_count })}
+                    {customer.conversation_count ? <span className="table-cell-note">{t("customers.conversationCount", { count: customer.conversation_count })}</span> : null}
                   </TableCell>
-                  <TableCell data-label={t("customers.activity")} className="col-secondary">
-                    {t("customers.activitySummary", { conversations: customer.conversation_count, orders: customer.order_count })}
+                  <TableCell data-label={t("customers.contactChannel")} className="col-secondary">
+                    {customer.channel ? channelLabels[customer.channel] : "—"}
                   </TableCell>
                   <TableCell data-label={t("customers.updated")} className="col-secondary">
-                    {shortDate(customer.updated_at, locale)}
+                    {formatDay(locale, customer.updated_at)}
                   </TableCell>
                   <TableCell data-label="">
                     <Link className="context-link" href={`/customers/${customer.id}`}>
@@ -169,6 +198,7 @@ export function RealCustomersScreen({ model }: { readonly model: CustomersRead }
             description={model.query ? t("customers.emptySearch") : t("customers.emptyDefault")}
           />
         )}
+        <PageLinks action="/customers" params={{ q: model.query }} page={model.page ?? 1} hasMore={model.hasMore ?? false} />
       </section>
     </RealReadFrame>
   );
@@ -176,10 +206,14 @@ export function RealCustomersScreen({ model }: { readonly model: CustomersRead }
 
 export function RealCustomerScreen({ model }: { readonly model: CustomerRead }) {
   const t = useTranslations("integration");
-  const locale = intlLocale(useLocale());
+  const locale = useLocale() as AppLocale;
   const conversations = model.customer.conversations ?? [];
   const orders = model.customer.orders ?? [];
-  const channelText = model.customer.channel ? channelLabels[model.customer.channel] : t("customer.notLinked");
+  // Only rows that say something: no "Not provided" / "Not linked" placeholders.
+  const facts = [
+    ...(model.customer.channel ? [{ label: t("customer.channel"), value: channelLabels[model.customer.channel] }] : []),
+    ...(model.customer.external_user_id ? [{ label: t("customer.contact"), value: model.customer.external_user_id }] : []),
+  ];
   return (
     <RealReadFrame title="Customer">
       <div className="detail-layout">
@@ -188,16 +222,7 @@ export function RealCustomerScreen({ model }: { readonly model: CustomerRead }) 
             <CardHeader>
               <CardTitle>{model.customer.display_name ?? t("customer.noName")}</CardTitle>
             </CardHeader>
-            <CardContent>
-              <BusinessFactList
-                facts={[
-                  { label: t("columns.customerId"), value: model.customer.id },
-                  { label: t("customer.channel"), value: channelText },
-                  { label: t("customer.contact"), value: model.customer.external_user_id ?? t("customer.notProvided") },
-                  { label: t("customer.recordVersion"), value: String(model.customer.version) },
-                ]}
-              />
-            </CardContent>
+            {facts.length ? <CardContent><BusinessFactList facts={facts} /></CardContent> : null}
           </Card>
 
           <Card>
@@ -213,7 +238,7 @@ export function RealCustomerScreen({ model }: { readonly model: CustomerRead }) 
                         <span className="record-links__row">
                           <strong>{conv.channel ? channelLabels[conv.channel] : t("customer.channel")}</strong>
                           <span>
-                            <StatusBadge state={conversationState(conv)} /> {conv.last_at ? shortDate(conv.last_at, locale) : shortDate(conv.updated_at, locale)}
+                            <StatusBadge state={conversationState(conv)} /> {formatShortDayTime(locale, conv.last_at ?? conv.updated_at)}
                           </span>
                         </span>
                         <span>{conv.last_message ?? t("inbox.noMessages")}</span>
@@ -238,14 +263,12 @@ export function RealCustomerScreen({ model }: { readonly model: CustomerRead }) 
                     <li key={ord.id}>
                       <Link href={`/orders/${ord.id}`}>
                         <span className="record-links__row">
-                          <strong>
-                            {ord.total_amount} {ord.currency}
-                          </strong>
+                          <strong>{formatMoney(locale, Number(ord.total_amount), ord.currency)}</strong>
                           <span>
-                            <StatusBadge state={orderStateMap[ord.status]} /> {shortDate(ord.created_at, locale)}
+                            <OrderStatusMark status={ord.status} /> {formatDay(locale, ord.created_at)}
                           </span>
                         </span>
-                        <span>{ord.item_summary || ord.id}</span>
+                        {ord.item_summary ? <span>{ord.item_summary}</span> : null}
                       </Link>
                     </li>
                   ))}
@@ -258,7 +281,7 @@ export function RealCustomerScreen({ model }: { readonly model: CustomerRead }) 
         </div>
 
         <aside className="detail-layout__side">
-          <CreateOrderForm customerId={model.customer.id} products={model.customer.products ?? []} />
+          <CreateOrderForm customerId={model.customer.id} />
           <Link className="context-link" href="/customers">{t("customer.back")}</Link>
         </aside>
       </div>
@@ -268,7 +291,7 @@ export function RealCustomerScreen({ model }: { readonly model: CustomerRead }) 
 
 export function RealOrdersScreen({ model }: { readonly model: OrdersRead }) {
   const t = useTranslations("integration");
-  const locale = intlLocale(useLocale());
+  const locale = useLocale() as AppLocale;
   const orderFilterOptions = [
     { value: "all", label: t("orders.filters.all") },
     { value: "CONFIRMED", label: t("orders.filters.CONFIRMED") },
@@ -292,48 +315,39 @@ export function RealOrdersScreen({ model }: { readonly model: OrdersRead }) {
             <TableCaption className="sr-only">{t("orders.caption")}</TableCaption>
             <TableHeader>
               <TableRow>
-                <TableHead>{t("orders.order")}</TableHead>
+                <TableHead>{t("orders.date")}</TableHead>
                 <TableHead>{t("orders.customer")}</TableHead>
-                <TableHead className="col-secondary">{t("orders.channel")}</TableHead>
                 <TableHead className="col-secondary">{t("orders.items")}</TableHead>
                 <TableHead>{t("orders.total")}</TableHead>
                 <TableHead>{t("orders.orderStatus")}</TableHead>
-                <TableHead>{t("orders.stockReservation")}</TableHead>
-                <TableHead className="col-secondary">{t("orders.created")}</TableHead>
+                <TableHead className="col-secondary">{t("orders.channel")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {model.items.map((order) => (
                 <TableRow key={order.id}>
-                  <TableCell data-label={t("orders.order")}>
+                  <TableCell data-label={t("orders.date")}>
                     <Link className="row-link" href={`/orders/${order.id}`}>
-                      {order.id.slice(0, 8)}…
+                      {formatDayTime(locale, order.created_at)}
                     </Link>
-                    <span className="table-cell-note">{order.id}</span>
+                    {order.delivery_reference ? <span className="table-cell-note">{t("orders.number", { number: order.delivery_reference })}</span> : null}
                   </TableCell>
                   <TableCell data-label={t("orders.customer")}>
                     <Link className="row-link" href={`/customers/${order.customer_id}`}>
-                      {order.customer_name ?? t("orders.customer")}
+                      {order.customer_name ?? t("customer.noName")}
                     </Link>
-                    {order.external_user_id ? <span className="table-cell-note">{order.external_user_id}</span> : null}
-                  </TableCell>
-                  <TableCell data-label={t("orders.channel")} className="col-secondary">
-                    {order.channel ? channelLabels[order.channel] : t("customers.direct")}
                   </TableCell>
                   <TableCell data-label={t("orders.items")} className="col-secondary">
                     {order.item_summary || "—"}
                   </TableCell>
                   <TableCell data-label={t("orders.total")} className="cell-number">
-                    {order.total_amount} {order.currency}
+                    {formatMoney(locale, Number(order.total_amount), order.currency)}
                   </TableCell>
                   <TableCell data-label={t("orders.orderStatus")}>
-                    <StatusBadge state={orderStateMap[order.status]} />
+                    <OrderStatusMark status={order.status} />
                   </TableCell>
-                  <TableCell data-label={t("orders.stockReservation")}>
-                    {order.reserved_quantity} / {order.total_quantity}
-                  </TableCell>
-                  <TableCell data-label={t("orders.created")} className="col-secondary">
-                    {shortDate(order.created_at, locale)}
+                  <TableCell data-label={t("orders.channel")} className="col-secondary">
+                    {order.channel ? channelLabels[order.channel] : t("customers.direct")}
                   </TableCell>
                 </TableRow>
               ))}
@@ -345,45 +359,33 @@ export function RealOrdersScreen({ model }: { readonly model: OrdersRead }) {
             description={model.query || model.status !== "all" ? t("orders.emptySearch") : t("orders.emptyDefault")}
           />
         )}
+        <PageLinks action="/orders" params={{ q: model.query, status: model.status === "all" ? "" : model.status }} page={model.page ?? 1} hasMore={model.hasMore ?? false} />
       </section>
-      <CreateOrderForm products={model.products} />
     </RealReadFrame>
   );
 }
 
 export function RealOrderScreen({ model }: { readonly model: OrderRead }) {
   const t = useTranslations("integration");
+  const locale = useLocale() as AppLocale;
   const order = model.order;
-  return <RealReadFrame title="Order"><StateNotice state="restricted" title={t("order.blocked")} description={t("order.blockedDescription")} /><Card><CardHeader><CardTitle>{t("order.title", { id: order.id })}</CardTitle></CardHeader><CardContent><BusinessFactList facts={[{ label: t("columns.status"), value: order.status }, { label: t("columns.customerId"), value: order.customer_id }, { label: t("order.created"), value: order.created_at, note: t("version", { version: String(order.version) }) }, { label: t("order.deliveryReference"), value: order.delivery_reference ?? t("order.noneYet"), note: t("order.referenceNote") }]} /></CardContent></Card><Table scrollLabel={t("order.items")} className="responsive-table"><TableCaption className="sr-only">{t("order.itemsCaption")}</TableCaption><TableHeader><TableRow><TableHead>{t("columns.productId")}</TableHead><TableHead>{t("order.ordered")}</TableHead><TableHead>{t("columns.reserved")}</TableHead><TableHead>{t("columns.price")}</TableHead></TableRow></TableHeader><TableBody>{order.items.map(item => <TableRow key={item.id}><TableCell data-label={t("columns.productId")} className="cell-id">{item.product_id}</TableCell><TableCell data-label={t("order.ordered")} className="cell-number">{item.quantity}</TableCell><TableCell data-label={t("columns.reserved")} className="cell-number">{item.reserved_quantity}</TableCell><TableCell data-label={t("columns.price")} className="cell-number">{item.unit_price} {order.currency}</TableCell></TableRow>)}</TableBody></Table><div className="related-actions"><Link className="context-link" href={`/customers/${order.customer_id}`}>{t("openCustomer")}</Link><Link className="context-link" href="/orders">{t("order.back")}</Link></div></RealReadFrame>;
-}
-
-const day = (date: Date) => date.toISOString().slice(0, 10);
-/** The report's end is exclusive; the date picker shows the last day that is included. */
-function lastIncludedDay(end: string): string { const instant = Date.parse(end); return Number.isNaN(instant) ? end.slice(0, 10) : day(new Date(instant - 1)); }
-
-/** One-click periods: they fill the same `from` / `to` days the pickers send. */
-export function periodPresets(now: Date = new Date()): readonly { readonly key: "last7" | "last30" | "last90" | "thisMonth" | "lastMonth"; readonly from: string; readonly to: string }[] {
-  const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-  const back = (days: number) => day(new Date(today.getTime() - days * 86_400_000));
-  const monthStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
-  const previousStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 1, 1));
-  return [
-    { key: "last7", from: back(6), to: day(today) },
-    { key: "last30", from: back(29), to: day(today) },
-    { key: "last90", from: back(89), to: day(today) },
-    { key: "thisMonth", from: day(monthStart), to: day(today) },
-    { key: "lastMonth", from: day(previousStart), to: day(new Date(monthStart.getTime() - 86_400_000)) },
-  ];
-}
-
-function PeriodPresets({ granularity, metric }: { readonly granularity: string; readonly metric: string }) {
-  const t = useTranslations("integration");
-  return <nav className="period-presets" aria-label={t("analytics.presets.label")}><span className="period-presets__label">{t("analytics.presets.label")}</span>{periodPresets().map((preset) => <Link key={preset.key} className="filter-chip" href={`/analytics?${new URLSearchParams({ from: preset.from, to: preset.to, granularity, metric })}`}>{t(`analytics.presets.${preset.key}`)}</Link>)}</nav>;
-}
-
-export function RealAnalyticsScreen({ model }: { readonly model: AnalyticsRead }) {
-  const t = useTranslations("integration");
-  const report = model.report;
-  const units = report.target_definition === "CONFIRMED_ORDER_UNITS";
-  return <RealReadFrame title="Analytics"><form className="integration-analytics-controls" action="/analytics" method="get"><PeriodPresets granularity={report.granularity} metric={report.target_definition} /><Input id="analytics-start" type="date" label={t("analytics.from")} name="from" defaultValue={model.start.slice(0, 10)} required /><Input id="analytics-end" type="date" label={t("analytics.to")} name="to" defaultValue={lastIncludedDay(model.end)} required /><Select id="real-granularity" label={t("analytics.groupBy")} name="granularity" defaultValue={report.granularity}><option value="DAY">{t("analytics.day")}</option><option value="WEEK">{t("analytics.week")}</option><option value="MONTH">{t("analytics.month")}</option></Select><Select id="real-metric" label={t("analytics.measure")} name="metric" defaultValue={report.target_definition}><option value="CONFIRMED_ORDER_UNITS">{t("analytics.unitsSold")}</option><option value="CONFIRMED_ORDER_VALUE">{t("analytics.orderValue")}</option></Select><Button type="submit">{t("analytics.update")}</Button></form>{report.series.length ? <RealActualCharts report={report} /> : null}<p className="rule-note">{t("analytics.rule", { metric: units ? "units" : "value", cutoff: report.cutoff, asOf: report.as_of })}</p>{report.series.length ? <Table scrollLabel={t("analytics.figures")} className="responsive-table"><TableCaption className="sr-only">{t("analytics.figuresCaption")}</TableCaption><TableHeader><TableRow><TableHead>{t("analytics.period")}</TableHead><TableHead>{t("analytics.currency")}</TableHead><TableHead>{t("analytics.value")}</TableHead></TableRow></TableHeader><TableBody>{report.series.map(point => <TableRow key={`${point.period}-${point.currency}`}><TableCell data-label={t("analytics.period")}>{point.period}</TableCell><TableCell data-label={t("analytics.currency")}>{point.currency}</TableCell><TableCell data-label={t("analytics.value")} className="cell-number">{point.value}</TableCell></TableRow>)}</TableBody></Table> : <StateNotice state="valid-empty" title={t("analytics.empty")} description={t("analytics.emptyDescription")} />}<Link className="context-link" href="/forecasts">{t("analytics.openForecasts")}</Link></RealReadFrame>;
+  const money = (value: number) => formatMoney(locale, value, order.currency);
+  const total = order.items.reduce((sum, item) => sum + Number(item.quantity) * Number(item.unit_price), 0);
+  const title = order.delivery_reference ? t("order.titleNumber", { number: order.delivery_reference }) : t("order.titleDate", { date: formatDay(locale, order.created_at) });
+  return <RealReadFrame title="Order">
+    <Card><CardHeader><CardTitle>{title}</CardTitle></CardHeader><CardContent>
+      <dl className="business-facts">
+        <div><dt>{t("order.created")}</dt><dd><strong>{formatDayTime(locale, order.created_at)}</strong></dd></div>
+        <div><dt>{t("columns.status")}</dt><dd><OrderStatusMark status={order.status} /></dd></div>
+        <div><dt>{t("order.customer")}</dt><dd><Link className="row-link" href={`/customers/${order.customer_id}`}>{order.customer_name ?? t("openCustomer")}</Link></dd></div>
+      </dl>
+    </CardContent></Card>
+    <Card><CardHeader><CardTitle>{t("order.items")}</CardTitle></CardHeader><CardContent>
+      <ul className="page-stack" aria-label={t("order.itemsCaption")}>
+        {order.items.map(item => <li key={item.id}><strong>{item.product_name ?? t("order.unknownProduct")}</strong> · {t("order.quantity", { count: formatCount(locale, Number(item.quantity)) })} · {money(Number(item.unit_price))}</li>)}
+      </ul>
+      <BusinessFactList facts={[{ label: t("order.total"), value: money(total) }]} />
+    </CardContent></Card>
+    <div className="related-actions"><Link className="context-link" href="/orders">{t("order.back")}</Link></div>
+  </RealReadFrame>;
 }

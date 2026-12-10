@@ -1,78 +1,89 @@
-import { demoConversationItems } from "@/features/conversations/fixtures/demoConversations";
-import { demoEscalationQueue } from "@/features/escalations/fixtures/demoEscalations";
-import type { EscalationReason, EscalationSummary } from "@/features/escalations/types";
-import { demoOrderItems } from "@/features/orders/fixtures/demoOrders";
-import type { ProductState } from "@/types/states";
+import { answeredPresets, rulePresets } from "@/features/integration/knowledge/presets";
+import { loadSalesHistory } from "@/features/analytics/loadSales";
+import { addDays } from "@/features/analytics/salesModel";
+import type { ConversationSummaryDto, OrderSummaryDto, readApi } from "@/services/api/reads";
 
-/** Which count a number on the Overview is. */
-export type OverviewKpiKind = "openConversations" | "waitingHuman" | "orders" | "ordersToCheck";
-
-export interface OverviewKpi {
-  readonly kind: OverviewKpiKind;
-  readonly value: number;
-  readonly href: string;
+/** What the owner sees first: is the assistant set up, what needs them, how sales are going, the latest orders. */
+export interface HomeModel {
+  readonly source: "live" | "sample";
+  readonly setup: {
+    readonly products: number;
+    readonly inStock: number;
+    readonly stockUpdatedAt: string | null;
+    readonly answered: number;
+    readonly questions: number;
+    /** A customer has written through a connected messenger at least once. */
+    readonly channelWorks: boolean;
+  };
+  readonly attention: readonly HomeConversation[];
+  /** The last 30 days that have sales, ending on the latest sale; null before the first sale. */
+  readonly sales: { readonly from: string; readonly to: string; readonly revenue: number; readonly units: number; readonly currency: string } | null;
+  readonly recentOrders: readonly HomeOrder[];
 }
 
-/** A case that needs a person. The screen names the reason and the time in the reader's language. */
-export interface OverviewAttentionItem {
+export interface HomeConversation {
   readonly id: string;
-  readonly reason: EscalationReason;
-  readonly orderId?: string;
-  readonly participant: string;
-  readonly time: EscalationSummary["time"];
-  readonly state: ProductState;
-  readonly href: string;
+  readonly customer: string | null;
+  readonly channel: ConversationSummaryDto["channel"];
+  readonly lastMessage: string | null;
+  readonly at: string | null;
 }
 
-export interface OverviewOrderRow {
+export interface HomeOrder {
   readonly id: string;
-  readonly customer: string;
-  readonly orderState: ProductState;
-  readonly reservationState: ProductState;
-  readonly href: string;
+  readonly at: string;
+  readonly customer: string | null;
+  readonly items: string;
+  readonly total: number;
+  readonly currency: string;
+  readonly status: OrderSummaryDto["status"];
 }
 
-export interface OverviewModel {
-  readonly mode: "sample";
-  readonly kpis: readonly OverviewKpi[];
-  readonly attention: readonly OverviewAttentionItem[];
-  readonly recentOrders: readonly OverviewOrderRow[];
+type HomeApi = Pick<ReturnType<typeof readApi>, "assistantKnowledge" | "rules" | "conversations" | "orders" | "sales">;
+
+export function setupDone(setup: HomeModel["setup"]): boolean {
+  return setup.products > 0 && setup.answered >= setup.questions && setup.channelWorks;
 }
 
-const attentionStates: ReadonlySet<ProductState> = new Set(["waiting-human", "outcome-unknown", "known-failure", "stale-conflict"]);
-
-/**
- * Every number on the Overview is counted from the same sample records the Inbox, Needs review
- * and Orders screens show; nothing is invented for this page.
- */
-export function getOverviewFixture(): OverviewModel {
-  const openConversations = demoConversationItems.length;
-  const waitingHuman = demoEscalationQueue.filter((item) => item.state === "waiting-human").length;
-  const ordersNeedingAttention = demoOrderItems.filter((order) => attentionStates.has(order.orderState) || attentionStates.has(order.reservationState));
-
+/** Reads everything for the home screen in parallel; each part is plain data the screen only formats. */
+export async function loadHome(api: HomeApi, now: Date = new Date()): Promise<HomeModel> {
+  const [knowledge, rules, escalated, conversations, orders, history] = await Promise.all([
+    api.assistantKnowledge(), api.rules(), api.conversations("ESCALATED"), api.conversations(), api.orders(new URLSearchParams({ limit: "5" })), loadSalesHistory(api, now),
+  ]);
+  const last = history.days.at(-1)?.day ?? null;
+  const from = last ? addDays(last, -29) : null;
+  const window = last && from ? history.days.filter((day) => day.day >= from) : [];
   return {
-    mode: "sample",
-    kpis: [
-      { kind: "openConversations", value: openConversations, href: "/conversations" },
-      { kind: "waitingHuman", value: waitingHuman, href: "/escalations" },
-      { kind: "orders", value: demoOrderItems.length, href: "/orders" },
-      { kind: "ordersToCheck", value: ordersNeedingAttention.length, href: "/orders?status=attention" },
-    ],
-    attention: demoEscalationQueue.map((item) => ({
-      id: item.id,
-      reason: item.reasonKey,
-      orderId: item.orderId,
-      participant: item.participant,
-      time: item.time,
-      state: item.state,
-      href: "/escalations",
+    source: "live",
+    setup: {
+      products: knowledge.products, inStock: knowledge.in_stock, stockUpdatedAt: knowledge.stock_updated_at,
+      answered: answeredPresets(rules.map((rule) => rule.question)), questions: rulePresets.length,
+      channelWorks: conversations.length > 0,
+    },
+    attention: escalated.slice(0, 5).map(conversationRow),
+    sales: last && from ? { from, to: last, currency: history.currency, revenue: sum(window, "revenue"), units: sum(window, "units") } : null,
+    recentOrders: orders.items.slice(0, 5).map((order) => ({
+      id: order.id, at: order.created_at, customer: order.customer_name, items: order.item_summary,
+      total: Number(order.total_amount), currency: order.currency, status: order.status,
     })),
-    recentOrders: demoOrderItems.slice(0, 4).map((order) => ({
-      id: order.id,
-      customer: order.customer,
-      orderState: order.orderState,
-      reservationState: order.reservationState,
-      href: `/orders/${order.id}`,
-    })),
+  };
+}
+
+function conversationRow(item: ConversationSummaryDto): HomeConversation {
+  return { id: item.id, customer: item.customer_name, channel: item.channel, lastMessage: item.last_message, at: item.last_at ?? item.updated_at };
+}
+
+function sum<T extends Record<K, number>, K extends string>(rows: readonly T[], key: K): number {
+  return rows.reduce((total, row) => total + row[key], 0);
+}
+
+/** Sample home for the design preview (no backend). */
+export function sampleHome(): HomeModel {
+  return {
+    source: "sample",
+    setup: { products: 1089, inStock: 898, stockUpdatedAt: "2026-12-10T07:22:00Z", answered: 5, questions: 7, channelWorks: false },
+    attention: [{ id: "00000000-0000-4000-8000-000000000101", customer: "Айгерим", channel: "TELEGRAM", lastMessage: "Можно обменять 42 на 43?", at: "2026-12-10T09:15:00Z" }],
+    sales: { from: "2026-11-11", to: "2026-12-10", revenue: 118_450_000, units: 1720, currency: "KZT" },
+    recentOrders: [{ id: "00000000-0000-4000-8000-000000000201", at: "2026-12-10T08:40:00Z", customer: "Данияр", items: "Nike Air Force 1 '07, белый, размер 43", total: 67_400, currency: "KZT", status: "CONFIRMED" }],
   };
 }

@@ -244,10 +244,11 @@ def customers(
     http: Services,
     q: Annotated[str | None, HttpQuery(max_length=120)] = None,
     limit: Annotated[int, HttpQuery(ge=1, le=100)] = 50,
+    offset: Annotated[int, HttpQuery(ge=0, le=1_000_000)] = 0,
 ) -> CustomerPageDto:
     with http.database.transaction(scope.business_id) as repository:
         require_business_access(scope, repository)
-        rows = repository.list_customers(limit, q)
+        rows = repository.list_customers(limit, q, offset)
         visible = []
         for row in rows:
             try:
@@ -301,10 +302,11 @@ def orders(
         Literal["CREATED", "CONFIRMED", "NEEDS_ATTENTION"] | None, HttpQuery()
     ] = None,
     limit: Annotated[int, HttpQuery(ge=1, le=100)] = 50,
+    offset: Annotated[int, HttpQuery(ge=0, le=1_000_000)] = 0,
 ) -> OrderPageDto:
     with http.database.transaction(scope.business_id) as repository:
         require_business_access(scope, repository)
-        rows = repository.list_orders(limit, status, q)
+        rows = repository.list_orders(limit, status, q, offset=offset)
         visible = []
         for row in rows:
             try:
@@ -405,9 +407,15 @@ def create_order_staff(
 @router.get("/orders/{order_id}", response_model=OrderDto)
 def order(order_id: UUID, scope: Principal, http: Services) -> OrderDto:
     item = http.queries.get_order(scope, order_id)
+    # Names for people: who ordered and what. IDs stay for links and older clients.
+    with http.database.transaction(scope.business_id) as repository:
+        require_business_access(scope, repository)
+        customer_row = repository.get_customer(item.customer_id)
+        names = repository.product_names([line.product_id for line in item.items])
     return OrderDto(
         id=item.id,
         customer_id=item.customer_id,
+        customer_name=customer_row.display_name if customer_row else None,
         status=item.status,
         currency=item.currency,
         version=item.version,
@@ -417,6 +425,7 @@ def order(order_id: UUID, scope: Principal, http: Services) -> OrderDto:
             OrderItemDto(
                 id=line.id,
                 product_id=line.product_id,
+                product_name=names.get(line.product_id),
                 quantity=str(line.quantity),
                 reserved_quantity=str(line.reserved_qty),
                 unit_price=str(line.price.amount),
@@ -440,6 +449,31 @@ def sales(
     return SalesReportDto.model_validate(
         http.queries.report(scope, start, end, granularity, target, product_id)
     )
+
+
+@router.get("/analytics/breakdown")
+def sales_breakdown(
+    scope: Principal,
+    http: Services,
+    start: datetime,
+    end: datetime,
+    limit: Annotated[int, HttpQuery(ge=1, le=50)] = 10,
+) -> dict[str, Any]:
+    """Orders and average check for a period, plus the best-selling models by revenue."""
+    with http.database.transaction(scope.business_id) as repository:
+        require_business_access(scope, repository)
+        data = repository.sales_breakdown(start, end, limit)
+    orders = int(data["orders"])
+    value = data["value"]
+    return {
+        "orders": orders,
+        "value": str(value),
+        "average_check": str(round(value / orders, 4)) if orders else None,
+        "top_models": [
+            {"name": row["model"], "units": str(row["units"]), "value": str(row["value"])}
+            for row in data["top_models"]
+        ],
+    }
 
 
 def _conversation_summary(row: dict[str, object]) -> ConversationSummaryDto:

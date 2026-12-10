@@ -1,5 +1,6 @@
 """Keycloak-compatible staff access-token verification and membership resolution."""
 
+import hmac
 import json
 import time
 from collections.abc import Callable
@@ -118,7 +119,7 @@ class OidcVerifier:
 
 
 class StaffIdentityService:
-    def __init__(self, database: PostgresDatabase, verifier: OidcVerifier) -> None:
+    def __init__(self, database: PostgresDatabase, verifier: "OidcVerifier | DevTokenVerifier") -> None:
         self._database = database
         self._verifier = verifier
 
@@ -144,3 +145,24 @@ class StaffIdentityService:
             business_id=business_id,
             staff_role=role,
         )
+
+
+class DevTokenVerifier:
+    """Local development only: one fixed shared token stands in for a Keycloak access token.
+
+    Enabled by DEV_AUTH_TOKEN; it maps to a single provisioned app user (issuer + subject), whose
+    business membership is still checked in the database. Never set it outside a local machine.
+    """
+
+    def __init__(self, token: str, issuer: str, subject: str) -> None:
+        if len(token) < 32:
+            raise ValueError("DEV_AUTH_TOKEN must be at least 32 characters")
+        if not issuer or not subject:
+            raise ValueError("DEV_AUTH_ISSUER and DEV_AUTH_SUBJECT are required with DEV_AUTH_TOKEN")
+        self._token, self._issuer, self._subject = token, issuer, subject
+
+    def verify_access_token(self, token: str) -> dict[str, Any]:
+        if not hmac.compare_digest(token.encode(), self._token.encode()):
+            raise DomainFailure(ErrorCode.UNAUTHENTICATED, "Invalid access token")
+        now = int(time.time())
+        return {"iss": self._issuer, "sub": self._subject, "iat": now, "exp": now + 86_400}

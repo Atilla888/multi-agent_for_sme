@@ -1,87 +1,103 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { parseConversations } from "@/services/api/reads";
 import { withLocale } from "@/test/intl";
-import { DecisionContext } from "./components/DecisionContext";
+import { getEscalationsFixtureScreen } from "./adapters/fixtureAdapter";
+import { loadEscalations, unavailableEscalations, type EscalationsReadApi } from "./adapters/liveAdapter";
 import { EscalationsScreen } from "./components/EscalationsScreen";
-import { getEscalationsFixtureScreen, parseEscalationScenario } from "./adapters/fixtureAdapter";
-import { demoEscalationDetail } from "./fixtures/demoEscalations";
 
-describe("Needs review", () => {
-  it("shows a waiting case as stopped automation that needs a person", () => {
-    const markup = renderToStaticMarkup(<EscalationsScreen model={getEscalationsFixtureScreen("waiting-human")} />);
-    expect(markup).toContain("Waiting for a person");
-    expect(markup).toContain("Automatic handling stopped");
-    expect(markup).toContain("Assigning and deciding from this screen are not available yet");
-    expect(markup).not.toMatch(/WAITING_HUMAN|fixture/);
+const now = new Date("2026-12-10T12:00:00+05:00");
+const conversation = (id: string, overrides: Record<string, unknown>) => ({
+  id, customer_id: "00000000-0000-4000-8000-0000000000aa", customer_name: "Айгерим", channel: "TELEGRAM", status: "ESCALATED",
+  last_message: "Есть ли 42 размер?", last_direction: "INBOUND", last_at: "2026-12-10T14:20:00+05:00", run_status: "WAITING_HUMAN",
+  active_agent: "Support", outcome: null, version: 3, updated_at: "2026-12-10T14:20:00+05:00", ...overrides,
+});
+const first = "00000000-0000-4000-8000-000000000001";
+const second = "00000000-0000-4000-8000-000000000002";
+const third = "00000000-0000-4000-8000-000000000003";
+const conversations = parseConversations({ items: [
+  conversation(second, { customer_name: null, channel: "WEB", last_message: null, last_at: "2026-12-09T18:05:00+05:00" }),
+  conversation(first, { last_at: "2026-12-10T09:20:00Z" }),
+  conversation(third, { customer_name: "Ерлан", channel: "WHATSAPP", last_at: "2026-11-28T13:05:00+05:00", last_message: "Где мой заказ?" }),
+] });
+
+function apiMock(items = conversations): EscalationsReadApi { return { conversations: vi.fn().mockResolvedValue(items) }; }
+async function liveMarkup(locale: "en" | "ru" | "kk" = "ru", items = conversations) {
+  const model = await loadEscalations(apiMock(items), now);
+  return withLocale(locale, () => renderToStaticMarkup(<EscalationsScreen model={model} />));
+}
+
+describe("Needs attention (live)", () => {
+  it("asks the backend only for escalated conversations, newest first", async () => {
+    const api = apiMock();
+    const model = await loadEscalations(api, now);
+    expect(api.conversations).toHaveBeenCalledWith("ESCALATED");
+    expect(model.mode).toBe("live");
+    expect(model.items.map((item) => item.conversationId)).toEqual([first, second, third]);
   });
 
-  it("asks for a records check and no blind retry when the outcome is unknown", () => {
-    const markup = renderToStaticMarkup(<EscalationsScreen model={getEscalationsFixtureScreen("outcome-unknown")} />);
-    expect(markup).toContain("may have gone through");
-    expect(markup).toContain("no confirmation came back");
-    expect(markup).toContain("Check the stock records");
-    expect(markup).toContain("Do not reserve again until the records are checked");
-    expect(markup).not.toContain(">Retry transaction<");
-    expect(markup).not.toContain(">Repeat order<");
+  it("drops anything that is not escalated", async () => {
+    const mixed = parseConversations({ items: [conversation(first, {}), conversation(second, { status: "OPEN" })] });
+    expect((await loadEscalations(apiMock(mixed), now)).items.map((item) => item.conversationId)).toEqual([first]);
   });
 
-  it("keeps a clear failure separate from an unknown outcome", () => {
-    const detail = demoEscalationDetail("known-failure");
-    const text = renderToStaticMarkup(<DecisionContext detail={detail} />);
-    expect(detail.state).toBe("known-failure");
-    expect(text).toContain("No stock is held for it");
-    expect(text).toContain("choose how to proceed");
-    expect(text).not.toContain("records are checked");
+  it("shows name, channel, last message and a plain time, with one reply link per row", async () => {
+    const markup = await liveMarkup("ru");
+    expect(markup).toContain("<h1>Требует внимания</h1>");
+    expect(markup).toContain("Айгерим");
+    expect(markup).toContain("Telegram · сегодня в 14:20");
+    expect(markup).toContain("Есть ли 42 размер?");
+    expect(markup).toContain("Покупатель");
+    expect(markup).toContain("Чат на сайте · вчера в 18:05");
+    expect(markup).toContain("Сообщений пока нет");
+    expect(markup).toContain("WhatsApp · 28 ноября, 13:05");
+    expect(markup).toContain(`href="/conversations/${first}"`);
+    expect(markup.match(/>Ответить клиенту</g)?.length).toBe(3);
+    expect(markup).not.toMatch(/<button|disabled|Пример данных|Реальные данные/);
   });
 
-  it("keeps a blocked order change clear that nothing changed", () => {
-    const text = renderToStaticMarkup(<DecisionContext detail={demoEscalationDetail("restricted")} />);
-    expect(text).toContain("The order was not changed");
-    expect(text).toContain("Nothing on the order should be reported as changed");
+  it("uses no technical or invented wording", async () => {
+    const markup = await liveMarkup("ru");
+    for (const text of ["ESC-", "ORD-", "c-42", "Назначить сотрудника", "Записать решение", "Ожидают", "Решённые", "Что неясно", "Чего не делать", "Не действуйте", "агент поддержки", "Обращение", first]) {
+      expect(markup.replaceAll(`/conversations/${first}`, "")).not.toContain(text);
+    }
   });
 
-  it("shows the planned resume option as a disabled control", () => {
-    const markup = renderToStaticMarkup(<EscalationsScreen model={getEscalationsFixtureScreen("resume-target")} />);
-    expect(markup).toContain("Resuming automatically is not available yet");
-    expect(markup).toMatch(/<button[^>]*disabled[^>]*><span>Resume automatically<\/span><\/button>/);
-    expect(markup).not.toMatch(/TARGET|NOT STARTED/);
+  it("says plainly when nothing is waiting", async () => {
+    const markup = await liveMarkup("ru", []);
+    expect(markup).toContain("Пока ничего не требует вашего внимания");
+    expect(markup).toContain("Сюда попадают диалоги, где ассистенту нужна помощь человека.");
+    expect(markup).not.toContain("Ответить клиенту");
   });
 
-  it("uses deterministic query parsing and real queue links", () => {
-    expect(parseEscalationScenario("outcome-unknown")).toBe("outcome-unknown");
-    expect(parseEscalationScenario("invented")).toBe("waiting-human");
-    const markup = renderToStaticMarkup(<EscalationsScreen model={getEscalationsFixtureScreen("restricted")} />);
-    expect(markup).toContain('href="/escalations?scenario=restricted"');
-    expect(markup).toContain('aria-current="page"');
+  it("keeps a failed read apart from an empty list", () => {
+    const markup = withLocale("ru", () => renderToStaticMarkup(<EscalationsScreen model={unavailableEscalations(now)} />));
+    expect(markup).toContain("Не удалось загрузить список");
+    expect(markup).not.toContain("Пока ничего не требует вашего внимания");
+  });
+
+  it("speaks English and Kazakh", async () => {
+    const en = await liveMarkup("en");
+    expect(en).toContain("Telegram · today at 14:20");
+    expect(en).toContain("Website chat · yesterday at 18:05");
+    expect(en).toContain("Reply to customer");
+    const kk = await liveMarkup("kk");
+    expect(kk).toContain("Қарау керек");
+    expect(kk).toContain("Сайттағы чат · кеше 18:05");
+    expect(kk).toContain("Клиентке жауап беру");
+    expect(kk).not.toContain("Reply to customer");
   });
 });
 
-describe("Needs review in Russian and Kazakh", () => {
-  const english = ["Needs review", "Cases", "Search cases", "Waiting", "Resolved", "Stock reservation needs a decision", "Case ESC-204", "Open conversation", "Handled by", "Nobody yet", "Why it stopped", "Your decision", "Assign to someone", "Record decision", "Yesterday", "Order ORD-1042"];
-
-  it("translates the queue and the case into Russian", () => {
-    const markup = withLocale("ru", () => renderToStaticMarkup(<EscalationsScreen model={getEscalationsFixtureScreen("waiting-human")} />));
-    for (const text of ["Требует внимания", "Обращения", "Нужно решение по резерву товара", "Amina S. · Заказ ORD-1042 · 10:42", "Dana R. · Заказ ORD-1090 · Вчера", "Обращение ESC-204", "Открыть диалог", "Пока никто", "Почему остановилось", "К этому обращению относятся диалог c-42 и заказ ORD-1042.", "Ждёт сотрудника", "Назначить сотрудника", "Записать решение"]) expect(markup).toContain(text);
-    for (const text of english) expect(markup).not.toContain(text);
+describe("Needs attention (local preview)", () => {
+  it("marks the sample list as sample data", () => {
+    const markup = renderToStaticMarkup(<EscalationsScreen model={getEscalationsFixtureScreen()} />);
+    expect(markup).toContain("Sample data");
+    expect(markup).toContain("Amina S.");
+    expect(markup).toContain('href="/conversations/c-42"');
   });
 
-  it("translates the queue and the case into Kazakh", () => {
-    const markup = withLocale("kk", () => renderToStaticMarkup(<EscalationsScreen model={getEscalationsFixtureScreen("waiting-human")} />));
-    for (const text of ["Қарау керек", "Өтініштер", "Тауар резерві бойынша шешім керек", "Dana R. · Тапсырыс ORD-1090 · Кеше", "Өтініш ESC-204", "Диалогты ашу", "Әзірге ешкім", "Неге тоқтады", "Бұл өтінішке c-42 диалогы мен ORD-1042 тапсырысы жатады.", "Қызметкерді күтуде", "Қызметкер тағайындау", "Шешімді жазу"]) expect(markup).toContain(text);
-    for (const text of english) expect(markup).not.toContain(text);
-  });
-
-  it("translates each case's notices, lines and actions", () => {
-    const unknown = withLocale("ru", () => renderToStaticMarkup(<EscalationsScreen model={getEscalationsFixtureScreen("outcome-unknown")} />));
-    expect(unknown).toContain("Прежде всего проверьте складские записи");
-    expect(unknown).toContain("Проверьте складские записи по номеру RI-1044.");
-    expect(unknown).not.toContain("Check the stock records");
-    const resume = withLocale("kk", () => renderToStaticMarkup(<EscalationsScreen model={getEscalationsFixtureScreen("resume-target")} />));
-    expect(resume).toMatch(/<button[^>]*disabled[^>]*><span>Автоматты түрде жалғастыру<\/span><\/button>/);
-    expect(resume).not.toContain("Resume automatically");
-    const restricted = withLocale("kk", () => renderToStaticMarkup(<DecisionContext detail={demoEscalationDetail("restricted")} />));
-    expect(restricted).toContain("Тапсырыс өзгертілген жоқ.");
-    expect(restricted).toContain("Ережемен тыйым салынған");
-    expect(restricted).not.toContain("The order was not changed");
+  it("can show the empty preview", () => {
+    expect(renderToStaticMarkup(<EscalationsScreen model={getEscalationsFixtureScreen("empty")} />)).toContain("Nothing needs your attention right now");
   });
 });

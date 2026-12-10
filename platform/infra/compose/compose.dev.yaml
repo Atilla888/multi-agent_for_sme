@@ -1,0 +1,11 @@
+# Local development without Keycloak. Use with compose.yaml + compose.p5i.yaml and start only what you need:
+#   docker compose -f infra/compose/compose.yaml -f infra/compose/compose.p5i.yaml \
+#                  -f infra/compose/compose.dev.yaml --env-file .env up -d --wait backend
+# The backend accepts DEV_AUTH_TOKEN as the staff user DEV_AUTH_ISSUER + DEV_AUTH_SUBJECT (that user must exist
+# in app_users and be a member of the business). Refused unless OIDC_ALLOW_LOCAL_HTTP=true. Never use in production.
+services:
+  backend:
+    environment:
+      DEV_AUTH_TOKEN: ${DEV_AUTH_TOKEN:?DEV_AUTH_TOKEN required for dev mode}
+      DEV_AUTH_ISSUER: ${DEV_AUTH_ISSUER:?DEV_AUTH_ISSUER required for dev mode}
+      DEV_AUTH_SUBJECT: ${DEV_AUTH_SUBJECT:?DEV_AUTH_SUBJECT required for dev mode}

@@ -18,7 +18,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { AppShell } from "@/components/layout/AppShell";
-import { getOverviewFixture, OverviewScreen } from "@/features/overview";
+import { OverviewScreen, sampleHome } from "@/features/overview";
 import { ConversationsScreen, getConversationFixtureScreen } from "@/features/conversations";
 import { EscalationsScreen, getEscalationsFixtureScreen } from "@/features/escalations";
 import { CustomersScreen, CustomerDetailScreen, getCustomerFixtureScreen, getCustomerDetailFixture } from "@/features/customers";
@@ -26,21 +26,20 @@ import { OrdersScreen, OrderDetailScreen, getOrdersFixtureScreen, getOrderDetail
 import { ProductsScreen, getProductsFixtureScreen } from "@/features/products";
 import { InventoryScreen, getInventoryFixtureScreen } from "@/features/inventory";
 import { DocumentsScreen, DocumentDetailScreen, getDocumentsFixtureScreen, getDocumentDetailFixture } from "@/features/documents";
-import { AnalyticsScreen, getAnalyticsFixtureScreen } from "@/features/analytics";
-import { ForecastsScreen, getForecastFixtureScreen } from "@/features/forecasts";
+import { buildSalesDashboard, demoSalesDashboard, SalesDashboard } from "@/features/analytics";
 import { IntegrationsScreen, SettingsScreen, AuditScreen, AgentRunsScreen, getIntegrationsFixtureScreen, getSettingsFixtureScreen, getAuditFixtureScreen, getAgentRunsFixtureScreen } from "@/features/administration";
 import { CustomerWebChatScreen, getWebChatFixtureScreen } from "@/features/webchat";
 import LoginPage from "@/app/(auth)/login/page";
-import { RealAnalyticsScreen, RealCustomerScreen, RealInventoryScreen, RealOrderScreen, RealProductsScreen } from "@/features/integration/components";
+import { RealCustomerScreen, RealInventoryScreen, RealOrderScreen, RealProductsScreen } from "@/features/integration/components";
 import { RealConversationsScreen } from "@/features/integration/RealConversationsScreen";
-import { liveAnalytics, liveConversations, liveCustomer, liveInventory, liveOrder, liveProducts } from "./liveStubs";
+import { liveBreakdown, liveConversations, liveSales, liveCustomer, liveInventory, liveOrder, liveProducts } from "./liveStubs";
 import type { AuthenticatedSession } from "@/types/auth";
 import { testLocale } from "@/test/intl";
 
 const session: AuthenticatedSession = { subject: "preview", displayName: "Aruzhan Kassym", roles: ["OWNER"], activeBusinessId: "north-shop", expiresAt: "", businessName: "North Shop" };
 
 const screens: Record<string, () => ReactNode> = {
-  overview: () => <OverviewScreen model={getOverviewFixture()} />,
+  overview: () => <OverviewScreen model={sampleHome()} />,
   conversations: () => <ConversationsScreen model={getConversationFixtureScreen("default", "default")} />,
   escalations: () => <EscalationsScreen model={getEscalationsFixtureScreen("waiting-human")} />,
   customers: () => <CustomersScreen model={getCustomerFixtureScreen({})} />,
@@ -51,8 +50,7 @@ const screens: Record<string, () => ReactNode> = {
   inventory: () => <InventoryScreen model={getInventoryFixtureScreen({})} />,
   documents: () => <DocumentsScreen model={getDocumentsFixtureScreen({})} />,
   "documents/doc-shipping": () => <DocumentDetailScreen model={getDocumentDetailFixture("doc-shipping", {})} />,
-  analytics: () => <AnalyticsScreen model={getAnalyticsFixtureScreen({})} />,
-  forecasts: () => <ForecastsScreen model={getForecastFixtureScreen({})} />,
+  analytics: () => <SalesDashboard model={demoSalesDashboard("30d")} />,
   integrations: () => <IntegrationsScreen model={getIntegrationsFixtureScreen({})} />,
   settings: () => <SettingsScreen model={getSettingsFixtureScreen({})} />,
   audit: () => <AuditScreen model={getAuditFixtureScreen({ state: "fixture" })} />,
@@ -63,7 +61,7 @@ const screens: Record<string, () => ReactNode> = {
   "live/inventory": () => <RealInventoryScreen model={liveInventory} />,
   "live/customer": () => <RealCustomerScreen model={liveCustomer} />,
   "live/order": () => <RealOrderScreen model={liveOrder} />,
-  "live/analytics": () => <RealAnalyticsScreen model={liveAnalytics} />,
+  "live/analytics": () => <SalesDashboard model={{ ...buildSalesDashboard(liveSales, "7d", "live"), breakdown: { current: liveBreakdown, previous: null } }} />,
 };
 
 const theme = process.env.PREVIEW_THEME === "dark" ? "dark" : "light"; // PREVIEW_THEME=dark npm run preview

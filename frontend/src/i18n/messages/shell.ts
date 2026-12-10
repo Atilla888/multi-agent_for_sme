@@ -4,9 +4,9 @@ import { defineMessages } from "../define";
 export const shell = defineMessages({
   en: {
     nav: {
-      overview: "Overview", conversations: "Conversations", inbox: "Inbox", needsReview: "Needs review",
-      business: "Business", customers: "Customers", orders: "Orders", products: "Products", inventory: "Inventory",
-      insights: "Insights", reports: "Reports", forecasts: "Forecasts", documents: "Documents",
+      overview: "Home", conversations: "Conversations", inbox: "Inbox", needsReview: "Needs review",
+      business: "Shop", customers: "Customers", orders: "Orders", products: "Products", inventory: "Stock",
+      insights: "Insights", reports: "Reports", assistant: "Assistant", documents: "What it knows",
       administration: "Administration", channels: "Channels", settings: "Settings", activityLog: "Activity log", aiActivity: "AI activity",
       home: "Home", workspace: "Workspace",
     },
@@ -16,10 +16,10 @@ export const shell = defineMessages({
     closeMenu: "Close menu",
     more: "More",
     youAreHere: "You are here",
-    needsReviewLink: "Cases that need review",
+    needsReviewLink: "Conversations that need you",
     needsExtraPermission: "Needs extra permission",
     withExtraPermission: "{label} · needs extra permission",
-    search: { label: "Go to a screen", placeholder: "Go to…", noMatch: "No screen matches “{query}”." },
+    search: { label: "Go to a screen", placeholder: "Find a screen…", noMatch: "No screen matches “{query}”." },
     account: {
       notSignedIn: "Not signed in",
       noActiveBusiness: "No active business",
@@ -30,9 +30,9 @@ export const shell = defineMessages({
   },
   ru: {
     nav: {
-      overview: "Обзор", conversations: "Диалоги", inbox: "Входящие", needsReview: "Требует внимания",
-      business: "Бизнес", customers: "Клиенты", orders: "Заказы", products: "Товары", inventory: "Склад",
-      insights: "Аналитика", reports: "Отчёты", forecasts: "Прогнозы", documents: "Документы",
+      overview: "Главная", conversations: "Переписка", inbox: "Входящие", needsReview: "Требует внимания",
+      business: "Магазин", customers: "Клиенты", orders: "Заказы", products: "Товары", inventory: "Склад",
+      insights: "Аналитика", reports: "Отчёты", assistant: "Ассистент", documents: "Что знает ассистент",
       administration: "Управление", channels: "Каналы", settings: "Настройки", activityLog: "Журнал действий", aiActivity: "Действия ИИ",
       home: "Главная", workspace: "Рабочее пространство",
     },
@@ -42,10 +42,10 @@ export const shell = defineMessages({
     closeMenu: "Закрыть меню",
     more: "Ещё",
     youAreHere: "Вы здесь",
-    needsReviewLink: "Обращения, требующие внимания",
+    needsReviewLink: "Диалоги, требующие внимания",
     needsExtraPermission: "Нужны дополнительные права",
     withExtraPermission: "{label} · нужны дополнительные права",
-    search: { label: "Перейти к экрану", placeholder: "Перейти…", noMatch: "Экран «{query}» не найден." },
+    search: { label: "Перейти к разделу", placeholder: "Найти раздел…", noMatch: "Экран «{query}» не найден." },
     account: {
       notSignedIn: "Вход не выполнен",
       noActiveBusiness: "Нет активного бизнеса",
@@ -56,9 +56,9 @@ export const shell = defineMessages({
   },
   kk: {
     nav: {
-      overview: "Шолу", conversations: "Диалогтар", inbox: "Кіріс хабарлар", needsReview: "Қарау керек",
-      business: "Бизнес", customers: "Клиенттер", orders: "Тапсырыстар", products: "Тауарлар", inventory: "Қойма",
-      insights: "Талдау", reports: "Есептер", forecasts: "Болжамдар", documents: "Құжаттар",
+      overview: "Басты бет", conversations: "Хат алмасу", inbox: "Кіріс хабарлар", needsReview: "Қарау керек",
+      business: "Дүкен", customers: "Клиенттер", orders: "Тапсырыстар", products: "Тауарлар", inventory: "Қойма",
+      insights: "Талдау", reports: "Есептер", assistant: "Көмекші", documents: "Көмекші не біледі",
       administration: "Басқару", channels: "Арналар", settings: "Баптаулар", activityLog: "Әрекеттер журналы", aiActivity: "ЖИ әрекеттері",
       home: "Басты бет", workspace: "Жұмыс кеңістігі",
     },
@@ -68,10 +68,10 @@ export const shell = defineMessages({
     closeMenu: "Мәзірді жабу",
     more: "Тағы",
     youAreHere: "Сіз осындасыз",
-    needsReviewLink: "Қарауды қажет ететін жағдайлар",
+    needsReviewLink: "Назар аударуды қажет ететін диалогтар",
     needsExtraPermission: "Қосымша рұқсат қажет",
     withExtraPermission: "{label} · қосымша рұқсат қажет",
-    search: { label: "Экранға өту", placeholder: "Өту…", noMatch: "«{query}» экраны табылмады." },
+    search: { label: "Бөлімге өту", placeholder: "Бөлімді табу…", noMatch: "«{query}» экраны табылмады." },
     account: {
       notSignedIn: "Жүйеге кірмеген",
       noActiveBusiness: "Белсенді бизнес жоқ",

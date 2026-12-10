@@ -24,7 +24,7 @@ export interface NavArea extends NavItem {
  * names stay the same, only the words people see changed.
  */
 export const staffNavigation: readonly NavArea[] = [
-  { key: "overview", label: "Overview", href: "/overview", icon: "home" },
+  { key: "overview", label: "Home", href: "/overview", icon: "home" },
   {
     key: "conversations",
     label: "Conversations",
@@ -37,39 +37,28 @@ export const staffNavigation: readonly NavArea[] = [
   },
   {
     key: "business",
-    label: "Business",
-    href: "/customers",
+    label: "Shop",
+    href: "/products",
     icon: "package",
     children: [
-      { key: "customers", label: "Customers", href: "/customers", icon: "users" },
-      { key: "orders", label: "Orders", href: "/orders", icon: "package" },
       { key: "products", label: "Products", href: "/products", icon: "tag" },
-      { key: "inventory", label: "Inventory", href: "/inventory", icon: "box" },
+      { key: "inventory", label: "Stock", href: "/inventory", icon: "box" },
+      { key: "orders", label: "Orders", href: "/orders", icon: "package" },
+      { key: "customers", label: "Customers", href: "/customers", icon: "users" },
     ],
   },
   {
-    key: "insights",
-    label: "Insights",
-    href: "/analytics",
-    icon: "chart",
+    key: "assistant",
+    label: "Assistant",
+    href: "/documents",
+    icon: "bot",
     children: [
-      { key: "reports", label: "Reports", href: "/analytics", icon: "chart" },
-      { key: "forecasts", label: "Forecasts", href: "/forecasts", icon: "trend" },
-      { key: "documents", label: "Documents", href: "/documents", icon: "book" },
-    ],
-  },
-  {
-    key: "administration",
-    label: "Administration",
-    href: "/integrations",
-    icon: "settings",
-    children: [
+      { key: "documents", label: "What it knows", href: "/documents", icon: "book" },
       { key: "channels", label: "Channels", href: "/integrations", icon: "plug" },
-      { key: "settings", label: "Settings", href: "/settings", icon: "settings" },
-      { key: "activityLog", label: "Activity log", href: "/audit", access: "restricted", icon: "shield" },
-      { key: "aiActivity", label: "AI activity", href: "/agent-runs", access: "contextual-restricted", icon: "bot" },
     ],
   },
+  { key: "reports", label: "Reports", href: "/analytics", icon: "chart" },
+  { key: "settings", label: "Settings", href: "/settings", icon: "settings" },
 ] as const;
 
 /** Mobile bottom tab bar: the four screens people open most, plus a More sheet with the rest. */

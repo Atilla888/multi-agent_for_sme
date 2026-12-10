@@ -101,7 +101,7 @@ try {
     ["/products?q=no-real-match", "No matching authorized products"],
     [`/products?product=${seed.foreign_product_id}`, "Record is not accessible"],
     ["/documents", "LOCAL UI FIXTURE ONLY"], ["/documents/doc-1042", "LOCAL UI FIXTURE ONLY"],
-    ["/analytics", "REAL"], ["/forecasts", "MODEL_NOT_READY"],
+    ["/analytics", "REAL"],
     ["/integrations", "M08 live channels are not accepted"], ["/settings", "Save settings"],
     ["/audit", "Audit access is restricted"], ["/agent-runs", "Agent Runs access is restricted"],
     ["/audit?state=fixture", "LOCAL UI FIXTURE ONLY"], ["/agent-runs?state=fixture", "MODEL PROPOSES"],

@@ -2,8 +2,9 @@
  * Stub read models for the live-data screens, so `npm run preview` can render them without the
  * backend. Every value goes through the same parsers the real API responses use.
  */
-import { parseConversationDetail, parseConversations, parseCustomer, parseInventory, parseOrder, parseProducts, parseSales } from "@/services/api/reads";
-import type { AnalyticsRead, ConversationsRead, CustomerRead, InventoryRead, OrderRead, ProductsRead } from "@/features/integration/adapters";
+import { parseConversationDetail, parseConversations, parseCustomer, parseInventory, parseOrder, parseProducts, parseSales, parseSalesBreakdown } from "@/services/api/reads";
+import { salesBreakdownFrom, salesHistoryFrom, type SalesBreakdown, type SalesHistory } from "@/features/analytics";
+import type { ConversationsRead, CustomerRead, InventoryRead, OrderRead, ProductsRead } from "@/features/integration/adapters";
 
 const lamp = "00000000-0000-4000-8000-000000000101";
 const chair = "00000000-0000-4000-8000-000000000102";
@@ -68,27 +69,32 @@ export const liveConversations: ConversationsRead = {
   }),
 };
 
-export const liveAnalytics: AnalyticsRead = {
-  mode: "REAL",
-  start: "2026-11-09T00:00:00Z",
-  end: "2026-11-16T00:00:00Z",
-  report: parseSales({
-    series: [
-      { period: "2026-11-09T00:00:00Z", currency: "KZT", value: "37000.0000" },
-      { period: "2026-11-10T00:00:00Z", currency: "KZT", value: "18500.0000" },
-      { period: "2026-11-11T00:00:00Z", currency: "KZT", value: "64900.0000" },
-      { period: "2026-11-12T00:00:00Z", currency: "KZT", value: "12400.0000" },
-      { period: "2026-11-13T00:00:00Z", currency: "KZT", value: "83400.0000" },
-      { period: "2026-11-14T00:00:00Z", currency: "KZT", value: "30900.0000" },
-      { period: "2026-11-15T00:00:00Z", currency: "KZT", value: "18500.0000" },
-    ],
-    target_definition: "CONFIRMED_ORDER_VALUE",
-    included_statuses: ["CONFIRMED"],
-    event_timestamp: "orders.created_at",
-    cutoff: "2026-11-16T00:00:00Z",
-    as_of: "2026-11-15T12:00:00Z",
-    granularity: "DAY",
-    currency_scope: "PER_CURRENCY",
-    product_id: null,
-  }),
-};
+const salesReport = (target: "CONFIRMED_ORDER_VALUE" | "CONFIRMED_ORDER_UNITS", values: readonly string[]) => parseSales({
+  series: values.map((value, index) => ({ period: `2026-11-${String(index + 9).padStart(2, "0")}T00:00:00Z`, currency: "KZT", value })),
+  target_definition: target,
+  included_statuses: ["CONFIRMED"],
+  event_timestamp: "orders.created_at",
+  cutoff: "2026-11-16T00:00:00Z",
+  as_of: "2026-11-15T12:00:00Z",
+  granularity: "DAY",
+  currency_scope: "PER_CURRENCY",
+  product_id: null,
+});
+
+/** One week of daily sales, as the Reports dashboard reads it from GET /analytics/sales. */
+export const liveSales: SalesHistory = salesHistoryFrom(
+  salesReport("CONFIRMED_ORDER_VALUE", ["37000.0000", "18500.0000", "64900.0000", "12400.0000", "83400.0000", "30900.0000", "18500.0000"]),
+  salesReport("CONFIRMED_ORDER_UNITS", ["2.0000", "1.0000", "4.0000", "1.0000", "5.0000", "2.0000", "1.0000"]),
+);
+
+/** Orders and top models for that week, as GET /analytics/breakdown returns them. */
+export const liveBreakdown: SalesBreakdown = salesBreakdownFrom(parseSalesBreakdown({
+  orders: 14,
+  value: "265600.0000",
+  average_check: "18971.4286",
+  top_models: [
+    { name: "Slate desk lamp", units: "8.0000", value: "148000.0000" },
+    { name: "Oak chair", units: "4.0000", value: "83400.0000" },
+    { name: "Wall shelf", units: "4.0000", value: "34200.0000" },
+  ],
+}));

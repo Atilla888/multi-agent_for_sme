@@ -1,47 +1,77 @@
-export type AnalyticsMetric = "CONFIRMED_ORDER_UNITS" | "CONFIRMED_ORDER_VALUE";
-export type AnalyticsGranularity = "DAY" | "WEEK" | "MONTH";
-export type AnalyticsPeriod = "last-complete-month" | "previous-complete-month";
-export type AnalyticsViewState = "default" | "loading" | "empty" | "incomplete" | "stale" | "unavailable" | "restricted";
+/** Periods the owner can pick. Each ends on the last day that has sales, not on today. */
+export const salesRanges = ["7d", "30d", "90d", "year", "all"] as const;
+export type SalesRange = (typeof salesRanges)[number];
 
-/** One period of a report: its first and last day ("YYYY-MM-DD") and the recorded value, or null when missing. */
-export interface ReportPoint {
-  readonly period: string;
-  readonly periodEnd: string;
-  readonly value: number | null;
+/** How the revenue chart groups days: by day for short periods, by week or month for long ones. */
+export type BucketSize = "day" | "week" | "month";
+
+/** Confirmed sales of one day ("YYYY-MM-DD", the shop's own calendar day). */
+export interface DailySales {
+  readonly day: string;
+  readonly revenue: number;
+  readonly units: number;
+}
+
+/** Every day with confirmed sales, in the shop's main currency. Other currencies are named, never converted. */
+export interface SalesHistory {
   readonly currency: string;
+  readonly days: readonly DailySales[];
+  readonly otherCurrencies: readonly string[];
 }
 
-/** A point ready to draw, with the period named in the reader's language. */
-export interface AnalyticsPoint {
-  readonly period: string;
-  readonly label: string;
-  readonly value: number | null;
+export interface SalesTotals {
+  readonly revenue: number;
+  readonly units: number;
+  /** Revenue divided by items sold; null when nothing was sold. */
+  readonly averagePrice: number | null;
+  /** Revenue divided by calendar days in the period (days without sales count as zero). */
+  readonly revenuePerDay: number;
+  readonly days: number;
+}
+
+/** One bar of the revenue chart: a day, a week (Monday first) or a month, clipped to the period. */
+export interface SalesBucket {
+  readonly start: string;
+  readonly end: string;
+  readonly revenue: number;
+  readonly units: number;
+}
+
+export interface WeekdaySales {
+  /** 0 = Monday … 6 = Sunday. */
+  readonly weekday: number;
+  /** Average revenue on one such day in the period. */
+  readonly averageRevenue: number;
+}
+
+/** Orders and best-selling models of one period, from GET /analytics/breakdown. */
+export interface SalesBreakdown {
+  readonly orders: number;
+  readonly revenue: number;
+  /** Revenue per order; null when there were no orders. */
+  readonly averageCheck: number | null;
+  /** Up to ten models (product name without colour and size), highest revenue first. */
+  readonly topModels: readonly { readonly name: string; readonly units: number; readonly revenue: number }[];
+}
+
+export interface SalesDashboardModel {
+  readonly source: "live" | "sample";
+  readonly range: SalesRange;
   readonly currency: string;
-}
-
-export interface AnalyticsReport {
-  readonly targetDefinition: AnalyticsMetric;
-  readonly granularity: AnalyticsGranularity;
-  readonly period: AnalyticsPeriod;
-  /** First day of the reported month, "YYYY-MM-DD". */
-  readonly periodStart: string;
-  readonly business: string;
-  readonly timezone: "Asia/Qyzylorda";
-  readonly includedStatuses: readonly ["CONFIRMED"];
-  readonly eventTimestamp: "orders.created_at";
-  readonly currencyScope: "PER_CURRENCY";
-  readonly cutoff: string;
-  readonly observedAt: string;
-  readonly freshness: "current" | "stale";
-  readonly completeness: "complete" | "incomplete";
-  readonly series: readonly ReportPoint[];
-}
-
-export interface AnalyticsScreenModel {
-  readonly mode: "sample";
-  readonly state: AnalyticsViewState;
-  readonly report: AnalyticsReport | null;
-  readonly metric: AnalyticsMetric;
-  readonly granularity: AnalyticsGranularity;
-  readonly period: AnalyticsPeriod;
+  readonly otherCurrencies: readonly string[];
+  /** First and last day with sales; null when the shop has no confirmed sales yet. */
+  readonly firstDay: string | null;
+  readonly lastDay: string | null;
+  readonly from: string | null;
+  readonly to: string | null;
+  readonly bucketSize: BucketSize;
+  readonly totals: SalesTotals;
+  /** The period just before (or the same dates a year ago, for "year"); null when there is no full one to compare with. */
+  readonly previous: { readonly from: string; readonly to: string; readonly totals: SalesTotals } | null;
+  readonly buckets: readonly SalesBucket[];
+  readonly weekdays: readonly WeekdaySales[];
+  /** Up to five days with the highest revenue in the period. */
+  readonly bestDays: readonly DailySales[];
+  /** Orders, average check and top models for the period (and the compared one); null when they could not be read. */
+  readonly breakdown: { readonly current: SalesBreakdown; readonly previous: SalesBreakdown | null } | null;
 }

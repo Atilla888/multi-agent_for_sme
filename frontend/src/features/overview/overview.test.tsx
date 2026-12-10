@@ -1,66 +1,64 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
-import { escalations } from "@/i18n/messages/escalations";
+import { describe, expect, it, vi } from "vitest";
 import { withLocale } from "@/test/intl";
-import { demoConversationItems } from "@/features/conversations/fixtures/demoConversations";
-import { demoEscalationQueue } from "@/features/escalations/fixtures/demoEscalations";
-import { demoOrderItems } from "@/features/orders/fixtures/demoOrders";
-import { getOverviewFixture } from "./overview";
+import type { ConversationSummaryDto, OrderPageDto, SalesDto } from "@/services/api/reads";
+import { loadHome, sampleHome, setupDone, type HomeModel } from "./overview";
 import { OverviewScreen } from "./OverviewScreen";
 
-describe("Overview", () => {
-  const model = getOverviewFixture();
+const id = "00000000-0000-4000-8000-000000000001";
 
-  it("leads with what needs attention and drops the number cards", () => {
-    const markup = renderToStaticMarkup(<OverviewScreen model={model} />);
-    expect(markup).not.toContain("overview-kpi");
-    expect(markup.indexOf("Needs review")).toBeLessThan(markup.indexOf("Recent orders"));
-    expect(markup).toMatch(new RegExp(`Needs review <span class="overview-count">${model.attention.length}</span>`));
+function sales(target: SalesDto["target_definition"], values: Record<string, string>): SalesDto {
+  return { series: Object.entries(values).map(([day, value]) => ({ period: `${day}T00:00:00Z`, currency: "KZT", value })), target_definition: target, included_statuses: ["CONFIRMED"], event_timestamp: "orders.created_at", cutoff: "2026-12-10T00:00:00Z", as_of: "2026-12-10T00:00:00Z", granularity: "DAY", currency_scope: "PER_CURRENCY", product_id: null };
+}
+
+const escalated: ConversationSummaryDto = { id, customer_id: id, customer_name: "Айгерим", channel: "TELEGRAM", status: "ESCALATED", last_message: "Можно обменять 42 на 43?", last_direction: "INBOUND", last_at: "2026-12-10T09:15:00Z", run_status: "WAITING_HUMAN", active_agent: "Support", outcome: null, version: 1, updated_at: "2026-12-10T09:15:00Z" };
+
+function api() {
+  const orders = { items: [{ id, customer_id: id, customer_name: "Данияр", channel: null, external_user_id: null, status: "CONFIRMED", currency: "KZT", total_amount: "67400.0000", total_quantity: "1.0000", reserved_quantity: "0.0000", item_summary: "Nike Air Force 1 '07, белый, размер 43", version: 1, created_at: "2025-12-30T17:54:00Z", updated_at: "2025-12-30T17:54:00Z" }], products: [] } as unknown as OrderPageDto;
+  return {
+    assistantKnowledge: vi.fn().mockResolvedValue({ products: 1089, in_stock: 898, stock_updated_at: "2026-12-10T07:22:00Z", sales: 2, rules: 5, last_sale_at: null }),
+    rules: vi.fn().mockResolvedValue([{ id, question: "Доставка по городу", answer: "…", updated_at: null }, { id, question: "Свой вопрос", answer: "…", updated_at: null }]),
+    conversations: vi.fn(async (status?: string) => status === "ESCALATED" ? [escalated] : []),
+    orders: vi.fn().mockResolvedValue(orders),
+    sales: vi.fn(async (query: URLSearchParams) => query.get("target") === "CONFIRMED_ORDER_VALUE"
+      ? sales("CONFIRMED_ORDER_VALUE", { "2025-10-01": "1000.0000", "2025-12-01": "50000.0000", "2025-12-30": "67400.0000" })
+      : sales("CONFIRMED_ORDER_UNITS", { "2025-10-01": "1.0000", "2025-12-01": "1.0000", "2025-12-30": "1.0000" })),
+  };
+}
+
+describe("Home", () => {
+  it("reads the shop's own data: setup, cases, last 30 days of sales and latest orders", async () => {
+    const model = await loadHome(api(), new Date("2026-12-10T10:00:00Z"));
+    expect(model.setup).toMatchObject({ products: 1089, inStock: 898, answered: 1, questions: 7, channelWorks: false });
+    expect(model.attention.map((item) => item.customer)).toEqual(["Айгерим"]);
+    expect(model.sales).toEqual({ from: "2025-12-01", to: "2025-12-30", revenue: 117400, units: 2, currency: "KZT" });
+    expect(model.recentOrders[0]).toMatchObject({ customer: "Данияр", total: 67400 });
   });
 
-  it("counts the numbers from the shared sample records instead of inventing them", () => {
-    expect(model.kpis.map((kpi) => kpi.kind)).toEqual(["openConversations", "waitingHuman", "orders", "ordersToCheck"]);
-    expect(model.kpis[0].value).toBe(demoConversationItems.length);
-    expect(model.kpis[1].value).toBe(demoEscalationQueue.filter((item) => item.state === "waiting-human").length);
-    expect(model.kpis[2].value).toBe(demoOrderItems.length);
-  });
-
-  it("labels the page as sample data and links every row to its screen", () => {
-    const markup = renderToStaticMarkup(<OverviewScreen model={model} />);
-    expect(markup).toContain("Sample data");
-    expect(markup).toContain("Needs review");
-    expect(markup).toContain('href="/escalations"');
-    expect(markup).toContain(`href="/orders/${demoOrderItems[0].id}"`);
-    expect(markup).toContain('data-label="Reservation"');
-    expect(markup).not.toMatch(/fixture|OUTCOME_UNKNOWN/);
-  });
-});
-
-describe("Overview in Russian and Kazakh", () => {
-  const model = getOverviewFixture();
-  const english = ["Needs review", "Open all", "Recent orders", "View all", ">Order<", ">Customer<", "Stock reservation", 'data-label="Reservation"', "Yesterday", "Order change is not allowed"];
-
-  it("words the page in Russian and names each case as Needs review does", () => {
+  it("shows owner words only: no ids, raw amounts or sample tag", async () => {
+    const model = await loadHome(api(), new Date("2026-12-10T10:00:00Z"));
     const markup = withLocale("ru", () => renderToStaticMarkup(<OverviewScreen model={model} />));
-    expect(markup).toContain("<h1>Обзор</h1>");
-    expect(markup).toMatch(new RegExp(`Требует внимания <span class="overview-count">${model.attention.length}</span>`));
-    expect(markup).toContain("Последние заказы");
-    expect(markup).toContain('data-label="Резерв"');
-    expect(markup).toContain(escalations.ru.reasons.orderChangeBlocked);
-    expect(markup).toContain(`ORD-1090 · Dana R. · ${escalations.ru.yesterday}`);
-    expect(markup).toContain("Amina S.");
-    for (const text of english) expect(markup).not.toContain(text);
+    expect(markup).toMatch(/1\s089 товаров, 898 в наличии/);
+    for (const text of ["С чего начать", "Отвечено 1 из 7", "Подключите Telegram", "Требует внимания", "Айгерим", "Последние заказы", "Данияр", "Подтверждён"]) expect(markup).toContain(text);
+    expect(markup).toMatch(/67\s400\s₸/);
+    for (const text of [`>${id}<`, "67400.0000", "CONFIRMED", "Пример", "ORD-"]) expect(markup).not.toContain(text);
+    expect(markup).toContain(`href="/conversations/${id}"`);
+    expect(markup).toContain(`href="/orders/${id}"`);
   });
 
-  it("words the page in Kazakh", () => {
-    const markup = withLocale("kk", () => renderToStaticMarkup(<OverviewScreen model={model} />));
-    expect(markup).toContain("<h1>Шолу</h1>");
-    expect(markup).toContain("Қарау керек");
-    expect(markup).toContain("Барлығын ашу");
-    expect(markup).toContain("Тауарды резервтеу");
-    expect(markup).toContain(escalations.kk.reasons.reservationDecision);
-    expect(markup).toContain(escalations.kk.yesterday);
-    for (const text of english) expect(markup).not.toContain(text);
-    expect(withLocale("kk", () => renderToStaticMarkup(<OverviewScreen model={{ ...model, attention: [] }} />))).toContain("Қазір шешім күтіп тұрған ештеңе жоқ.");
+  it("folds the steps into one line once everything is set up", () => {
+    const ready: HomeModel = { ...sampleHome(), source: "live", setup: { ...sampleHome().setup, answered: 7, channelWorks: true } };
+    expect(setupDone(ready.setup)).toBe(true);
+    const markup = withLocale("ru", () => renderToStaticMarkup(<OverviewScreen model={ready} />));
+    expect(markup).toContain("Ассистент настроен и отвечает покупателям.");
+    expect(markup).not.toContain("С чего начать");
+  });
+
+  it("says plainly when there is nothing to show", () => {
+    const empty: HomeModel = { ...sampleHome(), source: "live", attention: [], sales: null, recentOrders: [] };
+    const markup = withLocale("ru", () => renderToStaticMarkup(<OverviewScreen model={empty} />));
+    expect(markup).toContain("Сейчас ничего не требует вашего внимания.");
+    expect(markup).toContain("Продаж пока нет.");
+    expect(markup).toContain("Заказов пока нет.");
   });
 });

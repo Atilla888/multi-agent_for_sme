@@ -32,11 +32,11 @@ describe("live inbox", () => {
     expect(api.conversation).toHaveBeenCalledWith(id);
     expect(model.status).toBe("ESCALATED");
     const markup = renderToStaticMarkup(<RealConversationsScreen model={model} />);
-    expect(markup).toContain("Live data");
+    expect(markup).not.toContain("Live data");
     expect(markup).toContain("WhatsApp");
     expect(markup).toContain("Is the desk lamp available?");
-    expect(markup).toContain("Sales Agent");
-    expect(markup).not.toMatch(/AUTONOMOUS_SUCCESS|fixture|OUTCOME_UNKNOWN/);
+    expect(markup).toContain("Assistant");
+    expect(markup).not.toMatch(/Sales Agent|AUTONOMOUS_SUCCESS|fixture|OUTCOME_UNKNOWN/);
   });
 
   it("shows only live fields in the details panel", async () => {
@@ -45,8 +45,9 @@ describe("live inbox", () => {
     expect(markup).toContain("conversation-context details-panel");
     expect(markup).toContain("details-grid");
     expect(markup).not.toContain("Reservation");
-    expect(markup).not.toContain("What the assistant did");
-    expect(markup).toContain("Runs");
+    expect(markup).toContain("What the assistant did");
+    expect(markup).not.toContain(">Runs<");
+    expect(markup).not.toContain("The assistant only proposes");
     expect(markup).toContain("avatar--agent");
     expect(markup).not.toMatch(/badge--(sales|support|analytics)/);
   });
@@ -55,7 +56,9 @@ describe("live inbox", () => {
     const api = { conversations: vi.fn().mockResolvedValue([]), conversation: vi.fn() } as unknown as RealReadApi;
     const model = await loadConversations(api, {});
     expect(api.conversation).not.toHaveBeenCalled();
-    expect(renderToStaticMarkup(<RealConversationsScreen model={model} />)).toContain("No conversations yet");
+    const markup = renderToStaticMarkup(<RealConversationsScreen model={model} />);
+    expect(markup).toContain("No conversations yet");
+    expect(markup).toContain('href="/integrations"'); expect(markup).toContain("Connect a channel");
   });
 
   it("speaks Russian and Kazakh but leaves names, brands and message bodies alone", async () => {
@@ -63,11 +66,19 @@ describe("live inbox", () => {
     const model = await loadConversations(api, {});
     const ru = withLocale("ru", () => renderToStaticMarkup(<RealConversationsScreen model={model} />));
     const kk = withLocale("kk", () => renderToStaticMarkup(<RealConversationsScreen model={model} />));
-    expect(ru).toContain("Входящие"); expect(ru).toContain("Диалоги"); expect(ru).toContain("ИИ-агент продаж"); expect(ru).toContain("Сотрудник"); expect(ru).toContain("2 сообщения"); expect(ru).toContain("Доставлено"); expect(ru).toContain("Обработал"); expect(ru).toContain("Нужен сотрудник"); expect(ru).toContain("Открытые"); expect(ru).toContain("19 окт.");
-    expect(kk).toContain("Кіріс хабарлар"); expect(kk).toContain("Диалогтар"); expect(kk).toContain("Сату ЖИ-агенті"); expect(kk).toContain("Қызметкер"); expect(kk).toContain("2 хабарлама"); expect(kk).toContain("Жеткізілді"); expect(kk).toContain("Өңдеген"); expect(kk).toContain("Қызметкер керек"); expect(kk).toContain("Ашық"); expect(kk).toContain("19 қаз.");
+    expect(ru).toContain("Входящие"); expect(ru).toContain("Диалоги"); expect(ru).toContain("Ассистент"); expect(ru).toContain("Что делал ассистент"); expect(ru).not.toContain("ИИ-агент"); expect(ru).toContain("Сотрудник"); expect(ru).toContain("2 сообщения"); expect(ru).toContain("Доставлено"); expect(ru).toContain("Обработал"); expect(ru).toContain("Нужен сотрудник"); expect(ru).toContain("Открытые"); expect(ru).toContain("19 окт.");
+    expect(kk).toContain("Кіріс хабарлар"); expect(kk).toContain("Диалогтар"); expect(kk).toContain("Көмекші"); expect(kk).not.toContain("ЖИ-агенті"); expect(kk).toContain("Қызметкер"); expect(kk).toContain("2 хабарлама"); expect(kk).toContain("Жеткізілді"); expect(kk).toContain("Өңдеген"); expect(kk).toContain("Қызметкер керек"); expect(kk).toContain("Ашық"); expect(kk).toContain("19 қаз.");
     for (const markup of [ru, kk]) {
       expect(markup).toContain("Amina"); expect(markup).toContain("WhatsApp"); expect(markup).toContain("Is the desk lamp available?");
-      for (const english of ["Sales Agent", "Human Operator", "Conversations", "Handled by", "Last message", ">Runs<", ">Delivered<", ">Customer<", "2 messages", "Replies are sent by the assistant", "The assistant only proposes", "19 Oct", ">All<", ">Open<", ">Closed<", "Needs a person", "Filter conversations"]) expect(markup).not.toContain(english);
+      for (const english of ["Sales Agent", "Human Operator", "Conversations", "Handled by", "Last message", ">Runs<", ">Delivered<", ">Customer<", "2 messages", "Replies are sent by the assistant", "The assistant only proposes", "Ассистент только предлагает", "Обновление в реальном времени", "Запуски", "19 Oct", ">All<", ">Open<", ">Closed<", "Needs a person", "Filter conversations"]) expect(markup).not.toContain(english);
     }
+  });
+
+  it("says a reply still on its way is being sent, not sent", async () => {
+    const pending = { ...detail, messages: [{ ...detail.messages[1], status: "PENDING_DELIVERY" }] };
+    const api = { conversations: vi.fn().mockResolvedValue(parseConversations({ items: [summary] })), conversation: vi.fn().mockResolvedValue(parseConversationDetail(pending)) } as unknown as RealReadApi;
+    const model = await loadConversations(api, {});
+    const markup = withLocale("ru", () => renderToStaticMarkup(<RealConversationsScreen model={model} />));
+    expect(markup).toContain("Отправляется…"); expect(markup).not.toContain(">Отправлено<");
   });
 });

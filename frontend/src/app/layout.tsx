@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({ subsets: ["latin", "latin-ext", "cyrillic"], vari
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("auth");
-  return { title: { default: "Retail Ops", template: "%s · Retail Ops" }, description: t("metaDescription") };
+  return { title: { default: t("productName"), template: `%s · ${t("productName")}` }, description: t("metaDescription") };
 }
 
 /** Language comes from next-intl (cookie or browser); a saved light/dark choice is applied here so there is no flash. */

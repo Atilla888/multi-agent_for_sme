@@ -72,7 +72,8 @@ describe("sign-in page", () => {
     expect(markup).toContain('class="button button--primary"');
     expect(markup).not.toContain("signin__brand");
     expect(markup).not.toContain("✓");
-    expect(markup).toContain("Retail Ops");
+    expect(markup).toContain("Shop Assistant");
+    expect(markup).not.toContain("Retail Ops");
     expect(markup).toContain('class="workspace-mark"');
   });
 });

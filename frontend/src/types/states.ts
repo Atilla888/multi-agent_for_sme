@@ -57,7 +57,7 @@ export const statePresentation: Record<ProductState, StatePresentation> = {
   "not-available": { label: "Unavailable", marker: "—", tone: "neutral", guidance: "This is not available right now." },
   "not-configured": { label: "Not set up", marker: "—", tone: "neutral", guidance: "This needs to be set up before it can be used." },
   "outcome-unknown": { label: "Needs checking", marker: "?", tone: "unknown", guidance: "This may already have gone through. Check the records first, and do not try it again until you know." },
-  "model-not-ready": { label: "Not ready yet", marker: "∅", tone: "neutral", guidance: "The forecast model is not ready, so there is no result to show." },
+  "model-not-ready": { label: "Not ready yet", marker: "∅", tone: "neutral", guidance: "This part is not ready yet, so there is no result to show." },
   restricted: { label: "Not allowed", marker: "⌁", tone: "restricted", guidance: "This action is blocked by policy and cannot be done from here." },
   "waiting-human": { label: "Needs a person", marker: "◇", tone: "waiting", guidance: "Automatic handling stopped. Someone on your team needs to decide." },
   "stale-conflict": { label: "May be out of date", marker: "↻", tone: "warning", guidance: "Refresh and check again before acting on this." },

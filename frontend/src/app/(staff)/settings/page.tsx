@@ -1,4 +1,4 @@
-import { getSettingsFixtureScreen, SettingsScreen } from "@/features/administration";
+import { getSettingsScreen, SettingsScreen } from "@/features/administration";
 import { BusinessProfileCard } from "@/features/administration/profile/BusinessProfileCard";
 import { profileMessage, type BusinessProfileModel } from "@/features/administration/profile/model";
 import { fixtureReview } from "@/features/integration/serverScreens";
@@ -22,5 +22,5 @@ async function loadProfile(query: Query): Promise<BusinessProfileModel> {
 
 export default async function SettingsPage({ searchParams }: { readonly searchParams: Promise<Query> }) {
   const query = await searchParams;
-  return <SettingsScreen model={getSettingsFixtureScreen(query)} profile={<BusinessProfileCard model={await loadProfile(query)} />} />;
+  return <SettingsScreen model={getSettingsScreen()} profile={<BusinessProfileCard model={await loadProfile(query)} />} />;
 }
