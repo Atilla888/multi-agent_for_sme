@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { demoOrderDetail } from "@/features/orders/fixtures/demoOrders";
-import { demoIntegrations } from "@/features/administration/fixtures/demoAdministration";
+import { previewChannels } from "@/features/administration/fixtures/demoAdministration";
 import { statePresentation, type ProductState } from "./states";
 
 describe("product-state wording", () => {
@@ -29,8 +29,8 @@ describe("product-state wording", () => {
     expect(statePresentation["model-not-ready"].label).toBe("Not ready yet");
   });
 
-  it("does not claim any channel is connected", () => {
-    expect(demoIntegrations.every((item) => item.readiness !== "UNAVAILABLE" && item.mode === null)).toBe(true);
+  it("does not claim any channel is connected in the design preview", () => {
+    expect(previewChannels.items.every((item) => !item.connected && item.account === null)).toBe(true);
     expect(statePresentation["not-configured"].label).toBe("Not set up");
   });
 });

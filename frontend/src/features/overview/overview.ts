@@ -12,7 +12,7 @@ export interface HomeModel {
     readonly stockUpdatedAt: string | null;
     readonly answered: number;
     readonly questions: number;
-    /** A customer has written through a connected messenger at least once. */
+    /** At least one messenger (Telegram, WhatsApp or Instagram) is connected. */
     readonly channelWorks: boolean;
   };
   readonly attention: readonly HomeConversation[];
@@ -39,7 +39,7 @@ export interface HomeOrder {
   readonly status: OrderSummaryDto["status"];
 }
 
-type HomeApi = Pick<ReturnType<typeof readApi>, "assistantKnowledge" | "rules" | "conversations" | "orders" | "sales">;
+type HomeApi = Pick<ReturnType<typeof readApi>, "assistantKnowledge" | "rules" | "conversations" | "orders" | "sales" | "channels">;
 
 export function setupDone(setup: HomeModel["setup"]): boolean {
   return setup.products > 0 && setup.answered >= setup.questions && setup.channelWorks;
@@ -47,8 +47,10 @@ export function setupDone(setup: HomeModel["setup"]): boolean {
 
 /** Reads everything for the home screen in parallel; each part is plain data the screen only formats. */
 export async function loadHome(api: HomeApi, now: Date = new Date()): Promise<HomeModel> {
-  const [knowledge, rules, escalated, conversations, orders, history] = await Promise.all([
-    api.assistantKnowledge(), api.rules(), api.conversations("ESCALATED"), api.conversations(), api.orders(new URLSearchParams({ limit: "5" })), loadSalesHistory(api, now),
+  const [knowledge, rules, escalated, orders, history, channelWorks] = await Promise.all([
+    api.assistantKnowledge(), api.rules(), api.conversations("ESCALATED"), api.orders(new URLSearchParams({ limit: "5" })), loadSalesHistory(api, now),
+    // A failed channel read only leaves the step open; it never breaks Home.
+    api.channels().then((channels) => channels.items.some((item) => item.connected), () => false),
   ]);
   const last = history.days.at(-1)?.day ?? null;
   const from = last ? addDays(last, -29) : null;
@@ -58,7 +60,7 @@ export async function loadHome(api: HomeApi, now: Date = new Date()): Promise<Ho
     setup: {
       products: knowledge.products, inStock: knowledge.in_stock, stockUpdatedAt: knowledge.stock_updated_at,
       answered: answeredPresets(rules.map((rule) => rule.question)), questions: rulePresets.length,
-      channelWorks: conversations.length > 0,
+      channelWorks,
     },
     attention: escalated.slice(0, 5).map(conversationRow),
     sales: last && from ? { from, to: last, currency: history.currency, revenue: sum(window, "revenue"), units: sum(window, "units") } : null,

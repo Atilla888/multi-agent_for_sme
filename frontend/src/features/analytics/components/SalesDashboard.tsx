@@ -156,7 +156,7 @@ function SalesFigures({ model }: { readonly model: SalesDashboardModel }) {
       <summary>{t("table.show")}</summary>
       <Table scrollLabel={t("table.show")} className="responsive-table sales-table">
         <TableCaption className="sr-only">{t("table.caption")}</TableCaption>
-        <TableHeader><TableRow><TableHead>{bucketSize === "day" ? t("table.day") : t("table.period")}</TableHead><TableHead>{t("table.revenue")}</TableHead><TableHead>{t("table.units")}</TableHead><TableHead>{t("table.averagePrice")}</TableHead></TableRow></TableHeader>
+        <TableHeader><TableRow><TableHead>{bucketSize === "day" ? t("table.day") : t("table.period")}</TableHead><TableHead className="cell-number">{t("table.revenue")}</TableHead><TableHead className="cell-number">{t("table.units")}</TableHead><TableHead className="cell-number">{t("table.averagePrice")}</TableHead></TableRow></TableHeader>
         <TableBody>{[...model.buckets].reverse().map((bucket) => <TableRow key={bucket.start}>
           <TableCell data-label={t("table.period")}>{bucketName(t, locale, bucket, bucketSize)}</TableCell>
           <TableCell data-label={t("table.revenue")} className="cell-number">{money(bucket.revenue)}</TableCell>

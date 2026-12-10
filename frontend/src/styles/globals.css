@@ -1383,8 +1383,8 @@ ol.decision-sections { display: grid; grid-template-columns: minmax(0, 1fr); gap
 .sales-chart__value { fill: var(--foreground); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .sales-chart__hit { fill: transparent; }
 .sales-chart__mark:hover .sales-chart__hit { fill: var(--surface-hover); }
-.sales-chart__bar { fill: var(--chart-actual); transition: fill var(--motion-fast); }
-.sales-chart__mark:hover .sales-chart__bar { fill: color-mix(in srgb, var(--chart-actual) 72%, var(--foreground)); }
+.sales-chart__bar { transition: opacity var(--motion-fast); }
+.sales-chart__mark:hover .sales-chart__bar { opacity: 1 !important; }
 .sales-chart__average { stroke: var(--foreground); stroke-width: 1; stroke-dasharray: 4 4; opacity: 0.55; pointer-events: none; }
 .sales-legend { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--foreground-muted); font-size: var(--type-caption-size); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sales-legend__dash { width: 18px; border-top: 1px dashed var(--foreground); opacity: 0.55; }
@@ -1568,10 +1568,27 @@ ol.decision-sections { display: grid; grid-template-columns: minmax(0, 1fr); gap
 .conversation-filters--channels .filter-chip { gap: 4px; padding: 0 6px; }
 .conversation-filters + .conversation-filters { padding-top: 0; }
 
-/* Channels screen: grouped sections with a summary line. */
-.channel-section { display: grid; gap: var(--space-3); }
-.channel-section__title { color: var(--foreground-muted); font-size: var(--type-caption-size); font-weight: 600; letter-spacing: .02em; text-transform: uppercase; }
-.integration-card__title { display: flex; align-items: center; gap: var(--space-3); }
+/* Channels screen: one card per messenger, with its key steps, form, and the Meta step. */
+.channel-board { display: grid; gap: var(--space-4); }
+.channel-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
+@media (max-width: 900px) { .channel-grid { grid-template-columns: minmax(0, 1fr); } }
+.channel-card { min-width: 0; }
+.channel-card__title { display: flex; align-items: center; gap: var(--space-3); }
+.channel-card__body, .channel-connect, .channel-connected { display: grid; gap: var(--space-3); min-width: 0; }
+.channel-card__pitch { color: var(--foreground-muted); }
+.channel-steps { display: grid; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface-muted); }
+.channel-steps__title, .channel-meta__title { font-size: var(--type-body-size); font-weight: 600; }
+.channel-steps ol, .channel-meta ol { display: grid; gap: var(--space-1); margin: 0; padding-left: var(--space-5); list-style: decimal; overflow-wrap: anywhere; }
+.channel-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.channel-connected__account { overflow-wrap: anywhere; }
+.channel-confirm { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius-md); }
+.channel-meta { display: grid; gap: var(--space-3); padding: var(--space-3); border-radius: var(--radius-md); background: var(--status-information-bg); border: 1px solid var(--status-information); }
+.channel-meta--done { background: transparent; border-color: var(--border); }
+.channel-meta--done > summary { cursor: pointer; font-weight: 600; }
+.channel-copy { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--space-2); }
+.channel-copy .field__control { font-family: var(--font-mono); font-size: var(--type-small-size); }
+.channel-copy > p { grid-column: 1 / -1; }
+@media (max-width: 480px) { .channel-copy { grid-template-columns: minmax(0, 1fr); } }
 
 /* Wide enough for the status and channel filters to fit on one line each. */
 @media (min-width: 1221px) { .conversation-layout { grid-template-columns: minmax(320px, 340px) minmax(0, 1fr) minmax(240px, 280px); } }

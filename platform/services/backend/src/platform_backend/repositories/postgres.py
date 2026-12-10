@@ -474,6 +474,71 @@ class PostgresRepository:
             (body, self.business_id, conversation_id, message_id),
         ).fetchone()
 
+    # --- Channel accounts the owner connects from the app ----------------------------
+
+    def channel_integrations(self) -> list[dict[str, Any]]:
+        """Every integration of this business, newest first, with its last customer message."""
+        return self._connection.execute(
+            "SELECT i.id,i.channel,i.provider_account_id,i.secret_reference,i.mode,i.enabled,"
+            "i.created_at,i.updated_at,"
+            "(SELECT max(m.created_at) FROM messages m WHERE m.business_id=i.business_id "
+            " AND m.integration_id=i.id AND m.direction='INBOUND') AS last_message_at "
+            "FROM integrations i WHERE i.business_id=%s ORDER BY i.updated_at DESC",
+            (self.business_id,),
+        ).fetchall()
+
+    def enabled_integration(self, channel: str) -> dict[str, Any] | None:
+        return self._connection.execute(
+            "SELECT id,channel,provider_account_id,secret_reference,mode,enabled,updated_at "
+            "FROM integrations WHERE business_id=%s AND channel=%s AND enabled "
+            "ORDER BY updated_at DESC LIMIT 1",
+            (self.business_id, channel),
+        ).fetchone()
+
+    def save_integration(
+        self, integration_id: UUID, channel: str, provider_account_id: str, secret_reference: str
+    ) -> None:
+        """One live account per channel: the saved one is enabled, any other is switched off."""
+        self._connection.execute(
+            "UPDATE integrations SET enabled=false,updated_at=now(),version=version+1 "
+            "WHERE business_id=%s AND channel=%s AND id<>%s AND enabled",
+            (self.business_id, channel, integration_id),
+        )
+        self._connection.execute(
+            "INSERT INTO integrations(business_id,id,channel,provider_account_id,"
+            "secret_reference,mode,enabled,updated_at) VALUES (%s,%s,%s,%s,%s,'LIVE',true,now()) "
+            "ON CONFLICT (business_id,id) DO UPDATE SET provider_account_id=EXCLUDED."
+            "provider_account_id,secret_reference=EXCLUDED.secret_reference,enabled=true,"
+            "updated_at=now(),version=integrations.version+1",
+            (self.business_id, integration_id, channel, provider_account_id, secret_reference),
+        )
+
+    def disable_integrations(self, channel: str) -> list[dict[str, Any]]:
+        """Switch the channel off. Rows without messages are removed so the account is free
+        to connect elsewhere; rows with history stay (messages refer to them) but disabled."""
+        rows = self._connection.execute(
+            "SELECT id,provider_account_id,secret_reference FROM integrations "
+            "WHERE business_id=%s AND channel=%s AND enabled",
+            (self.business_id, channel),
+        ).fetchall()
+        for row in rows:
+            used = self._connection.execute(
+                "SELECT 1 FROM messages WHERE business_id=%s AND integration_id=%s LIMIT 1",
+                (self.business_id, row["id"]),
+            ).fetchone()
+            if used:
+                self._connection.execute(
+                    "UPDATE integrations SET enabled=false,updated_at=now(),version=version+1 "
+                    "WHERE business_id=%s AND id=%s",
+                    (self.business_id, row["id"]),
+                )
+            else:
+                self._connection.execute(
+                    "DELETE FROM integrations WHERE business_id=%s AND id=%s",
+                    (self.business_id, row["id"]),
+                )
+        return rows
+
     # --- Channel conversations (M08 WhatsApp adapter) -------------------------------
 
     def get_integration(self, channel: str, provider_account_id: str) -> dict[str, Any] | None:
@@ -482,6 +547,33 @@ class PostgresRepository:
             "WHERE business_id=%s AND channel=%s AND provider_account_id=%s",
             (self.business_id, channel, provider_account_id),
         ).fetchone()
+
+    def lock_sender(self, channel: str, external_user_id: str) -> None:
+        """Messages from one customer take turns until this transaction ends, so copies that
+        arrive together share one conversation and only the first is answered."""
+        self._connection.execute(
+            "SELECT pg_advisory_xact_lock(hashtext(%s))",
+            (f"{self.business_id}:{channel}:{external_user_id}",),
+        )
+
+    def chat_active_since(self, conversation_id: UUID, seconds: int) -> bool:
+        """True when this conversation had any message in the last `seconds`."""
+        row = self._connection.execute(
+            "SELECT 1 FROM messages WHERE business_id=%s AND conversation_id=%s "
+            "AND created_at > now() - make_interval(secs => %s) LIMIT 1",
+            (self.business_id, conversation_id, seconds),
+        ).fetchone()
+        return row is not None
+
+    def repeated_inbound(self, conversation_id: UUID, body: str, seconds: int = 20) -> bool:
+        """True when the customer sent this same text moments ago (a client re-send)."""
+        row = self._connection.execute(
+            "SELECT 1 FROM messages WHERE business_id=%s AND conversation_id=%s "
+            "AND direction='INBOUND' AND body=%s "
+            "AND created_at > now() - make_interval(secs => %s) LIMIT 1",
+            (self.business_id, conversation_id, body, seconds),
+        ).fetchone()
+        return row is not None
 
     def find_message_by_provider_id(
         self, integration_id: UUID, provider_message_id: str

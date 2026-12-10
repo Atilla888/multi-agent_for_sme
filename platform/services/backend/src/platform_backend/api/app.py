@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
 
+from platform_backend.api.channels import router as channels_router
 from platform_backend.api.configuration import HttpServices, trusted_url
 from platform_backend.api.reads import router
 from platform_backend.api.uploads import router as uploads_router
@@ -101,9 +102,24 @@ def create_app(http_services: HttpServices | None = None) -> FastAPI:
     application.include_router(uploads_router)
     application.include_router(channel_router)
     application.include_router(telegram_router)
+    application.include_router(channels_router)
+    if http_services is None and os.environ.get("CHANNEL_POLLING", "true").lower() == "true":
+        application.add_event_handler("startup", _start_telegram_poller)
     application.add_api_route("/health/live", liveness, methods=["GET"])
     application.add_api_route("/health/ready", readiness, methods=["GET"])
     return application
+
+
+def _start_telegram_poller() -> None:
+    """Bots connected from the app are read here when the platform has no public address."""
+    from platform_backend.api.channels import _database, _registry
+    from platform_backend.channels.accounts import TelegramPoller
+
+    try:
+        url = Settings.model_validate({}).database_url
+    except ValueError:
+        return
+    TelegramPoller.start_once(_database(), _registry(), url)
 
 
 def liveness() -> dict[str, str]:

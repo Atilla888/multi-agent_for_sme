@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { withLocale } from "@/test/intl";
-import type { ConversationSummaryDto, OrderPageDto, SalesDto } from "@/services/api/reads";
+import type { ChannelsDto, ConversationSummaryDto, OrderPageDto, SalesDto } from "@/services/api/reads";
 import { loadHome, sampleHome, setupDone, type HomeModel } from "./overview";
 import { OverviewScreen } from "./OverviewScreen";
 
@@ -13,12 +13,13 @@ function sales(target: SalesDto["target_definition"], values: Record<string, str
 
 const escalated: ConversationSummaryDto = { id, customer_id: id, customer_name: "Айгерим", channel: "TELEGRAM", status: "ESCALATED", last_message: "Можно обменять 42 на 43?", last_direction: "INBOUND", last_at: "2026-12-10T09:15:00Z", run_status: "WAITING_HUMAN", active_agent: "Support", outcome: null, version: 1, updated_at: "2026-12-10T09:15:00Z" };
 
-function api() {
+function api(channels: () => Promise<ChannelsDto> = async () => ({ public_url_ready: true, items: [] })) {
   const orders = { items: [{ id, customer_id: id, customer_name: "Данияр", channel: null, external_user_id: null, status: "CONFIRMED", currency: "KZT", total_amount: "67400.0000", total_quantity: "1.0000", reserved_quantity: "0.0000", item_summary: "Nike Air Force 1 '07, белый, размер 43", version: 1, created_at: "2025-12-30T17:54:00Z", updated_at: "2025-12-30T17:54:00Z" }], products: [] } as unknown as OrderPageDto;
   return {
     assistantKnowledge: vi.fn().mockResolvedValue({ products: 1089, in_stock: 898, stock_updated_at: "2026-12-10T07:22:00Z", sales: 2, rules: 5, last_sale_at: null }),
     rules: vi.fn().mockResolvedValue([{ id, question: "Доставка по городу", answer: "…", updated_at: null }, { id, question: "Свой вопрос", answer: "…", updated_at: null }]),
     conversations: vi.fn(async (status?: string) => status === "ESCALATED" ? [escalated] : []),
+    channels: vi.fn(channels),
     orders: vi.fn().mockResolvedValue(orders),
     sales: vi.fn(async (query: URLSearchParams) => query.get("target") === "CONFIRMED_ORDER_VALUE"
       ? sales("CONFIRMED_ORDER_VALUE", { "2025-10-01": "1000.0000", "2025-12-01": "50000.0000", "2025-12-30": "67400.0000" })
@@ -39,11 +40,22 @@ describe("Home", () => {
     const model = await loadHome(api(), new Date("2026-12-10T10:00:00Z"));
     const markup = withLocale("ru", () => renderToStaticMarkup(<OverviewScreen model={model} />));
     expect(markup).toMatch(/1\s089 товаров, 898 в наличии/);
-    for (const text of ["С чего начать", "Отвечено 1 из 7", "Подключите Telegram", "Требует внимания", "Айгерим", "Последние заказы", "Данияр", "Подтверждён"]) expect(markup).toContain(text);
+    for (const text of ["С чего начать", "Отвечено 1 из 7", "Подключите мессенджер", "Telegram, WhatsApp или Instagram — чтобы ассистент начал отвечать", "Требует внимания", "Айгерим", "Последние заказы", "Данияр", "Подтверждён"]) expect(markup).toContain(text);
     expect(markup).toMatch(/67\s400\s₸/);
     for (const text of [`>${id}<`, "67400.0000", "CONFIRMED", "Пример", "ORD-"]) expect(markup).not.toContain(text);
     expect(markup).toContain(`href="/conversations/${id}"`);
     expect(markup).toContain(`href="/orders/${id}"`);
+  });
+
+  it("marks the messenger step done once any channel is connected, and treats a failed read as not connected", async () => {
+    const telegram = { channel: "TELEGRAM" as const, connected: false, account: null, connected_at: null, last_message_at: null, setup: null };
+    const connected = await loadHome(api(async () => ({ public_url_ready: false, items: [telegram, { ...telegram, channel: "INSTAGRAM", connected: true, account: "@sneakershop.kz" }] })), new Date("2026-12-10T10:00:00Z"));
+    expect(connected.setup.channelWorks).toBe(true);
+    const none = await loadHome(api(async () => ({ public_url_ready: true, items: [telegram] })), new Date("2026-12-10T10:00:00Z"));
+    expect(none.setup.channelWorks).toBe(false);
+    const failed = await loadHome(api(async () => { throw new Error("down"); }), new Date("2026-12-10T10:00:00Z"));
+    expect(failed.setup.channelWorks).toBe(false);
+    expect(failed.setup.products).toBe(1089);
   });
 
   it("folds the steps into one line once everything is set up", () => {

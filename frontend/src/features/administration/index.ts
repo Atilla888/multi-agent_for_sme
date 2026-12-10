@@ -3,4 +3,4 @@ export { AgentRunsScreen } from "./components/AgentRunsScreen";
 export { AuditScreen } from "./components/AuditScreen";
 export { IntegrationsScreen } from "./components/IntegrationsScreen";
 export { SettingsScreen } from "./components/SettingsScreen";
-export type { AgentRunsScreenModel, AuditScreenModel, ChannelCardView, IntegrationsScreenModel, SettingsScreenModel } from "./types";
+export type { AgentRunsScreenModel, AuditScreenModel, IntegrationsScreenModel, SettingsScreenModel } from "./types";

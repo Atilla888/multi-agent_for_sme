@@ -56,16 +56,29 @@ bearer = HTTPBearer(auto_error=False)
 log = logging.getLogger("platform_backend.api.reads")
 
 # Channels a staff member can answer from the inbox, and where their configured inbox lives.
-CHANNEL_SENDERS = {"WHATSAPP": "channel_services", "TELEGRAM": "telegram_services"}
+CHANNEL_SENDERS = {
+    "WHATSAPP": "channel_services",
+    "TELEGRAM": "telegram_services",
+    "INSTAGRAM": "instagram_services",
+}
 _fallback_senders: dict[str, Any] = {}
 
 
-def _channel_sender(request: Request, channel: str) -> Any:
-    """The sender wired into the app (tests), else one built from the environment.
+def _channel_sender(request: Request, channel: str, business_id: UUID | None = None) -> Any:
+    """The sender wired into the app (tests), the account the owner connected in the app,
+    else one built from the environment.
 
     Raises ValueError when the channel is not configured.
     """
-    configured = getattr(request.app.state, CHANNEL_SENDERS[channel], None)
+    configured = getattr(request.app.state, CHANNEL_SENDERS.get(channel, ""), None)
+    if configured is None and business_id is not None:
+        from platform_backend.channels.accounts import load_account, sender_for
+
+        account = load_account(services(request).database, business_id, channel)
+        if account is not None:
+            return sender_for(account)
+    if channel == "INSTAGRAM":
+        raise ValueError("Instagram is not connected")
     if configured is not None:
         return configured.inbox._sender
     if channel not in _fallback_senders:
@@ -641,7 +654,7 @@ def reply_to_conversation(
     channel = row.get("channel")
     if channel in CHANNEL_SENDERS and row.get("external_user_id"):
         try:
-            sender = _channel_sender(request, channel)
+            sender = _channel_sender(request, channel, scope.business_id)
             provider_message_id = sender.send_text(str(row["external_user_id"]), text)
             if getattr(sender, "confirms_delivery", False):
                 final_status = "DELIVERED"
@@ -720,7 +733,7 @@ def edit_conversation_message(
     ):
         provider_message_id = str(existing["provider_message_id"])
         try:
-            sender = _channel_sender(request, channel)
+            sender = _channel_sender(request, channel, scope.business_id)
             edit_in_place = getattr(sender, "edit_text", None)
             if edit_in_place is not None:
                 # Telegram lets a bot rewrite its own message in the customer's chat.

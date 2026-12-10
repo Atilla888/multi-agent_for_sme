@@ -149,6 +149,9 @@ export const documents = defineMessages({
         hint: "A table from Excel, Google Sheets, Kaspi or MoySklad will do. We'll work out the columns ourselves.",
         example: "Download an example table",
         exampleCaption: "One row is one size and colour. The article code is optional.",
+        loaded: "Loaded: {count} items, {inStock} in stock. To change them, upload a new table.",
+        viewProducts: "Open products",
+        viewStock: "Open stock",
         result: "Done: {imported, plural, one {# product} other {# products}} uploaded out of {rows, number}.",
       },
       sales: {
@@ -412,6 +415,9 @@ export const documents = defineMessages({
         hint: "Подойдёт таблица из Excel, Google Таблиц, Kaspi или МойСклад. Колонки определим сами.",
         example: "Скачать пример таблицы",
         exampleCaption: "Одна строка — один размер и цвет. Артикул можно не указывать.",
+        loaded: "Загружено: {count} товаров, {inStock} в наличии. Чтобы что-то изменить, загрузите новую таблицу.",
+        viewProducts: "Посмотреть товары",
+        viewStock: "Посмотреть склад",
         result: "Готово: загружено {imported, plural, one {# товар} few {# товара} many {# товаров} other {# товара}} из {rows, number}.",
       },
       sales: {
@@ -675,6 +681,9 @@ export const documents = defineMessages({
         hint: "Excel, Google Кестелер, Kaspi немесе МойСклад кестесі жарайды. Бағандарды өзіміз анықтаймыз.",
         example: "Кесте үлгісін жүктеп алу",
         exampleCaption: "Бір жол — бір өлшем мен бір түс. Артикулды көрсетпесе де болады.",
+        loaded: "Жүктелді: {count} тауар, {inStock} қоймада бар. Өзгерту үшін жаңа кестені жүктеңіз.",
+        viewProducts: "Тауарларды ашу",
+        viewStock: "Қойманы ашу",
         result: "Дайын: {rows, number} ішінен {imported, plural, other {# тауар}} жүктелді.",
       },
       sales: {

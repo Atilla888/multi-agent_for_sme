@@ -169,7 +169,10 @@ describe("What your assistant knows page", () => {
     expect(markup).toContain("Обновить таблицу");
     expect(markup).toContain("Подойдёт таблица из Excel, Google Таблиц, Kaspi или МойСклад. Колонки определим сами.");
     expect(markup).toContain('href="/templates/primer-tovary.csv"');
-    expect(markup).toContain("Одна строка — один размер и цвет. Артикул можно не указывать.");
+    expect(markup).toContain("Загружено: 1 089 товаров, 898 в наличии.");
+    expect(markup).toContain('href="/products"');
+    expect(markup).not.toContain("Nike Air Force 1</td>");
+    expect(markup).not.toContain("Одна строка — один размер и цвет. Артикул можно не указывать.");
     expect(markup).toContain("Правила магазина");
     expect(markup).toContain("Курьер за 1 день");
     expect(markup).toContain("Есть ли подарочные сертификаты?");

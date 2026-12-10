@@ -9,3 +9,20 @@ services:
       DEV_AUTH_TOKEN: ${DEV_AUTH_TOKEN:?DEV_AUTH_TOKEN required for dev mode}
       DEV_AUTH_ISSUER: ${DEV_AUTH_ISSUER:?DEV_AUTH_ISSUER required for dev mode}
       DEV_AUTH_SUBJECT: ${DEV_AUTH_SUBJECT:?DEV_AUTH_SUBJECT required for dev mode}
+      # Assistant model (Claude). The key stays in the ignored .env; nothing here is a credential.
+      DEV_LLM_PROVIDER: ${DEV_LLM_PROVIDER:-claude}
+      DEV_LLM_MODEL: ${DEV_LLM_MODEL:-claude-haiku-5-5}
+      DEV_LLM_EFFORT: ${DEV_LLM_EFFORT:-medium}
+      DEV_LLM_MAX_OUTPUT_TOKENS: ${DEV_LLM_MAX_OUTPUT_TOKENS:-4096}
+      DEV_LLM_TIMEOUT_SECONDS: ${DEV_LLM_TIMEOUT_SECONDS:-45}
+      DEV_LLM_MAX_RETRIES: ${DEV_LLM_MAX_RETRIES:-2}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      TOOL_CURSOR_SIGNING_KEY: ${TOOL_CURSOR_SIGNING_KEY:-}
+      # Telegram works once TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET are in .env (see infra/telegram).
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
+      TELEGRAM_BUSINESS_ID: ${TELEGRAM_BUSINESS_ID:-${WHATSAPP_BUSINESS_ID:-}}
+      # Channels the owner connects in the app: keys are stored encrypted with this key.
+      CHANNEL_SECRETS_KEY: "${CHANNEL_SECRETS_KEY:?CHANNEL_SECRETS_KEY is required (any long random string)}"
+      # Public https address (tunnel) for WhatsApp/Instagram webhooks; empty = Telegram via polling only.
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}

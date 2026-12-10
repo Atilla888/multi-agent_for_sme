@@ -431,11 +431,17 @@ def _nullable(definition: dict[str, Any]) -> dict[str, Any]:
 class ClaudeProvider:
     """Uses the official Anthropic SDK; one request per decision, no auto tool execution.
 
-    Server-side refusal fallbacks are enabled so a safety decline on the primary model is
-    re-run on Anthropic's default fallback model inside the same request.
+    Server-side refusal fallbacks are enabled (where the model has them) so a safety decline on
+    the primary model is re-run on Anthropic's default fallback model inside the same request.
     """
 
     FALLBACK_BETA = "server-side-fallback-2026-07-01"
+
+    @staticmethod
+    def supports_fallbacks(model: str) -> bool:
+        """Haiku has no server-side refusal fallback: a declined request stays declined, so the
+        parameter is left out and the refusal is handled like any other (ProviderErrorKind.REFUSAL)."""
+        return not model.startswith("claude-haiku")
 
     def __init__(
         self,
@@ -510,9 +516,10 @@ class ClaudeProvider:
                 "effort": self.config.effort,
                 "format": {"type": "json_schema", "schema": claude_decision_schema(schema)},
             },
-            "betas": [self.FALLBACK_BETA],
-            "fallbacks": "default",
         }
+        if self.supports_fallbacks(self.config.model):
+            request["betas"] = [self.FALLBACK_BETA]
+            request["fallbacks"] = "default"
         try:
             response = self._client.beta.messages.create(**request)
         except anthropic.APITimeoutError as exc:

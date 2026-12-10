@@ -5,6 +5,7 @@
 Output, in the owner's own words (Russian headers, no codes):
     товары.xlsx / товары.csv   Название, Цвет, Размер, Цена, Остаток   (one row per size and colour)
     продажи.csv                Дата, Номер заказа, Товар, Цвет, Размер, Количество, Цена, Покупатель, Телефон
+                               three years of sales, moved so the last one is yesterday (charts look current)
     правила.txt                the shop rules, to paste into «Правила магазина»
 Needs data/sneaker_dataset/*.csv (run generate_sneaker_dataset.py first). Standard library only.
 """
@@ -13,7 +14,7 @@ import csv
 import hashlib
 import io
 import zipfile
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from xml.sax.saxutils import escape
 from zoneinfo import ZoneInfo
@@ -129,13 +130,22 @@ def main() -> None:
     orders = {r["id"]: r for r in rows("orders")}
     numbers = {oid: f"{i:06d}" for i, oid in enumerate(orders, start=1)}
 
+    def local_time(order: dict[str, str]) -> datetime:
+        return datetime.fromisoformat(order["created_at"].replace("Z", "+00:00")).astimezone(ALMATY)
+
+    # The dataset ends 30.12.2025. Move every date by whole days so the last sale is yesterday:
+    # weekdays shift a little, the shape of the year stays the same.
+    last = max(local_time(o) for o in orders.values() if o["status"] == "CONFIRMED").date()
+    yesterday = datetime.now(ALMATY).date() - timedelta(days=1)
+    shift = timedelta(days=(yesterday - last).days)
+
     def sales():
         for item in rows("order_items"):
             order = orders[item["order_id"]]
             if order["status"] != "CONFIRMED":
                 continue
             name, color, size = describe(item["product_id"])
-            local = datetime.fromisoformat(order["created_at"].replace("Z", "+00:00")).astimezone(ALMATY)
+            local = local_time(order) + shift
             yield [
                 local.strftime("%d.%m.%Y %H:%M"),
                 numbers[order["id"]],
@@ -151,7 +161,7 @@ def main() -> None:
         ["Дата", "Номер заказа", "Товар", "Цвет", "Размер", "Количество", "Цена", "Покупатель", "Телефон"],
         sales(),
     )
-    print(f"продажи.csv               {n} строк")
+    print(f"продажи.csv               {n} строк, последняя продажа {yesterday:%d.%m.%Y}")
     (OUT / "правила.txt").write_text(as_text(), encoding="utf-8")
     print("правила.txt               ответы на вопросы покупателей")
 

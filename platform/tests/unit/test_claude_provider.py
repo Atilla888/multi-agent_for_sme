@@ -84,6 +84,29 @@ def test_structured_reply_normalizes_usage_and_drops_nulls():
     )
 
 
+def test_haiku_requests_carry_no_refusal_fallback():
+    captured = {}
+
+    def handler(request):
+        captured["body"] = json.loads(request.content)
+        captured["beta"] = request.headers.get("anthropic-beta", "")
+        text = json.dumps({"decision": "ANSWER", "confidence": "HIGH", "reason_code": "OK", "response": "Да", "evidence_refs": []})
+        return httpx2.Response(200, json=_message([{"type": "text", "text": text}]))
+
+    client = anthropic.Anthropic(
+        api_key="test-only",
+        max_retries=0,
+        http_client=anthropic.DefaultHttpxClient(transport=httpx2.MockTransport(handler)),
+    )
+    haiku = DevModelConfig(provider="claude", model="claude-haiku-5-5", max_retries=0)
+    ClaudeProvider(haiku, client=client).invoke_structured(
+        system_prompt="safe", payload={"q": 1}, schema=MODEL_DECISION_SCHEMA
+    )
+    assert captured["body"]["model"] == "claude-haiku-5-5"
+    assert "fallbacks" not in captured["body"]
+    assert "server-side-fallback" not in captured["beta"]
+
+
 def test_native_tool_use_remains_unexecuted_proposal():
     def handler(request):
         body = json.loads(request.content)

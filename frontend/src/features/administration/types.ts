@@ -1,23 +1,12 @@
-import type { ChannelKey } from "@/components/ui/ChannelIcon";
+import type { ChannelsDto } from "@/services/api/reads";
 
 /**
- * How a channel can be switched on today. There is no connection API yet, so the screen never
- * claims a channel is connected or checked: "on-request" means the platform team connects it,
- * "coming-soon" means it cannot be connected yet.
+ * The Channels page: Telegram, WhatsApp and Instagram as the backend reports them. "owner-only" when
+ * the account may not even see the list, "unavailable" when it could not be read.
  */
-export type ChannelAvailability = "on-request" | "coming-soon";
-
-export interface ChannelCardView {
-  readonly id: string;
-  readonly channel: ChannelKey;
-  readonly availability: ChannelAvailability;
-  /** Kept null: the screen has no live connection state to show. */
-  readonly mode: null;
-}
-
-export interface IntegrationsScreenModel {
-  readonly items: readonly ChannelCardView[];
-}
+export type IntegrationsScreenModel =
+  | { readonly state: "ready"; readonly channels: ChannelsDto; readonly canManage: boolean }
+  | { readonly state: "owner-only" | "unavailable" };
 
 /** The time zone the workspace shows dates in (see i18n/request.ts); the screen words it. */
 export type WorkspaceTimeZone = "almaty";

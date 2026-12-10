@@ -56,7 +56,7 @@ export function AssistantKnowledgeScreen({ model, now: fixedNow }: { readonly mo
         </div>
       </CardHeader>
       <CardContent>
-        <TableImport kind="catalog" hasData={hasCatalog} exampleHref={exampleFiles.catalog} example={<CatalogExample />} onImported={() => void refresh()} />
+        <TableImport kind="catalog" hasData={hasCatalog} exampleHref={exampleFiles.catalog} example={hasCatalog ? <CatalogLoaded products={knowledge?.products ?? 0} inStock={knowledge?.in_stock ?? 0} /> : <CatalogExample />} onImported={() => void refresh()} />
       </CardContent>
     </Card>
 
@@ -113,14 +113,25 @@ const exampleRows = [
   { name: "Adidas Samba OG", color: "black", size: "40", price: "59900", stock: "0", code: "" },
 ] as const;
 
+/** Once a table is in, the example would look like the shop's own data: point to the real lists instead. */
+function CatalogLoaded({ products, inStock }: { products: number; inStock: number }) {
+  const t = useWords();
+  const n = new Intl.NumberFormat(intlLocale(useLocale() as AppLocale));
+  return <div className="knowledge-loaded">
+    <p>{t("catalog.loaded", { count: n.format(products), inStock: n.format(inStock) })}</p>
+    <p><a className="context-link" href="/products">{t("catalog.viewProducts")}</a> · <a className="context-link" href="/inventory">{t("catalog.viewStock")}</a></p>
+  </div>;
+}
+
 /** A three-row picture of the expected table, with the same columns as the downloadable example. */
 export function CatalogExample() {
   const t = useWords();
   const locale = intlLocale(useLocale() as AppLocale);
   const columns = ["name", "color", "size", "price", "stock", "code"] as const;
+  const numericColumns = new Set<string>(["size", "price", "stock"]);
   return <Table scrollLabel={t("catalog.exampleCaption")} className="knowledge-example">
     <TableCaption>{t("catalog.exampleCaption")}</TableCaption>
-    <TableHeader><TableRow>{columns.map((column) => <TableHead key={column}>{t(`fields.catalog.${column}`)}</TableHead>)}</TableRow></TableHeader>
+    <TableHeader><TableRow>{columns.map((column) => <TableHead key={column} className={numericColumns.has(column) ? "cell-number" : undefined}>{t(`fields.catalog.${column}`)}</TableHead>)}</TableRow></TableHeader>
     <TableBody>{exampleRows.map((row, index) => <TableRow key={index}>
       <TableCell>{row.name}</TableCell>
       <TableCell>{t(`example.${row.color}`)}</TableCell>

@@ -42,7 +42,7 @@ python3 data/store_upload/build_upload_files.py
 ```
 
 gives `data/store_upload/sneaker_shop/`: `товары.xlsx` (1,089 rows), `товары.csv`, `продажи.csv`
-(67,263 lines, 55,812 orders, 2023–2025) and `правила.txt`. Products load in under a second, sales in ~8 s.
+(67,263 lines, 55,812 orders, three years moved to end yesterday) and `правила.txt`. Products load in under a second, sales in ~8 s.
 
 ## Developers
 

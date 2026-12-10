@@ -290,6 +290,36 @@ export function parseShopRule(value: unknown): ShopRuleDto {
   return { id: ruleId(v.id), question: text(v.question, 1000), answer: text(v.answer), updated_at: optional(v.updated_at, date) };
 }
 export function parseShopRules(value: unknown): ShopRuleDto[] { return list(object(value).items, 500).map(parseShopRule); }
+/** The messengers the owner connects from the Channels page; the path names are their lowercase forms. */
+export type MessengerChannel = "TELEGRAM" | "WHATSAPP" | "INSTAGRAM";
+export const messengerChannels: readonly MessengerChannel[] = ["TELEGRAM", "WHATSAPP", "INSTAGRAM"];
+/** What the owner pastes once into the Meta dashboard; callback_url is null until the platform has a public address. */
+export interface ChannelSetupDto { callback_url: string | null; verify_token: string; }
+export interface ChannelStatusDto { channel: MessengerChannel; connected: boolean; account: string | null; connected_at: string | null; last_message_at: string | null; setup: ChannelSetupDto | null; }
+export interface ChannelsDto { public_url_ready: boolean; items: ChannelStatusDto[]; }
+/** Keys exactly as the backend expects them for each channel. */
+export type ChannelCredentials =
+  | { readonly channel: "TELEGRAM"; readonly bot_token: string }
+  | { readonly channel: "WHATSAPP"; readonly phone_number_id: string; readonly access_token: string; readonly app_secret: string }
+  | { readonly channel: "INSTAGRAM"; readonly access_token: string; readonly app_secret: string };
+
+function bool(value: unknown): boolean { return typeof value === "boolean" ? value : invalid(); }
+function channelSetup(value: unknown): ChannelSetupDto {
+  const v = object(value);
+  const url = v.callback_url === null || v.callback_url === undefined ? null : text(v.callback_url, 2000);
+  return { callback_url: url && /^https:\/\/[^\s]+$/.test(url) ? url : null, verify_token: text(v.verify_token, 500) };
+}
+export function parseChannelStatus(value: unknown): ChannelStatusDto {
+  const v = object(value);
+  return {
+    channel: literal(v.channel, messengerChannels), connected: bool(v.connected), account: optional(v.account, (item) => text(item, 200)),
+    connected_at: optional(v.connected_at, date), last_message_at: optional(v.last_message_at, date), setup: optional(v.setup, channelSetup),
+  };
+}
+export function parseChannels(value: unknown): ChannelsDto {
+  const v = object(value);
+  return { public_url_ready: bool(v.public_url_ready), items: list(v.items, 10).map(parseChannelStatus) };
+}
 export function parseExtractedText(value: unknown): string { return text(object(value).text, 200_000); }
 
 /** Header value for the original file name (the backend decodes it). */
@@ -345,6 +375,11 @@ export function readApi(client: ApiClient) {
     updateRule: async (id: string, question: string, answer: string) =>
       parseShopRule(await client.request(`/rules/${encodeURIComponent(id)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question, answer }), signal: AbortSignal.timeout(uploadTimeoutMs) })),
     deleteRule: async (id: string) => { await client.request<unknown>(`/rules/${encodeURIComponent(id)}`, { method: "DELETE" }); return { deleted: true as const }; },
+    // Messenger connections. Reading is open to staff; connecting and disconnecting are owner-only (403 otherwise).
+    channels: async () => parseChannels(await client.request("/channels")),
+    connectChannel: async ({ channel, ...credentials }: ChannelCredentials) =>
+      parseChannelStatus(await client.request(`/channels/${channel.toLowerCase()}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(credentials), signal: AbortSignal.timeout(30_000) })),
+    disconnectChannel: async (channel: MessengerChannel) => { await client.request<unknown>(`/channels/${channel.toLowerCase()}`, { method: "DELETE", signal: AbortSignal.timeout(30_000) }); return { disconnected: true as const }; },
     extractRuleText: async (file: ArrayBuffer, fileName: string) => parseExtractedText(await client.request("/rules/extract", upload(file, fileName))),
   };
 }

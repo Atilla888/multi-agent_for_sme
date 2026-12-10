@@ -52,6 +52,23 @@ UNKNOWN_REPLY = (
 FAILURE_REPLY = (
     "Здравствуйте! Спасибо за сообщение — сейчас к диалогу подключится наш менеджер и поможет вам."
 )
+# Greet again only after this long without any message in the chat.
+GREETING_PAUSE_SECONDS = 3 * 60 * 60
+GREETING = re.compile(
+    r"^\s*(здравствуйте|добрый\s+(день|вечер)|доброе\s+утро|привет(ствую)?|сәлеметсіз\s*бе|"
+    r"сәлем|hello|hi|good\s+(morning|afternoon|evening))\b[^.!?\n]*?[.!?,]*\s*",
+    re.IGNORECASE,
+)
+
+
+def without_greeting(text: str) -> str:
+    """Drop a leading greeting so an ongoing chat does not hear «Здравствуйте» every time."""
+    rest = GREETING.sub("", text, count=1)
+    if not rest.strip():
+        return text
+    return rest[0].upper() + rest[1:]
+
+
 CONFIRM_SUFFIX = " Reply YES to confirm."
 
 
@@ -134,6 +151,9 @@ class ChannelInbox:
             integration_id: UUID = integration["id"]
             if repository.find_message_by_provider_id(integration_id, inbound.provider_message_id):
                 return None
+            getattr(repository, "lock_sender", lambda _channel, _user: None)(
+                self._channel, inbound.external_user_id
+            )
             identity = repository.get_customer_identity(self._channel, inbound.external_user_id)
             if identity is None:
                 customer_id, identity_id = uuid4(), uuid4()
@@ -150,8 +170,18 @@ class ChannelInbox:
             if conversation_id is None:
                 conversation_id = uuid4()
                 repository.insert_conversation(conversation_id, customer_id, identity_id)
+            chat_active = bool(
+                getattr(repository, "chat_active_since", lambda _cid, _s: False)(
+                    conversation_id, GREETING_PAUSE_SECONDS
+                )
+            )
             staff_active = bool(
                 getattr(repository, "has_staff_reply", lambda _cid: False)(conversation_id)
+            )
+            repeated = inbound.text is not None and bool(
+                getattr(repository, "repeated_inbound", lambda _cid, _body: False)(
+                    conversation_id, inbound.text
+                )
             )
             message_id = uuid4()
             repository.insert_message(
@@ -161,14 +191,15 @@ class ChannelInbox:
                 inbound.provider_message_id,
                 "INBOUND",
                 inbound.text or f"[{inbound.message_type} message]",
-                "PROCESSED" if staff_active else "PROCESSING",
+                "PROCESSED" if staff_active or repeated else "PROCESSING",
                 correlation_id,
             )
             previous = repository.latest_run_for_conversation(conversation_id)
 
         conversation_events.publish(self._business_id, conversation_id, "inbound")
 
-        if staff_active:
+        if staff_active or repeated:
+            # A person is handling the chat, or this is a copy of a text just answered.
             return ChannelReply(conversation_id, None, None, "", False)
 
         if inbound.text is None:
@@ -242,6 +273,8 @@ class ChannelInbox:
             return ChannelReply(conversation_id, run_id, outcome.status, "", False)
 
         text = customer_wording(outcome)
+        if chat_active:
+            text = without_greeting(text)
         delivered = self._reply(conversation_id, inbound.external_user_id, text, correlation_id)
         return ChannelReply(conversation_id, run_id, outcome.status, text, delivered)
 
