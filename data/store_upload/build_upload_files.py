@@ -10,6 +10,7 @@ Needs data/sneaker_dataset/*.csv (run generate_sneaker_dataset.py first). Standa
 """
 
 import csv
+import hashlib
 import io
 import zipfile
 from datetime import datetime
@@ -49,6 +50,12 @@ def write_csv(path: Path, header: list[str], data) -> int:
             writer.writerow(row)
             count += 1
     return count
+
+
+def phone(seed: str) -> str:
+    """A stable, realistic-looking Kazakh mobile number for a synthetic customer."""
+    n = int(hashlib.sha1(seed.encode()).hexdigest(), 16)
+    return f"+7 70{n % 8} {n // 10 % 1000:03d} {n // 10_000 % 100:02d} {n // 1_000_000 % 100:02d}"
 
 
 def write_xlsx(path: Path, table: list[list[object]]) -> None:
@@ -136,7 +143,7 @@ def main() -> None:
                 int(float(item["quantity"])),
                 int(float(item["unit_price"])),
                 customers[order["customer_id"]]["display_name"],
-                identity.get(order["customer_id"], ""),
+                phone(identity.get(order["customer_id"], order["customer_id"])),
             ]
 
     n = write_csv(
