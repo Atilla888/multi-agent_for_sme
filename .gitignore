@@ -75,3 +75,6 @@ data/messages/generated/
 
 # Owner upload files built from the sneaker dataset (reproduced by data/store_upload/build_upload_files.py)
 data/store_upload/sneaker_shop/
+
+# Trained sales forecasting models (python -m platform_backend.forecasting.train)
+platform/var/

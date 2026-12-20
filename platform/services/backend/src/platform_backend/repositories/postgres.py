@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
@@ -24,6 +24,7 @@ from platform_backend.domain.models import (
 )
 
 if TYPE_CHECKING:
+    from platform_backend.application.store_import import StoreImporter
     from platform_backend.integrations.onec.repository import OneCRepository
     from platform_backend.knowledge.repository import KnowledgeRepository
 
@@ -74,7 +75,7 @@ class PostgresRepository:
         return OneCRepository(self._connection, self.business_id)
 
     @property
-    def store_importer(self) -> "StoreImporter":
+    def store_importer(self) -> StoreImporter:
         """Owner CSV uploads share this authorized, tenant-bound transaction."""
         from platform_backend.application.store_import import StoreImporter
 
@@ -1046,6 +1047,24 @@ class PostgresRepository:
             "AND (%s::uuid IS NULL OR i.product_id=%s::uuid) "
             "GROUP BY period,o.currency ORDER BY period,o.currency",
             (bucket, self.business_id, self.business_id, start, end, product_id, product_id),
+        ).fetchall()
+
+    def forecast_sales_rows(
+        self, first: date | None, last: date | None
+    ) -> Sequence[dict[str, Any]]:
+        """Confirmed order lines by local day and product, for training and forecasting."""
+        return self._connection.execute(
+            "SELECT (o.created_at AT TIME ZONE b.timezone)::date AS day, "
+            "i.product_id, p.name, SUM(i.quantity) AS quantity, "
+            "SUM(i.quantity*i.unit_price) AS value, o.currency "
+            "FROM orders o JOIN businesses b ON b.id=o.business_id "
+            "JOIN order_items i ON i.business_id=o.business_id AND i.order_id=o.id "
+            "JOIN products p ON p.business_id=i.business_id AND p.id=i.product_id "
+            "WHERE o.business_id=%s AND o.status='CONFIRMED' "
+            "AND (%s::date IS NULL OR (o.created_at AT TIME ZONE b.timezone)::date >= %s::date) "
+            "AND (%s::date IS NULL OR (o.created_at AT TIME ZONE b.timezone)::date <= %s::date) "
+            "GROUP BY day, i.product_id, p.name, o.currency ORDER BY day",
+            (self.business_id, first, first, last, last),
         ).fetchall()
 
     def sales_breakdown(self, start: datetime, end: datetime, limit: int) -> dict[str, Any]:

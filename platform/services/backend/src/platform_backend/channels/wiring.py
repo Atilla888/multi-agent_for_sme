@@ -27,6 +27,7 @@ from platform_backend.knowledge.service import KnowledgeContextProvider, Knowled
 from platform_backend.knowledge.storage import S3PrivateStore
 from platform_backend.repositories.postgres import PostgresDatabase
 from platform_backend.tools.executor import ToolExecutor, ToolLimits
+from platform_backend.tools.ports import ForecastServicePort
 
 
 class Endpoint(Protocol):
@@ -80,14 +81,26 @@ def _knowledge_provider(database: PostgresDatabase) -> KnowledgeProvider | None:
     return KnowledgeContextProvider(KnowledgeService(database, store, LocalFastEmbed()))
 
 
+def _forecast_service(database: PostgresDatabase) -> ForecastServicePort | None:
+    """The trained-model forecast when xgboost is installed; else the MODEL_NOT_READY default."""
+    try:
+        import xgboost  # noqa: F401
+    except ImportError:
+        return None
+    from platform_backend.forecasting.service import ArtifactForecastService, database_history
+
+    return ArtifactForecastService(database_history(database))
+
+
 def _specialists(database: PostgresDatabase) -> dict[AgentRole, SpecialistAgent]:
     signing_key = os.environ.get("TOOL_CURSOR_SIGNING_KEY", "").encode("utf-8") or os.urandom(32)
     executor = ToolExecutor(
         database,
         cursor_signing_key=signing_key,
         limits=ToolLimits(
-            max_forecast_horizon=int(os.environ.get("TOOL_MAX_FORECAST_HORIZON", "30"))
+            max_forecast_horizon=int(os.environ.get("TOOL_MAX_FORECAST_HORIZON", "14"))
         ),
+        forecast=_forecast_service(database),
     )
     brain = BusinessBrain(database, knowledge=_knowledge_provider(database))
     return make_specialists(provider_from_environment(), brain, executor)

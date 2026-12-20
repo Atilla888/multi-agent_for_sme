@@ -456,8 +456,9 @@ class ClaudeProvider:
 
     @staticmethod
     def supports_fallbacks(model: str) -> bool:
-        """Only CLAUDE_FALLBACK_PREFIXES models have a server-side refusal fallback; on others
-        (Haiku) a declined request stays declined, so the parameter is left out and the refusal is handled like any other (ProviderErrorKind.REFUSAL)."""
+        """Only CLAUDE_FALLBACK_PREFIXES models have a server-side refusal fallback. On others
+        (Haiku) a declined request stays declined, so the parameter is left out and the refusal
+        is handled like any other (ProviderErrorKind.REFUSAL)."""
         return model.startswith(CLAUDE_FALLBACK_PREFIXES)
 
     def __init__(
