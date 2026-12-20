@@ -52,7 +52,7 @@ export interface OrderSummaryDto {
 export interface OrderPageDto { items: OrderSummaryDto[]; products: ProductDto[]; }
 export interface ConversationSummaryDto { id: string; customer_id: string; customer_name: string | null; channel: "TELEGRAM" | "WHATSAPP" | "INSTAGRAM" | "WEB" | null; status: "OPEN" | "ESCALATED" | "CLOSED"; last_message: string | null; last_direction: "INBOUND" | "OUTBOUND" | null; last_at: string | null; run_status: "RUNNING" | "WAITING_HUMAN" | "SUCCEEDED" | "FAILED" | null; active_agent: "Consultant" | "Support" | "Analytics" | null; outcome: string | null; version: number; updated_at: string; }
 export interface ConversationMessageDto { id: string; direction: "INBOUND" | "OUTBOUND"; body: string; status: string; created_at: string; edited?: boolean; }
-export interface ConversationRunDto { id: string; status: "RUNNING" | "WAITING_HUMAN" | "SUCCEEDED" | "FAILED"; active_agent: "Consultant" | "Support" | "Analytics" | null; outcome: string | null; handoff_count: number; mode: "SINGLE" | "STATIC_MULTI" | "ADAPTIVE_MULTI"; routing_confidence: "HIGH" | "MEDIUM" | "LOW" | "UNKNOWN"; created_at: string; }
+export interface ConversationRunDto { id: string; status: "RUNNING" | "WAITING_HUMAN" | "SUCCEEDED" | "FAILED"; active_agent: "Consultant" | "Support" | "Analytics" | null; agents: readonly ("Consultant" | "Support" | "Analytics")[]; outcome: string | null; handoff_count: number; mode: "SINGLE" | "STATIC_MULTI" | "ADAPTIVE_MULTI"; routing_confidence: "HIGH" | "MEDIUM" | "LOW" | "UNKNOWN"; created_at: string; }
 export interface ConversationDetailDto { conversation: ConversationSummaryDto; messages: ConversationMessageDto[]; runs: ConversationRunDto[]; }
 /** GET /analytics/breakdown: confirmed orders in [start, end), their revenue and the best-selling models by revenue. */
 export interface SalesBreakdownDto { orders: number; value: string; average_check: string | null; top_models: { name: string; units: string; value: string }[]; }
@@ -191,7 +191,7 @@ export function parseConversationDetail(value: unknown): ConversationDetailDto {
   return {
     conversation: parseConversationSummary(v.conversation),
     messages: list(v.messages, 200).map(parseConversationMessage),
-    runs: list(v.runs, 50).map(item => { const r = object(item); return { id: uuid(r.id), status: literal(r.status, runStatuses), active_agent: optional(r.active_agent, (a) => literal(a, agents)), outcome: nullable(r.outcome), handoff_count: count(r.handoff_count), mode: literal(r.mode, ["SINGLE", "STATIC_MULTI", "ADAPTIVE_MULTI"]), routing_confidence: literal(r.routing_confidence, ["HIGH", "MEDIUM", "LOW", "UNKNOWN"]), created_at: date(r.created_at) }; }),
+    runs: list(v.runs, 50).map(item => { const r = object(item); return { id: uuid(r.id), status: literal(r.status, runStatuses), active_agent: optional(r.active_agent, (a) => literal(a, agents)), agents: Array.isArray(r.agents) ? r.agents.slice(0, 3).map((a) => literal(a, agents)) : [], outcome: nullable(r.outcome), handoff_count: count(r.handoff_count), mode: literal(r.mode, ["SINGLE", "STATIC_MULTI", "ADAPTIVE_MULTI"]), routing_confidence: literal(r.routing_confidence, ["HIGH", "MEDIUM", "LOW", "UNKNOWN"]), created_at: date(r.created_at) }; }),
   };
 }
 

@@ -8,7 +8,7 @@ import { initials } from "@/components/layout/sessionDisplay";
 import { Avatar, Button, ChannelBadge, ChannelIcon, EmptyState, StateNotice, StatusBadge, Textarea, channelNames } from "@/components/ui";
 import { avatarHue } from "@/components/ui/Avatar";
 import { intlLocale } from "@/i18n/locales";
-import type { ConversationMessageDto, ConversationSummaryDto } from "@/services/api/reads";
+import type { ConversationMessageDto, ConversationRunDto, ConversationSummaryDto } from "@/services/api/reads";
 import type { ProductState } from "@/types/states";
 import { channels, type ConversationsRead } from "./adapters";
 import { conversationState } from "./conversationState";
@@ -38,8 +38,11 @@ function when(value: string | null, locale: string): string {
 
 type InboxTranslator = ReturnType<typeof useTranslations<"integration">>;
 
-/** Who answers: always "Assistant" for the shop owner; internal agent roles stay behind the scenes. */
-function agentName(t: InboxTranslator): string {
+/** Who answered a run: the agent role(s) the router chose, a person on handoff, else "Assistant". */
+function agentName(t: InboxTranslator, run?: Pick<ConversationRunDto, "agents" | "status">): string {
+  // Which agent answered: two names when the router split the message, a person on handoff.
+  if (run?.agents.length) return run.agents.map((role) => t(`inbox.agentRole.${role}`)).join(" + ");
+  if (run?.status === "WAITING_HUMAN") return t("inbox.humanOperator");
   return t("inbox.assistant");
 }
 
@@ -379,7 +382,7 @@ export function RealConversationsScreen({ model }: { readonly model: Conversatio
           <section className="details-panel__group">
             <h3>{t("inbox.runs")}</h3>
             {selected.runs.length ? <ul className="run-list">{selected.runs.slice(0, 5).map((run) => <li key={run.id} className="run-list__row">
-              <span className="details-grid__inline"><Avatar variant="agent" accessibleName={agentName(t)} initials="" />{agentName(t)}</span>
+              <span className="details-grid__inline"><Avatar variant="agent" accessibleName={agentName(t, run)} initials="" />{agentName(t, run)}</span>
               <span className="run-list__meta"><StatusBadge state={conversationState({ status: "OPEN", run_status: run.status, outcome: run.outcome })} /><time>{when(run.created_at, locale)}</time>{run.handoff_count ? <span>{t("inbox.handedOverOnce")}</span> : null}</span>
               <span className="run-list__meta">{t(`inbox.mode.${run.mode}`)} · {t(`inbox.confidence.${run.routing_confidence}`)}</span>
             </li>)}</ul> : <p className="muted-copy">{t("inbox.noRuns")}</p>}

@@ -587,6 +587,7 @@ def conversation(conversation_id: UUID, scope: Principal, http: Services) -> Con
                 id=item["id"],
                 status=item["status"],
                 active_agent=item["active_agent"],
+                agents=_run_agents(item),
                 outcome=item["reason_code"],
                 handoff_count=item["handoff_count"],
                 mode=item["mode"],
@@ -792,3 +793,19 @@ def clear_conversation_history(
 
     conversation_events.publish(scope.business_id, conversation_id, "cleared")
     return ConversationClearResponse(cleared=True)
+
+
+_AGENT_ROLES = ("Consultant", "Support", "Analytics")
+
+
+def _run_agents(item: dict[str, Any]) -> list[Any]:
+    """Agents of a run: the split list in the metadata, else the active agent."""
+    metadata = item.get("execution_metadata") or {}
+    listed = [
+        entry.get("role")
+        for entry in metadata.get("agents") or []
+        if isinstance(entry, dict) and entry.get("role") in _AGENT_ROLES
+    ]
+    if listed:
+        return listed
+    return [item["active_agent"]] if item.get("active_agent") in _AGENT_ROLES else []

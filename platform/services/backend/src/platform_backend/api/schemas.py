@@ -214,6 +214,8 @@ class ConversationRunDto(ReadDto):
     id: UUID
     status: Literal["RUNNING", "WAITING_HUMAN", "SUCCEEDED", "FAILED"]
     active_agent: Literal["Consultant", "Support", "Analytics"] | None
+    # Every agent that answered in the run, in order; two when the router split the message.
+    agents: list[Literal["Consultant", "Support", "Analytics"]] = []
     outcome: str | None
     handoff_count: int
     mode: Literal["SINGLE", "STATIC_MULTI", "ADAPTIVE_MULTI"]
