@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import logging
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -44,6 +45,41 @@ ROLE_PURPOSE = {
     AgentRole.ANALYTICS: ContextPurpose.ANALYTICS,
 }
 
+
+
+log = logging.getLogger(__name__)
+
+_OPTIONAL_FIELDS = ("response", "clarification", "tool_name", "tool_arguments", "target_agent")
+
+
+def _normalize_proposal(proposal: Any) -> Any:
+    """Models often fill every schema field: empty strings, nulls, or tool fields on a
+    non-tool decision. Those carry no meaning, so they are dropped before the strict
+    contract is checked; anything with content is still validated as sent."""
+    if not isinstance(proposal, dict):
+        return proposal
+    cleaned = {
+        key: value
+        for key, value in proposal.items()
+        if not (key in _OPTIONAL_FIELDS and value in (None, "", {}))
+    }
+    if cleaned.get("evidence_refs") is None:
+        cleaned.pop("evidence_refs", None)
+    if cleaned.get("decision") != "CALL_TOOL":
+        cleaned.pop("tool_name", None)
+        cleaned.pop("tool_arguments", None)
+    if cleaned.get("decision") != "HANDOFF":
+        cleaned.pop("target_agent", None)
+    return cleaned
+
+
+def _error_summary(error: Exception) -> str:
+    if isinstance(error, ValidationError):
+        return "; ".join(
+            f"{'.'.join(str(part) for part in item['loc'])}: {item['type']}"
+            for item in error.errors()
+        )
+    return type(error).__name__
 
 @dataclass(frozen=True)
 class SpecialistRequest:
@@ -226,11 +262,15 @@ class SpecialistAgent:
                 model_calls += 1
                 input_tokens += reply.metadata.usage.input_tokens
                 output_tokens += reply.metadata.usage.output_tokens
-                decision = AgentDecision.model_validate_json(json.dumps(reply.proposal))
+                decision = AgentDecision.model_validate_json(
+                    json.dumps(_normalize_proposal(reply.proposal))
+                )
             except ProviderFailure as failure:
                 events.append(AgentEvent("PROVIDER_ERROR", failure.kind.value))
                 return outcome(OutcomeStatus.DEPENDENCY_FAILURE, "Model service is unavailable.")
-            except (ValidationError, ValueError, TypeError):
+            except (ValidationError, ValueError, TypeError) as error:
+                # Field names and error types only: no message text or tool arguments in logs.
+                log.warning("model decision rejected: %s", _error_summary(error))
                 events.append(AgentEvent("MODEL_REJECTED", "INVALID_STRUCTURED_DECISION"))
                 return outcome(
                     OutcomeStatus.SAFE_FAILURE, "I could not validate the proposed action."
