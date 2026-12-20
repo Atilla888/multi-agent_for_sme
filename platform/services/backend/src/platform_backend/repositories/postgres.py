@@ -919,12 +919,17 @@ class PostgresRepository:
         q = query.strip() if query and query.strip() else None
         words = search_words(q)
         return self._connection.execute(
+            # The page of orders is picked first; totals and item names are then summed for
+            # those rows only, not for every order of the shop (seconds on a long history).
             "SELECT o.id,o.customer_id,o.status,o.currency,o.version,o.created_at,o.updated_at,"
-            "o.delivery_reference,cu.display_name AS customer_name,ci.channel,ci.external_user_id,"
+            "o.delivery_reference,o.customer_name,o.channel,o.external_user_id,"
             "COALESCE(agg.total_amount, 0::numeric(18,4)) AS total_amount,"
             "COALESCE(agg.total_qty, 0::numeric(18,4)) AS total_qty,"
             "COALESCE(agg.reserved_qty, 0::numeric(18,4)) AS reserved_qty,"
             "COALESCE(agg.item_summary, '') AS item_summary "
+            "FROM (SELECT o.id,o.business_id,o.customer_id,o.status,o.currency,o.version,"
+            "o.created_at,o.updated_at,o.delivery_reference,cu.display_name AS customer_name,"
+            "ci.channel,ci.external_user_id "
             "FROM orders o "
             "LEFT JOIN customers cu ON cu.business_id=o.business_id AND cu.id=o.customer_id "
             "LEFT JOIN LATERAL ("
@@ -932,18 +937,6 @@ class PostgresRepository:
             "  WHERE ci.business_id=o.business_id AND ci.customer_id=o.customer_id "
             "  ORDER BY ci.created_at DESC LIMIT 1"
             ") ci ON true "
-            "LEFT JOIN LATERAL ("
-            "  SELECT SUM(oi.quantity * oi.unit_price)::numeric(18,4) AS total_amount,"
-            "         SUM(oi.quantity)::numeric(18,4) AS total_qty,"
-            "         SUM(oi.reserved_qty)::numeric(18,4) AS reserved_qty,"
-            "         string_agg(COALESCE(p.name, oi.product_id::text) || "
-            "           CASE WHEN oi.quantity = 1 THEN '' ELSE ' × ' || "
-            "           trim(trailing '.' from trim(trailing '0' from oi.quantity::text)) END, "
-            "           ', ' ORDER BY oi.id) AS item_summary "
-            "  FROM order_items oi "
-            "  LEFT JOIN products p ON p.business_id=oi.business_id AND p.id=oi.product_id "
-            "  WHERE oi.business_id=o.business_id AND oi.order_id=o.id"
-            ") agg ON true "
             "WHERE o.business_id=%s "
             "AND (%s::text IS NULL OR o.status=%s) "
             "AND (%s::uuid IS NULL OR o.customer_id=%s::uuid) "
@@ -956,7 +949,20 @@ class PostgresRepository:
             "    WHERE si.business_id=o.business_id AND si.order_id=o.id "
             "    AND NOT EXISTS (SELECT 1 FROM unnest(%s::text[]) AS w(word) "
             "      WHERE strpos(lower(sp.name),w.word)=0))) "
-            "ORDER BY o.created_at DESC,o.id DESC LIMIT %s OFFSET %s",
+            "ORDER BY o.created_at DESC,o.id DESC LIMIT %s OFFSET %s) o "
+            "LEFT JOIN LATERAL ("
+            "  SELECT SUM(oi.quantity * oi.unit_price)::numeric(18,4) AS total_amount,"
+            "         SUM(oi.quantity)::numeric(18,4) AS total_qty,"
+            "         SUM(oi.reserved_qty)::numeric(18,4) AS reserved_qty,"
+            "         string_agg(COALESCE(p.name, oi.product_id::text) || "
+            "           CASE WHEN oi.quantity = 1 THEN '' ELSE ' × ' || "
+            "           trim(trailing '.' from trim(trailing '0' from oi.quantity::text)) END, "
+            "           ', ' ORDER BY oi.id) AS item_summary "
+            "  FROM order_items oi "
+            "  LEFT JOIN products p ON p.business_id=oi.business_id AND p.id=oi.product_id "
+            "  WHERE oi.business_id=o.business_id AND oi.order_id=o.id"
+            ") agg ON true "
+            "ORDER BY o.created_at DESC,o.id DESC",
             (
                 self.business_id,
                 status,

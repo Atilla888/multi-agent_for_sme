@@ -13,7 +13,8 @@ RUN python -m pip install --upgrade pip==25.2 && \
       SQLAlchemy==2.0.54 'uvicorn[standard]==0.35.0' 'PyJWT[crypto]==2.15.0' \
       fastembed==0.8.1 boto3==1.44.19 httpx==0.28.1 \
       anthropic==1.15.0 httpx2==2.14.0 httpcore2==2.14.0 jiter==0.17.0 \
-      docstring-parser==0.18.0 opentelemetry-api==1.45.1
+      docstring-parser==0.18.0 opentelemetry-api==1.45.1 \
+      pandas==3.1.2 xgboost==3.4.1
 
 FROM dependencies AS model-assets
 ENV HF_HOME=/tmp/hf XDG_CACHE_HOME=/tmp
