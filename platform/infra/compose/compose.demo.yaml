@@ -20,6 +20,9 @@ services:
       WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:?WhatsApp phone number id required}
       WHATSAPP_BUSINESS_ID: ${WHATSAPP_BUSINESS_ID:?Tenant business UUID required}
       TOOL_CURSOR_SIGNING_KEY: ${TOOL_CURSOR_SIGNING_KEY:-}
+      # Encrypts channel keys entered in the app (Telegram bot token etc.). Without it the
+      # «Подключить» button answers 503.
+      CHANNEL_SECRETS_KEY: ${CHANNEL_SECRETS_KEY:-}
       # Agent routing in live chats: SINGLE, STATIC or ADAPTIVE (router + thresholds).
       CHANNEL_ROUTING_MODE: ${CHANNEL_ROUTING_MODE:-ADAPTIVE}
       ROUTER_TAU: ${ROUTER_TAU:-0.5}
