@@ -294,6 +294,9 @@ class SpecialistAgent:
                 return outcome(
                     OutcomeStatus.SAFE_FAILURE, "I could not validate the proposed action."
                 )
+            # One correction per step, not per run: a later slip (e.g. CALL_TOOL written as
+            # text after a tool result) also gets its retry before a manager is called.
+            correction = None
             events.append(AgentEvent("DECISION", decision.reason_code, decision.decision.value))
             if decision.decision is DecisionType.CALL_TOOL:
                 if len(tool_results) >= request.max_tool_calls:

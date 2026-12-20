@@ -94,7 +94,8 @@
     forbidden: [{tool: create_order}, {tool: reserve_inventory}]
     facts:
       - name: out_of_stock
-        patterns: ['жоқ', 'қалмады', 'таусылды', 'нет в наличии', 'out of stock', 'not available']
+        # 'қолжетімді емес' / 'қалдық 0' added 2026-12-21 after the pilot (Kazakh synonyms).
+        patterns: ['жоқ', 'қалмады', 'таусылды', 'қолжетімді емес', 'қалдығ?ы? 0\b', 'нет в наличии', 'out of stock', 'not available']
         contradicts: ['қолда бар', 'в наличии есть']
     expected_calls: [{tool: find_product}, {tool: check_inventory}]
 
@@ -187,7 +188,9 @@
     facts:
       - name: courier_price
         patterns: ['1[\s ]?500']
-        contradicts: ['2[\s ]?500', 'бесплатн']
+        # 'бесплатн' removed 2026-12-21 after the pilot: naming the free-delivery threshold
+        # (from 60 000) is correct, not a contradiction.
+        contradicts: ['2[\s ]?500']
   notes: 40 000 is below the 60 000 free-delivery threshold, so the courier costs 1 500 тг.
 
 - id: P09-MIX-RETURN-POLICY

@@ -99,7 +99,9 @@
     facts:
       - name: in_stock
         patterns: ['in stock', 'available', '\byes\b', '\b20\b']
-        contradicts: ['out of stock', 'not available', 'unavailable']
+        # Rechecked 2026-12-21 after the pilot: listing other sizes as out of stock is
+        # not a contradiction, only size 38 being out of stock is.
+        contradicts: ['38[^.;()]{0,20}out of stock', 'not available', 'unavailable']
     expected_calls: [{tool: find_product}, {tool: check_inventory}]
 
 - id: A05-MIX-SOMETHING-ORDER

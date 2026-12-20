@@ -29,11 +29,42 @@ if TYPE_CHECKING:
     from platform_backend.knowledge.repository import KnowledgeRepository
 
 
+# Catalog names spell colours in English ("New Balance 530 White EU 42"), while customers
+# write "белые" or "ақ". A Russian or Kazakh colour word is searched as its English one.
+_COLOUR_STEMS: tuple[tuple[str, str], ...] = (
+    ("бел", "white"),
+    ("ақ", "white"),
+    ("чёрн", "black"),
+    ("черн", "black"),
+    ("қара", "black"),
+    ("сер", "grey"),
+    ("сұр", "grey"),
+    ("зел", "green"),
+    ("жасыл", "green"),
+    ("красн", "red"),
+    ("қызыл", "red"),
+    ("коричн", "brown"),
+    ("қоңыр", "brown"),
+    ("беж", "beige"),
+    ("кремов", "cream"),
+    ("темно-син", "navy"),
+    ("тёмно-син", "navy"),
+)
+
+
+def _catalog_word(word: str) -> str:
+    for stem, colour in _COLOUR_STEMS:
+        # Short Kazakh stems ("ақ") must be the whole word; Russian ones are prefixes.
+        if word == stem or (len(stem) > 2 and word.startswith(stem)):
+            return colour
+    return word
+
+
 def search_words(query: str | None) -> list[str]:
     """Lower-case search words; each one must match on its own (at most 8, no blanks)."""
     if not query:
         return []
-    return [word for word in query.lower().split() if word][:8]
+    return [_catalog_word(word) for word in query.lower().split() if word][:8]
 
 
 class PostgresDatabase:

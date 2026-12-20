@@ -39,3 +39,49 @@ def test_a_long_reason_code_is_cut_to_its_label():
     )
     assert cleaned["reason_code"] == "SIZE_MISSING"
     AgentDecision.model_validate_json(json.dumps(cleaned))
+
+
+def test_each_step_gets_its_own_correction():
+    """Pilot 2026-12-21: after a tool result the model wrote CALL_TOOL as text a second
+    time, and because the one correction was already spent the customer went to a manager."""
+    from uuid import uuid4
+
+    from platform_backend.agents.contracts import OutcomeStatus
+    from platform_backend.agents.runtime import SpecialistAgent
+    from platform_backend.domain.context import AgentRole
+    from tests.experimental.test_ollama_specialist_runtime import (
+        ControlledProvider,
+        RecordingExecutor,
+        StubBrain,
+        _make_request,
+    )
+
+    text_tool_call = {"decision": "CALL_TOOL", "confidence": "HIGH", "reason_code": "LOOKUP"}
+    provider = ControlledProvider(
+        [
+            text_tool_call,
+            {
+                "decision": "CALL_TOOL",
+                "confidence": "UNKNOWN",
+                "reason_code": "MODEL_TOOL_PROPOSAL",
+                "tool_name": "get_order",
+                "tool_arguments": {"order_id": str(uuid4())},
+                "evidence_refs": [],
+            },
+            text_tool_call,
+            {
+                "decision": "RESPOND",
+                "confidence": "HIGH",
+                "reason_code": "ANSWERED",
+                "response": "Ваш заказ подтверждён.",
+            },
+        ]
+    )
+    agent = SpecialistAgent(
+        AgentRole.SUPPORT, provider=provider, brain=StubBrain(), executor=RecordingExecutor()
+    )
+    outcome = agent.run(_make_request(AgentRole.SUPPORT, "Где мой заказ?"))
+    # Both slips were corrected and the run reached the final decision (no safe failure).
+    assert outcome.status is not OutcomeStatus.SAFE_FAILURE
+    assert outcome.model_requests == 4
+    assert [e.reason_code for e in outcome.events].count("INVALID_STRUCTURED_DECISION") == 2

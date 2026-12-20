@@ -115,3 +115,61 @@ class ToolResult(BaseModel):
     resource_versions: dict[str, int] = Field(default_factory=dict)
     observed_at: datetime
     source_refs: tuple[str, ...] = ()
+
+
+# What each tool returns and when to call it. The model sees only these descriptions
+# and the input schemas, so a vague description makes it pick the wrong tool
+# (pilot 2026-12-21: "where is my order?" answered with get_order, not delivery).
+TOOL_DESCRIPTIONS: dict[str, str] = {
+    "find_product": (
+        "Search the shop catalog by words of the product name or by SKU. Returns matching "
+        "products with id, SKU, name, unit price and version. Product names are in English "
+        "(brand, model, colour such as White/Black, size as 'EU 42'); write the query in "
+        "English words, e.g. 'Samba White 42'. Call it first whenever a customer names a "
+        "product. It does not show stock: call check_inventory next."
+    ),
+    "check_inventory": (
+        "Return the available and reserved quantity for up to 50 product ids from "
+        "find_product. Call it for every 'do you have / is it in stock / есть ли' question; "
+        "available 0 means out of stock. Checking stock does not reserve it."
+    ),
+    "find_customer": (
+        "Return the current customer's profile (id and name). Call it before create_order "
+        "to get the customer_id."
+    ),
+    "get_order": (
+        "Return an order's status, lines, quantities, prices and version. Use it for "
+        "questions about what is in an order or whether it is confirmed. It does NOT "
+        "contain delivery or shipping information: use get_delivery_status for that."
+    ),
+    "create_order": (
+        "Create a new order for the customer from product ids, quantities and the product "
+        "version seen in find_product. Writes data: only after the customer explicitly "
+        "confirmed the exact items and price."
+    ),
+    "update_order": (
+        "Change an existing order. No changes are approved yet, so size changes, "
+        "cancellations and returns go to a person instead."
+    ),
+    "reserve_inventory": (
+        "Reserve stock for a created order, using the order and inventory versions. "
+        "Writes data: only after the order exists and the customer confirmed it."
+    ),
+    "get_delivery_status": (
+        "Return where an order is in delivery: status (e.g. IN_TRANSIT, DELIVERED), "
+        "carrier reference and dates. Call it for every 'where is my order / when will it "
+        "arrive / has it shipped / қайда' question, even if you already called get_order."
+    ),
+    "get_sales_report": (
+        "Owner only. Return confirmed-order units or value for a period, split by day, "
+        "week or month. Use it for past sales questions; confirmed orders are not revenue."
+    ),
+    "forecast_sales": (
+        "Owner only. Forecast confirmed-order units or value for the next periods after "
+        "as_of, with uncertainty. Use it for questions about future sales."
+    ),
+}
+
+
+def tool_description(name: str) -> str:
+    return TOOL_DESCRIPTIONS.get(name, f"Business tool {name}")

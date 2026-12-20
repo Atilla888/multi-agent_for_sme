@@ -114,6 +114,9 @@ def test_native_tool_use_remains_unexecuted_proposal():
         body = json.loads(request.content)
         assert body["tools"][0]["name"] == "find_product"
         assert body["tools"][0]["input_schema"] == {"type": "object"}
+        # The model learns what the tool is for, and proposes one tool per step.
+        assert "catalog" in body["tools"][0]["description"]
+        assert body["tool_choice"] == {"type": "auto", "disable_parallel_tool_use": True}
         return httpx2.Response(
             200,
             json=_message(
@@ -252,3 +255,11 @@ def test_transport_schema_keeps_decision_fields_only():
     }
     assert schema["required"][:3] == ["decision", "confidence", "reason_code"]
     assert schema["properties"]["target_agent"]["anyOf"][1] == {"type": "null"}
+
+
+def test_every_tool_has_a_real_description():
+    from platform_backend.tools.contracts import TOOL_DESCRIPTIONS, TOOL_INPUTS
+
+    assert set(TOOL_DESCRIPTIONS) == set(TOOL_INPUTS)
+    assert all(len(text) > 60 for text in TOOL_DESCRIPTIONS.values())
+    assert "get_delivery_status" in TOOL_DESCRIPTIONS["get_order"]

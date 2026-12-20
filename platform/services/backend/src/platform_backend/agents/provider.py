@@ -11,6 +11,8 @@ from typing import Any, Protocol
 import anthropic
 import httpx
 
+from platform_backend.tools.contracts import tool_description
+
 log = logging.getLogger("platform_backend.agents.provider")
 
 
@@ -216,7 +218,7 @@ class GeminiProvider:
                     "functionDeclarations": [
                         {
                             "name": name,
-                            "description": f"Trusted business tool {name}",
+                            "description": tool_description(name),
                             "parametersJsonSchema": tool_schema,
                         }
                         for name, tool_schema in tools.items()
@@ -519,7 +521,7 @@ class ClaudeProvider:
         tool_params = [
             {
                 "name": name,
-                "description": f"Trusted business tool {name}",
+                "description": tool_description(name),
                 "input_schema": tool_schema,
             }
             for name, tool_schema in tools.items()
@@ -544,6 +546,10 @@ class ClaudeProvider:
                 "format": {"type": "json_schema", "schema": transport_schema},
             },
         }
+        if tool_params:
+            # One tool per step: the runtime executes a single proposal at a time, and a
+            # reply with two tool_use blocks used to fail the whole run (pilot T01, T04).
+            request["tool_choice"] = {"type": "auto", "disable_parallel_tool_use": True}
         if self.supports_fallbacks(self.config.model):
             request["betas"] = [self.FALLBACK_BETA]
             request["fallbacks"] = "default"
