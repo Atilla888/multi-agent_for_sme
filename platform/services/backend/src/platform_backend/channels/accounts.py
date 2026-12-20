@@ -22,6 +22,7 @@ import psycopg
 
 from platform_backend.channels import instagram_accounts as instagram
 from platform_backend.channels.inbox import ChannelInbox
+from platform_backend.channels.routing import live_routing
 from platform_backend.channels.secrets import SecretsUnavailable, is_sealed, open_sealed, seal
 from platform_backend.channels.telegram import TelegramClient, TelegramSettings, parse_update
 from platform_backend.channels.whatsapp import WhatsAppClient, WhatsAppSettings
@@ -341,6 +342,7 @@ class ChannelRegistry:
                     business_id=account.business_id,
                     channel=account.channel,
                     run_timeout_seconds=int(os.environ.get("CHANNEL_RUN_TIMEOUT_SECONDS", "60")),
+                    **live_routing(),
                 )
                 self._inboxes[key] = inbox
             return inbox

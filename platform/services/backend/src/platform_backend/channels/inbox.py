@@ -5,6 +5,7 @@ and the customer-facing wording of each outcome. The specialist only proposes; t
 trusted executor decides; this module never grants anything the model asked for.
 """
 
+import logging
 import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -12,11 +13,31 @@ from typing import Any, Protocol
 from uuid import UUID, uuid4
 
 from platform_backend.agents.contracts import AgentOutcome, OutcomeStatus
+from platform_backend.agents.provider import ProviderFailure
 from platform_backend.agents.runtime import SpecialistAgent, SpecialistRequest
 from platform_backend.channels.events import conversation_events
 from platform_backend.channels.whatsapp import ChannelSendError, DeliveryStatus, InboundMessage
 from platform_backend.domain.context import AgentRole, PrincipalContext, PrincipalKind
+from platform_backend.orchestration.policy import (
+    Mode,
+    RoutingAction,
+    Thresholds,
+    adaptive_rule,
+    confidence_bucket,
+    static_rule,
+)
+from platform_backend.orchestration.router import (
+    AGENT_FOR_CLASS,
+    CLASS_DESCRIPTIONS,
+    RouteClass,
+    Router,
+    RouterInput,
+    SenderRole,
+    mask_probabilities,
+)
 from platform_backend.repositories.postgres import PostgresDatabase
+
+log = logging.getLogger(__name__)
 
 
 class Sender(Protocol):
@@ -52,6 +73,13 @@ UNKNOWN_REPLY = (
 FAILURE_REPLY = (
     "Здравствуйте! Спасибо за сообщение — сейчас к диалогу подключится наш менеджер и поможет вам."
 )
+# A routed handoff happens before any agent runs, so the wording follows the message language.
+HANDOFF_REPLIES = {
+    "ru": FAILURE_REPLY,
+    "kk": "Хабарламаңызға рақмет — қазір диалогқа менеджеріміз қосылып, сізге көмектеседі.",
+    "en": ESCALATED_REPLY,
+}
+_RUN_STATUS_ORDER = ("SUCCEEDED", "WAITING_HUMAN", "FAILED")
 # Greet again only after this long without any message in the chat.
 GREETING_PAUSE_SECONDS = 3 * 60 * 60
 GREETING = re.compile(
@@ -111,6 +139,20 @@ def _awaits_confirmation(outcome: AgentOutcome) -> bool:
     )
 
 
+@dataclass(frozen=True)
+class _Routed:
+    """What the router decided for one message, before any agent runs."""
+
+    roles: tuple[AgentRole, ...]
+    scopes: tuple[str | None, ...]
+    # Set when no agent runs: the router's own question, or the handoff wording.
+    reply: str | None
+    handoff: bool
+    bucket: str
+    reason_code: str
+    metadata: dict[str, Any]
+
+
 class ChannelInbox:
     def __init__(
         self,
@@ -122,6 +164,9 @@ class ChannelInbox:
         channel: str,
         policy_version: str = "m08-dev-1",
         run_timeout_seconds: int = 60,
+        mode: Mode = Mode.SINGLE,
+        router: Router | None = None,
+        thresholds: Thresholds | None = None,
     ) -> None:
         self._database = database
         self._specialists = specialists
@@ -130,6 +175,10 @@ class ChannelInbox:
         self._channel = channel
         self._policy_version = policy_version
         self._timeout = run_timeout_seconds
+        # SINGLE keeps the keyword route; STATIC and ADAPTIVE ask the router (note §1.4).
+        self._mode = mode if router is not None else Mode.SINGLE
+        self._router = router
+        self._thresholds = thresholds or Thresholds()
 
     def record_status(self, provider_account_id: str, status: DeliveryStatus) -> bool:
         with self._database.transaction(self._business_id) as repository:
@@ -222,15 +271,42 @@ class ChannelInbox:
         if awaiting and previous_agent in {item.value for item in available}:
             role = AgentRole(previous_agent)
 
+        # Routed modes: the router picks the agent, except when the customer is answering a
+        # confirmation request, which always returns to the agent that asked.
+        routed = None if awaiting else self._route_message(inbound.text, previous)
+        plan: list[tuple[AgentRole, str | None]] = [(role, None)]
+        if routed is not None and routed.roles:
+            plan = list(zip(routed.roles, routed.scopes, strict=True))
+
         run_id = uuid4()
-        deadline = datetime.now(UTC) + timedelta(seconds=self._timeout)
+        deadline = datetime.now(UTC) + timedelta(seconds=self._timeout * len(plan))
+        base: dict[str, Any] = {"channel": self._channel, "write_confirmed": write_confirmed}
         with self._database.transaction(self._business_id) as repository:
-            repository.insert_agent_run(
+            if routed is None:
+                repository.insert_agent_run(run_id, message_id, plan[0][0].value, deadline, base)
+            else:
+                base.update(routed.metadata)
+                repository.insert_agent_run(
+                    run_id,
+                    message_id,
+                    plan[0][0].value if routed.roles else None,
+                    deadline,
+                    base,
+                    mode=self._mode.value,
+                    routing_confidence=routed.bucket,
+                    reason_code=routed.reason_code,
+                )
+
+        if routed is not None and not routed.roles:
+            return self._finish_without_agent(
+                routed,
                 run_id,
                 message_id,
-                role.value,
-                deadline,
-                {"channel": self._channel, "write_confirmed": write_confirmed},
+                conversation_id,
+                inbound.external_user_id,
+                correlation_id,
+                base,
+                chat_active,
             )
 
         principal = PrincipalContext(
@@ -240,30 +316,60 @@ class ChannelInbox:
             customer_id=customer_id,
             identity_id=identity_id,
         )
-        outcome, role, hops = self._run(
-            principal, run_id, correlation_id, conversation_id, inbound.text, role, write_confirmed
-        )
+        results: list[tuple[AgentOutcome, AgentRole]] = []
+        hops = 0
+        for index, (planned, scope) in enumerate(plan):
+            if index:
+                # The run row must name the next agent before it may call a tool.
+                with self._database.transaction(self._business_id) as repository:
+                    repository.set_run_active_agent(run_id, planned.value)
+            agent_outcome, acted, agent_hops = self._run(
+                principal,
+                run_id,
+                correlation_id,
+                conversation_id,
+                inbound.text,
+                planned,
+                write_confirmed,
+                scope,
+            )
+            results.append((agent_outcome, acted))
+            hops += agent_hops
 
+        # With two agents the run takes the most demanding status; a pending confirmation
+        # keeps its agent active so the customer's YES returns to it.
+        outcome, role = max(results, key=lambda pair: _RUN_STATUS_ORDER.index(run_status(pair[0])))
+        waiting = [pair for pair in results if _awaits_confirmation(pair[0])]
+        if waiting:
+            role = waiting[0][1]
+        steps = sum(item.model_requests for item, _ in results)
         metadata: dict[str, Any] = {
-            "channel": self._channel,
-            "write_confirmed": write_confirmed,
+            **base,
             "outcome": outcome.status.value,
-            "awaiting_confirmation": _awaits_confirmation(outcome),
-            "events": [[event.kind, event.reason_code] for event in outcome.events][-20:],
-            "model_requests": outcome.model_requests,
-            "input_tokens": outcome.input_tokens,
-            "output_tokens": outcome.output_tokens,
+            "awaiting_confirmation": bool(waiting),
+            "events": [
+                [event.kind, event.reason_code] for item, _ in results for event in item.events
+            ][-20:],
+            "model_requests": steps,
+            "input_tokens": sum(item.input_tokens for item, _ in results),
+            "output_tokens": sum(item.output_tokens for item, _ in results),
         }
+        if len(results) > 1:
+            metadata["agents"] = [
+                {"role": acted.value, "status": item.status.value} for item, acted in results
+            ]
         status = run_status(outcome)
+        extra = {"routing_confidence": routed.bucket} if routed is not None else {}
         with self._database.transaction(self._business_id) as repository:
             repository.update_agent_run(
                 run_id,
                 status=status,
                 active_agent=role.value,
                 metadata=metadata,
-                step_count=outcome.model_requests,
+                step_count=steps,
                 handoff_count=hops,
                 reason_code=outcome.status.value,
+                **extra,
             )
             if status != "SUCCEEDED":
                 repository.insert_escalation(uuid4(), run_id, outcome.status.value)
@@ -274,11 +380,146 @@ class ChannelInbox:
             conversation_events.publish(self._business_id, conversation_id, "run_updated")
             return ChannelReply(conversation_id, run_id, outcome.status, "", False)
 
-        text = customer_wording(outcome)
+        parts: list[str] = []
+        for item, _ in results:
+            wording = customer_wording(item)
+            if wording and wording not in parts:
+                parts.append(wording)
+        text = "\n\n".join(parts)
         if chat_active:
             text = without_greeting(text)
         delivered = self._reply(conversation_id, inbound.external_user_id, text, correlation_id)
         return ChannelReply(conversation_id, run_id, outcome.status, text, delivered)
+
+    def _route_message(self, text: str, previous: Any) -> _Routed | None:
+        """Ask the router which agent serves this message; None keeps the keyword route."""
+        if self._mode is Mode.SINGLE or self._router is None:
+            return None
+        asked_about = ((previous["execution_metadata"] or {}) if previous else {}).get(
+            "router_question_for"
+        )
+        try:
+            result = self._router.classify(RouterInput(text, SenderRole.CUSTOMER, asked_about))
+        except (ProviderFailure, ValueError, TypeError):
+            log.warning("router unavailable; this message uses the keyword route")
+            return None
+        masked = mask_probabilities(result.probabilities, SenderRole.CUSTOMER)
+        if self._mode is Mode.STATIC:
+            decision = static_rule(masked)
+        else:
+            decision = adaptive_rule(
+                masked,
+                SenderRole.CUSTOMER,
+                self._thresholds,
+                already_clarified=asked_about is not None,
+            )
+        action, reason, classes = decision.action, decision.reason, decision.classes
+        if action is RoutingAction.HANDOFF and reason == "BELOW_TAU_LOW":
+            # A greeting or small talk matches no class. In a live chat the Consultant answers
+            # it (and may still escalate); the bench keeps the strict handoff of §1.4.
+            action, reason = RoutingAction.AGENT, "BELOW_TAU_LOW_DEFAULT_AGENT"
+            classes = (RouteClass.CONSULTANT,)
+        roles: tuple[AgentRole, ...] = ()
+        if action in {RoutingAction.AGENT, RoutingAction.SPLIT}:
+            if any(AGENT_FOR_CLASS.get(item) not in self._specialists for item in classes):
+                return None
+            roles = tuple(AGENT_FOR_CLASS[item] for item in classes)
+        elif action not in {RoutingAction.CLARIFY, RoutingAction.HANDOFF}:
+            return None
+
+        from platform_backend.orchestration.orchestrator import (  # noqa: PLC0415 - import cycle
+            CLARIFY_TEMPLATES,
+            TOPIC_LABELS,
+            detect_language,
+        )
+
+        language = detect_language(text)
+        reply: str | None = None
+        metadata: dict[str, Any] = {
+            "mode": self._mode.value,
+            "routing": {
+                "action": action.value,
+                "classes": [item.value for item in classes],
+                "confidence": round(decision.confidence, 4),
+                "reason": reason,
+                "tau": self._thresholds.tau,
+                "tau_low": self._thresholds.tau_low,
+            },
+            "router": {
+                "router_id": result.router_id,
+                "probabilities": {
+                    key.value: round(value, 4) for key, value in result.probabilities.items()
+                },
+                "latency_ms": round(result.latency_ms, 1),
+                "input_tokens": result.usage.input_tokens,
+                "output_tokens": result.usage.output_tokens,
+            },
+        }
+        if action is RoutingAction.CLARIFY:
+            labels = TOPIC_LABELS[language]
+            reply = CLARIFY_TEMPLATES[language].format(a=labels[classes[0]], b=labels[classes[1]])
+            metadata["router_question_for"] = text
+        elif action is RoutingAction.HANDOFF:
+            reply = HANDOFF_REPLIES[language]
+        scopes: tuple[str | None, ...] = tuple(None for _ in roles)
+        if action is RoutingAction.SPLIT:
+            scopes = tuple(f"{item.value}: {CLASS_DESCRIPTIONS[item]}" for item in classes)
+        return _Routed(
+            roles,
+            scopes,
+            reply,
+            action is RoutingAction.HANDOFF,
+            confidence_bucket(decision.confidence, self._thresholds),
+            f"ROUTE_{action.value}_{reason}"[:80],
+            metadata,
+        )
+
+    def _finish_without_agent(
+        self,
+        routed: _Routed,
+        run_id: UUID,
+        message_id: UUID,
+        conversation_id: UUID,
+        to: str,
+        correlation_id: UUID,
+        base: dict[str, Any],
+        chat_active: bool,
+    ) -> ChannelReply:
+        """The router's own turn: one clarifying question, or a handoff to a person."""
+        outcome = (
+            OutcomeStatus.CONTROLLED_ESCALATION
+            if routed.handoff
+            else OutcomeStatus.CLARIFICATION_REQUIRED
+        )
+        metadata = {
+            **base,
+            "outcome": outcome.value,
+            "awaiting_confirmation": False,
+            "events": [["ROUTER", routed.reason_code]],
+            "model_requests": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+        }
+        with self._database.transaction(self._business_id) as repository:
+            repository.update_agent_run(
+                run_id,
+                status="WAITING_HUMAN" if routed.handoff else "SUCCEEDED",
+                active_agent=None,
+                metadata=metadata,
+                step_count=0,
+                handoff_count=0,
+                reason_code=outcome.value,
+                routing_confidence=routed.bucket,
+            )
+            if routed.handoff:
+                repository.insert_escalation(uuid4(), run_id, outcome.value)
+                repository.set_conversation_status(conversation_id, "ESCALATED")
+            repository.update_message_status(message_id, "PROCESSED")
+        text = routed.reply or ""
+        if chat_active:
+            text = without_greeting(text)
+        delivered = self._reply(conversation_id, to, text, correlation_id)
+        return ChannelReply(conversation_id, run_id, outcome, text, delivered)
 
     def _run(
         self,
@@ -289,6 +530,7 @@ class ChannelInbox:
         text: str,
         role: AgentRole,
         write_confirmed: bool,
+        task_scope: str | None = None,
     ) -> tuple[AgentOutcome, AgentRole, int]:
         hops = 0
         while True:
@@ -302,6 +544,7 @@ class ChannelInbox:
                 write_confirmed=write_confirmed,
                 policy_version=self._policy_version,
                 timeout_seconds=self._timeout,
+                task_scope=task_scope,
             )
             outcome = self._specialists[role].run(request)
             target = outcome.handoff_proposal

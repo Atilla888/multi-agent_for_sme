@@ -20,6 +20,10 @@ services:
       WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:?WhatsApp phone number id required}
       WHATSAPP_BUSINESS_ID: ${WHATSAPP_BUSINESS_ID:?Tenant business UUID required}
       TOOL_CURSOR_SIGNING_KEY: ${TOOL_CURSOR_SIGNING_KEY:-}
+      # Agent routing in live chats: SINGLE, STATIC or ADAPTIVE (router + thresholds).
+      CHANNEL_ROUTING_MODE: ${CHANNEL_ROUTING_MODE:-ADAPTIVE}
+      ROUTER_TAU: ${ROUTER_TAU:-0.5}
+      ROUTER_TAU_LOW: ${ROUTER_TAU_LOW:-0.2}
       CHANNEL_RUN_TIMEOUT_SECONDS: ${CHANNEL_RUN_TIMEOUT_SECONDS:-90}
   demo-seed:
     profiles: [demo]

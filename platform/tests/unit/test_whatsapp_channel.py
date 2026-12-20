@@ -714,3 +714,220 @@ def test_webhook_ignores_unrelated_objects_with_valid_signature():
     )
     assert response.status_code == 200 and inbox.handled == []
     assert datetime.now(UTC).tzinfo is UTC
+
+
+# --- routed modes in the live inbox -------------------------------------------------------
+
+
+class RoutedRepository(FakeRepository):
+    """The routed inbox also records the mode and may name a second agent on the run."""
+
+    def insert_agent_run(
+        self,
+        run_id,
+        message_id,
+        active_agent,
+        deadline,
+        metadata,
+        *,
+        mode="SINGLE",
+        routing_confidence="UNKNOWN",
+        reason_code="CHANNEL_INBOUND",
+    ):
+        super().insert_agent_run(run_id, message_id, active_agent, deadline, metadata)
+        self.state["runs"][-1].update(
+            mode=mode, routing_confidence=routing_confidence, route_reason=reason_code
+        )
+
+    def update_agent_run(self, run_id, *, routing_confidence=None, **fields):
+        super().update_agent_run(run_id, **fields)
+
+    def set_run_active_agent(self, run_id, active_agent):
+        self.state.setdefault("active_agents", []).append(active_agent)
+
+
+class RoutedDatabase(FakeDatabase):
+    def transaction(self, business_id):
+        repository = RoutedRepository(self.state)
+
+        class _Context:
+            def __enter__(self_inner):
+                return repository
+
+            def __exit__(self_inner, *args):
+                return False
+
+        return _Context()
+
+
+class FakeRouter:
+    router_id = "fake-router"
+
+    def __init__(self, *answers, fail=False):
+        self.answers = list(answers)
+        self.fail = fail
+        self.requests = []
+
+    def classify(self, request):
+        from platform_backend.agents.provider import ProviderErrorKind, ProviderFailure
+        from platform_backend.orchestration.router import RouteClass, RouterResult
+
+        self.requests.append(request)
+        if self.fail:
+            raise ProviderFailure(ProviderErrorKind.TIMEOUT)
+        consultant, support, human = self.answers.pop(0)
+        return RouterResult(
+            {
+                RouteClass.CONSULTANT: consultant,
+                RouteClass.SUPPORT: support,
+                RouteClass.HUMAN: human,
+                RouteClass.ANALYTICS: 0.0,
+                RouteClass.SMM: 0.0,
+            },
+            self.router_id,
+            1.0,
+        )
+
+
+def _routed_inbox(database, router, consultant=(), support=(), sender=None):
+    from platform_backend.orchestration.policy import Mode
+
+    agents = {
+        AgentRole.CONSULTANT: FakeSpecialist(AgentRole.CONSULTANT, list(consultant)),
+        AgentRole.SUPPORT: FakeSpecialist(AgentRole.SUPPORT, list(support)),
+    }
+    inbox = ChannelInbox(
+        database,
+        agents,
+        sender or FakeSender(),
+        business_id=BUSINESS,
+        channel="WHATSAPP",
+        mode=Mode.ADAPTIVE,
+        router=router,
+    )
+    return inbox, agents
+
+
+def _message(text, message_id="wamid.1"):
+    return InboundMessage(message_id, "77010000000", "Amina", text, "text")
+
+
+def test_router_picks_the_agent_and_the_run_records_mode_and_confidence():
+    database = RoutedDatabase()
+    router = FakeRouter((0.1, 0.9, 0.0))
+    inbox, agents = _routed_inbox(
+        database,
+        router,
+        support=[_outcome(OutcomeStatus.AUTONOMOUS_SUCCESS, "Shipped.", AgentRole.SUPPORT)],
+    )
+    # No keyword of the old route is present; only the router sends this to Support.
+    reply = inbox.handle("123456", _message("Когда приедет моя посылка?"))
+    assert reply is not None and reply.text == "Shipped."
+    assert len(agents[AgentRole.SUPPORT].requests) == 1
+    assert agents[AgentRole.CONSULTANT].requests == []
+    run = database.state["runs"][0]
+    assert run["mode"] == "ADAPTIVE_MULTI" and run["routing_confidence"] == "HIGH"
+    assert run["active_agent"] == "Support" and run["status"] == "SUCCEEDED"
+    assert run["execution_metadata"]["routing"]["action"] == "AGENT"
+    assert run["execution_metadata"]["router"]["probabilities"]["Support"] == 0.9
+
+
+def test_two_tasks_run_two_agents_and_join_the_replies():
+    database, sender = RoutedDatabase(), FakeSender()
+    inbox, agents = _routed_inbox(
+        database,
+        FakeRouter((0.8, 0.7, 0.0)),
+        consultant=[_outcome(OutcomeStatus.AUTONOMOUS_SUCCESS, "Samba 42 is in stock.")],
+        support=[_outcome(OutcomeStatus.AUTONOMOUS_SUCCESS, "Order 5 ships today.", AgentRole.SUPPORT)],
+        sender=sender,
+    )
+    reply = inbox.handle("123456", _message("Есть Samba 42? И где мой заказ 5?"))
+    assert reply is not None
+    assert reply.text == "Samba 42 is in stock.\n\nOrder 5 ships today."
+    assert agents[AgentRole.CONSULTANT].requests[0].task_scope.startswith("Consultant:")
+    assert agents[AgentRole.SUPPORT].requests[0].task_scope.startswith("Support:")
+    assert database.state["active_agents"] == ["Support"]
+    run = database.state["runs"][0]
+    assert run["execution_metadata"]["routing"]["action"] == "SPLIT"
+    assert [item["role"] for item in run["execution_metadata"]["agents"]] == [
+        "Consultant",
+        "Support",
+    ]
+    assert len(sender.sent) == 1
+
+
+def test_a_return_request_goes_to_a_person_without_running_an_agent():
+    database, sender = RoutedDatabase(), FakeSender()
+    inbox, agents = _routed_inbox(database, FakeRouter((0.1, 0.3, 0.9)), sender=sender)
+    reply = inbox.handle("123456", _message("Хочу вернуть кроссовки"))
+    assert reply is not None and reply.outcome is OutcomeStatus.CONTROLLED_ESCALATION
+    assert reply.text == FAILURE_REPLY
+    assert agents[AgentRole.CONSULTANT].requests == [] and agents[AgentRole.SUPPORT].requests == []
+    assert database.state["runs"][0]["status"] == "WAITING_HUMAN"
+    assert database.state["conversations"][0]["status"] == "ESCALATED"
+    assert len(database.state["escalations"]) == 1
+
+
+def test_an_unclear_message_gets_one_question_and_the_answer_is_routed_with_it():
+    database, sender = RoutedDatabase(), FakeSender()
+    router = FakeRouter((0.4, 0.3, 0.0), (0.2, 0.9, 0.0))
+    inbox, agents = _routed_inbox(
+        database,
+        router,
+        support=[_outcome(OutcomeStatus.AUTONOMOUS_SUCCESS, "Shipped.", AgentRole.SUPPORT)],
+        sender=sender,
+    )
+    first = inbox.handle("123456", _message("У меня вопрос"))
+    assert first is not None and first.outcome is OutcomeStatus.CLARIFICATION_REQUIRED
+    assert first.text.startswith("Уточните, пожалуйста")
+    assert agents[AgentRole.SUPPORT].requests == []
+    second = inbox.handle("123456", _message("про мой заказ", "wamid.2"))
+    assert second is not None and second.text == "Shipped."
+    assert router.requests[1].previous_message == "У меня вопрос"
+
+
+def test_a_greeting_is_answered_by_the_consultant_not_escalated():
+    database = RoutedDatabase()
+    inbox, agents = _routed_inbox(
+        database,
+        FakeRouter((0.05, 0.05, 0.0)),
+        consultant=[_outcome(OutcomeStatus.CLARIFICATION_REQUIRED, "Чем могу помочь?")],
+    )
+    reply = inbox.handle("123456", _message("Здравствуйте"))
+    assert reply is not None and reply.text == "Чем могу помочь?"
+    assert database.state["escalations"] == []
+    run = database.state["runs"][0]
+    assert run["execution_metadata"]["routing"]["reason"] == "BELOW_TAU_LOW_DEFAULT_AGENT"
+    assert run["routing_confidence"] == "LOW"
+
+
+def test_router_failure_falls_back_to_the_keyword_route():
+    database = RoutedDatabase()
+    inbox, agents = _routed_inbox(
+        database,
+        FakeRouter(fail=True),
+        support=[_outcome(OutcomeStatus.AUTONOMOUS_SUCCESS, "Shipped.", AgentRole.SUPPORT)],
+    )
+    reply = inbox.handle("123456", _message("Where is my delivery?"))
+    assert reply is not None and reply.text == "Shipped."
+    assert database.state["runs"][0]["mode"] == "SINGLE"
+
+
+def test_a_confirmation_reply_returns_to_the_asking_agent_without_the_router():
+    database = RoutedDatabase()
+    router = FakeRouter((0.9, 0.1, 0.0))
+    pending = _outcome(
+        OutcomeStatus.CLARIFICATION_REQUIRED,
+        "Reserve 1 pair?",
+        events=[AgentEvent("TOOL_REJECTED", "CONFIRMATION_REQUIRED")],
+    )
+    inbox, agents = _routed_inbox(
+        database,
+        router,
+        consultant=[pending, _outcome(OutcomeStatus.AUTONOMOUS_SUCCESS, "Reserved.")],
+    )
+    inbox.handle("123456", _message("Забронируйте Samba 42"))
+    reply = inbox.handle("123456", _message("да", "wamid.2"))
+    assert reply is not None and reply.text == "Reserved."
+    assert len(router.requests) == 1
+    assert agents[AgentRole.CONSULTANT].requests[1].write_confirmed is True

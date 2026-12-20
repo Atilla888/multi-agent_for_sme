@@ -18,6 +18,7 @@ from platform_backend.channels.base import ChannelAdapter, ChannelSender
 from platform_backend.channels.generic import GenericWebhookAdapter, load_configs
 from platform_backend.channels.inbox import ChannelInbox
 from platform_backend.channels.instagram import InstagramAdapter, InstagramSettings
+from platform_backend.channels.routing import live_routing
 from platform_backend.channels.telegram import TelegramAdapter, TelegramSettings
 from platform_backend.channels.whatsapp import WhatsAppAdapter, WhatsAppSettings
 from platform_backend.domain.context import AgentRole
@@ -119,6 +120,7 @@ def _inbox(adapter: ChannelAdapter, sender: ChannelSender | None = None) -> Chan
         business_id=adapter.business_id,
         channel=adapter.channel,
         run_timeout_seconds=_run_timeout(),
+        **live_routing(),
     )
 
 
