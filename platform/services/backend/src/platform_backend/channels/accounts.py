@@ -238,7 +238,9 @@ def connect(
     integration_id = uuid5(NAMESPACE, f"{business_id}:integration:{channel}:{account_id}")
     try:
         with database.transaction(business_id) as repository:
-            repository.save_integration(integration_id, channel, account_id, reference)
+            saved = repository.save_integration(integration_id, channel, account_id, reference)
+            if isinstance(saved, UUID):
+                integration_id = saved
     except psycopg.errors.UniqueViolation as exc:
         # integrations has UNIQUE(channel, provider_account_id) across all businesses.
         raise ConnectFailure("ALREADY_CONNECTED_ELSEWHERE", 409) from exc

@@ -506,8 +506,18 @@ class PostgresRepository:
 
     def save_integration(
         self, integration_id: UUID, channel: str, provider_account_id: str, secret_reference: str
-    ) -> None:
-        """One live account per channel: the saved one is enabled, any other is switched off."""
+    ) -> UUID:
+        """One live account per channel: the saved one is enabled, any other is switched off.
+
+        An account this shop connected before (also by the older env setup, under another
+        id) keeps its row, so its message history stays attached; returns the row's id."""
+        existing = self._connection.execute(
+            "SELECT id FROM integrations WHERE business_id=%s AND channel=%s "
+            "AND provider_account_id=%s",
+            (self.business_id, channel, provider_account_id),
+        ).fetchone()
+        if existing is not None:
+            integration_id = existing["id"]
         self._connection.execute(
             "UPDATE integrations SET enabled=false,updated_at=now(),version=version+1 "
             "WHERE business_id=%s AND channel=%s AND id<>%s AND enabled",
@@ -521,6 +531,7 @@ class PostgresRepository:
             "updated_at=now(),version=integrations.version+1",
             (self.business_id, integration_id, channel, provider_account_id, secret_reference),
         )
+        return integration_id
 
     def disable_integrations(self, channel: str) -> list[dict[str, Any]]:
         """Switch the channel off. Rows without messages are removed so the account is free
