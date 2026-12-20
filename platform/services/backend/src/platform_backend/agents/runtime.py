@@ -70,7 +70,20 @@ def _normalize_proposal(proposal: Any) -> Any:
         cleaned.pop("tool_arguments", None)
     if cleaned.get("decision") != "HANDOFF":
         cleaned.pop("target_agent", None)
+    reason = cleaned.get("reason_code")
+    if isinstance(reason, str) and len(reason) > 80:
+        # A label, not content: models sometimes put their whole plan in it.
+        cleaned["reason_code"] = reason.split(":", 1)[0].strip()[:80] or reason[:80]
     return cleaned
+
+
+# Sent back once when a decision fails the contract, so the model can correct itself
+# instead of the customer being handed to a manager.
+CORRECTION_NOTE = (
+    "Your previous answer was rejected by the validator ({errors}). To use a tool, call it "
+    "as a tool (tool_use), not as JSON text. Otherwise return one JSON decision whose "
+    "fields match the decision type; reason_code is a short UPPER_SNAKE label."
+)
 
 
 def _error_summary(error: Exception) -> str:
@@ -231,6 +244,7 @@ class SpecialistAgent:
         schemas = {name: TOOL_INPUTS[name].model_json_schema() for name in sorted(visible_tools)}
         prompt = self._prompt
         projection = bundle.model_projection()
+        correction: str | None = None
 
         while model_calls < request.max_model_calls:
             if datetime.now(UTC) >= deadline:
@@ -252,6 +266,8 @@ class SpecialistAgent:
             }
             if request.task_scope:
                 payload["task_scope"] = request.task_scope
+            if correction:
+                payload["validator_feedback"] = correction
             try:
                 reply = self._provider.invoke_with_tools(
                     system_prompt=prompt,
@@ -272,6 +288,9 @@ class SpecialistAgent:
                 # Field names and error types only: no message text or tool arguments in logs.
                 log.warning("model decision rejected: %s", _error_summary(error))
                 events.append(AgentEvent("MODEL_REJECTED", "INVALID_STRUCTURED_DECISION"))
+                if correction is None and model_calls < request.max_model_calls:
+                    correction = CORRECTION_NOTE.format(errors=_error_summary(error))
+                    continue
                 return outcome(
                     OutcomeStatus.SAFE_FAILURE, "I could not validate the proposed action."
                 )

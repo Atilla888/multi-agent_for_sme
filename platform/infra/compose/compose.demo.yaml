@@ -8,6 +8,9 @@ services:
       DEV_LLM_PROVIDER: ${DEV_LLM_PROVIDER:-claude}
       DEV_LLM_MODEL: ${DEV_LLM_MODEL:-claude-haiku-5-5}
       DEV_LLM_EFFORT: ${DEV_LLM_EFFORT:-medium}
+      # Thinking counts against this limit; with the code default (1024) Claude often
+      # spent it all on thinking and the chat was handed to a manager.
+      DEV_LLM_MAX_OUTPUT_TOKENS: ${DEV_LLM_MAX_OUTPUT_TOKENS:-8192}
       DEV_LLM_TIMEOUT_SECONDS: ${DEV_LLM_TIMEOUT_SECONDS:-45}
       DEV_LLM_MAX_RETRIES: ${DEV_LLM_MAX_RETRIES:-2}
       DEV_LLM_RETRY_DELAY_SECONDS: ${DEV_LLM_RETRY_DELAY_SECONDS:-1.5}
