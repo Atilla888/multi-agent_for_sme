@@ -8,7 +8,6 @@ import { conversations } from "./conversations";
 import { customers } from "./customers";
 import { documents } from "./documents";
 import { escalations } from "./escalations";
-import { forecasts } from "./forecasts";
 import { integration } from "./integration";
 import { inventory } from "./inventory";
 import { orders } from "./orders";
@@ -22,7 +21,7 @@ import { webchat } from "./webchat";
 export const catalog = {
   common, states, shell, auth, business,
   overview, conversations, escalations, orders, customers, products, inventory,
-  documents, analytics, forecasts, administration, integration, webchat,
+  documents, analytics, administration, integration, webchat,
 } as const;
 
 export type Messages = { readonly [Area in keyof typeof catalog]: (typeof catalog)[Area]["en"] };

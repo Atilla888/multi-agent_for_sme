@@ -5,6 +5,8 @@ export class ApiError extends Error {
     message: string,
     readonly status: number,
     readonly requestId: string | null,
+    /** The backend's JSON error body, when it sent one (e.g. an import report with row errors). */
+    readonly body: unknown = null,
   ) {
     super(message);
     this.name = "ApiError";
@@ -66,9 +68,11 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
         response.headers.get("x-request-id") ?? response.headers.get("x-correlation-id");
 
       if (!response.ok) {
-        throw new ApiError(`Backend request failed with status ${response.status}.`, response.status, requestId);
+        const body: unknown = await response.json().catch(() => null);
+        throw new ApiError(`Backend request failed with status ${response.status}.`, response.status, requestId, body);
       }
 
+      if (response.status === 204) return null as T;
       try {
         return (await response.json()) as T;
       } catch {

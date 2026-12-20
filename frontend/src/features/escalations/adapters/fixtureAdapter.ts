@@ -1,12 +1,7 @@
-import { demoEscalationDetail, demoEscalationQueue } from "../fixtures/demoEscalations";
-import type { EscalationScenario, EscalationsScreenModel } from "../types";
+import { demoEscalationItems } from "../fixtures/demoEscalations";
+import type { EscalationsScreenModel } from "../types";
 
-const scenarios = new Set<EscalationScenario>(["waiting-human", "outcome-unknown", "known-failure", "restricted", "resume-target", "resolved"]);
-
-export function parseEscalationScenario(value: string | string[] | undefined): EscalationScenario {
-  const candidate = Array.isArray(value) ? value[0] : value;
-  return candidate && scenarios.has(candidate as EscalationScenario) ? candidate as EscalationScenario : "waiting-human";
-}
-export function getEscalationsFixtureScreen(scenario: EscalationScenario): EscalationsScreenModel {
-  return { mode: "sample", queue: demoEscalationQueue, selected: demoEscalationDetail(scenario) };
+/** Sample list for local preview mode. Pass "empty" to see the screen with nothing waiting. */
+export function getEscalationsFixtureScreen(scenario = "waiting-human"): EscalationsScreenModel {
+  return { mode: "sample", state: "ready", items: scenario === "empty" ? [] : demoEscalationItems, now: "2026-10-14T12:00:00+05:00" };
 }

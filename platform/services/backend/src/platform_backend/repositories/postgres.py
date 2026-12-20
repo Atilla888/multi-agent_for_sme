@@ -28,6 +28,13 @@ if TYPE_CHECKING:
     from platform_backend.knowledge.repository import KnowledgeRepository
 
 
+def search_words(query: str | None) -> list[str]:
+    """Lower-case search words; each one must match on its own (at most 8, no blanks)."""
+    if not query:
+        return []
+    return [word for word in query.lower().split() if word][:8]
+
+
 class PostgresDatabase:
     def __init__(self, runtime_url: str) -> None:
         self._runtime_url = runtime_url
@@ -66,6 +73,13 @@ class PostgresRepository:
 
         return OneCRepository(self._connection, self.business_id)
 
+    @property
+    def store_importer(self) -> "StoreImporter":
+        """Owner CSV uploads share this authorized, tenant-bound transaction."""
+        from platform_backend.application.store_import import StoreImporter
+
+        return StoreImporter(self._connection, self.business_id)
+
     def get_product(self, product_id: UUID, *, lock: bool = False) -> Product | None:
         suffix = " FOR UPDATE" if lock else ""
         row = self._connection.execute(
@@ -80,13 +94,26 @@ class PostgresRepository:
     ) -> list[Product]:
         after_name = after[0] if after else None
         after_id = after[1] if after else None
+        # Every word must appear in the name, in any order: "Air Force 1 42" finds
+        # "Nike Air Force 1 '07, белый, размер 42". A whole SKU still matches too.
         rows = self._connection.execute(
             "SELECT business_id,id,sku,name,unit_price,currency,active,version "
             "FROM products WHERE business_id=%s AND active=true "
-            "AND (strpos(lower(name),lower(%s))>0 OR strpos(lower(sku),lower(%s))>0) "
+            "AND (strpos(lower(sku),lower(%s))>0 "
+            "  OR NOT EXISTS (SELECT 1 FROM unnest(%s::text[]) AS w(word) "
+            "    WHERE strpos(lower(name),w.word)=0)) "
             "AND (%s::text IS NULL OR name>%s OR (name=%s AND id>%s::uuid)) "
             "ORDER BY name,id LIMIT %s",
-            (self.business_id, query, query, after_name, after_name, after_name, after_id, limit),
+            (
+                self.business_id,
+                query,
+                search_words(query),
+                after_name,
+                after_name,
+                after_name,
+                after_id,
+                limit,
+            ),
         ).fetchall()
         return [self._product(row) for row in rows]
 
@@ -107,6 +134,16 @@ class PostgresRepository:
             (self.business_id, customer_id),
         ).fetchone()
         return Customer(**row) if row else None
+
+    def product_names(self, product_ids: Sequence[UUID]) -> dict[UUID, str]:
+        """Names of the given products, for labelling order lines."""
+        if not product_ids:
+            return {}
+        rows = self._connection.execute(
+            "SELECT id,name FROM products WHERE business_id=%s AND id = ANY(%s::uuid[])",
+            (self.business_id, list(product_ids)),
+        ).fetchall()
+        return {row["id"]: row["name"] for row in rows}
 
     def get_order(self, order_id: UUID, *, lock: bool = False) -> Order | None:
         suffix = " FOR UPDATE" if lock else ""
@@ -445,6 +482,71 @@ class PostgresRepository:
             (body, self.business_id, conversation_id, message_id),
         ).fetchone()
 
+    # --- Channel accounts the owner connects from the app ----------------------------
+
+    def channel_integrations(self) -> list[dict[str, Any]]:
+        """Every integration of this business, newest first, with its last customer message."""
+        return self._connection.execute(
+            "SELECT i.id,i.channel,i.provider_account_id,i.secret_reference,i.mode,i.enabled,"
+            "i.created_at,i.updated_at,"
+            "(SELECT max(m.created_at) FROM messages m WHERE m.business_id=i.business_id "
+            " AND m.integration_id=i.id AND m.direction='INBOUND') AS last_message_at "
+            "FROM integrations i WHERE i.business_id=%s ORDER BY i.updated_at DESC",
+            (self.business_id,),
+        ).fetchall()
+
+    def enabled_integration(self, channel: str) -> dict[str, Any] | None:
+        return self._connection.execute(
+            "SELECT id,channel,provider_account_id,secret_reference,mode,enabled,updated_at "
+            "FROM integrations WHERE business_id=%s AND channel=%s AND enabled "
+            "ORDER BY updated_at DESC LIMIT 1",
+            (self.business_id, channel),
+        ).fetchone()
+
+    def save_integration(
+        self, integration_id: UUID, channel: str, provider_account_id: str, secret_reference: str
+    ) -> None:
+        """One live account per channel: the saved one is enabled, any other is switched off."""
+        self._connection.execute(
+            "UPDATE integrations SET enabled=false,updated_at=now(),version=version+1 "
+            "WHERE business_id=%s AND channel=%s AND id<>%s AND enabled",
+            (self.business_id, channel, integration_id),
+        )
+        self._connection.execute(
+            "INSERT INTO integrations(business_id,id,channel,provider_account_id,"
+            "secret_reference,mode,enabled,updated_at) VALUES (%s,%s,%s,%s,%s,'LIVE',true,now()) "
+            "ON CONFLICT (business_id,id) DO UPDATE SET provider_account_id=EXCLUDED."
+            "provider_account_id,secret_reference=EXCLUDED.secret_reference,enabled=true,"
+            "updated_at=now(),version=integrations.version+1",
+            (self.business_id, integration_id, channel, provider_account_id, secret_reference),
+        )
+
+    def disable_integrations(self, channel: str) -> list[dict[str, Any]]:
+        """Switch the channel off. Rows without messages are removed so the account is free
+        to connect elsewhere; rows with history stay (messages refer to them) but disabled."""
+        rows = self._connection.execute(
+            "SELECT id,provider_account_id,secret_reference FROM integrations "
+            "WHERE business_id=%s AND channel=%s AND enabled",
+            (self.business_id, channel),
+        ).fetchall()
+        for row in rows:
+            used = self._connection.execute(
+                "SELECT 1 FROM messages WHERE business_id=%s AND integration_id=%s LIMIT 1",
+                (self.business_id, row["id"]),
+            ).fetchone()
+            if used:
+                self._connection.execute(
+                    "UPDATE integrations SET enabled=false,updated_at=now(),version=version+1 "
+                    "WHERE business_id=%s AND id=%s",
+                    (self.business_id, row["id"]),
+                )
+            else:
+                self._connection.execute(
+                    "DELETE FROM integrations WHERE business_id=%s AND id=%s",
+                    (self.business_id, row["id"]),
+                )
+        return rows
+
     # --- Channel conversations (M08 WhatsApp adapter) -------------------------------
 
     def get_integration(self, channel: str, provider_account_id: str) -> dict[str, Any] | None:
@@ -453,6 +555,33 @@ class PostgresRepository:
             "WHERE business_id=%s AND channel=%s AND provider_account_id=%s",
             (self.business_id, channel, provider_account_id),
         ).fetchone()
+
+    def lock_sender(self, channel: str, external_user_id: str) -> None:
+        """Messages from one customer take turns until this transaction ends, so copies that
+        arrive together share one conversation and only the first is answered."""
+        self._connection.execute(
+            "SELECT pg_advisory_xact_lock(hashtext(%s))",
+            (f"{self.business_id}:{channel}:{external_user_id}",),
+        )
+
+    def chat_active_since(self, conversation_id: UUID, seconds: int) -> bool:
+        """True when this conversation had any message in the last `seconds`."""
+        row = self._connection.execute(
+            "SELECT 1 FROM messages WHERE business_id=%s AND conversation_id=%s "
+            "AND created_at > now() - make_interval(secs => %s) LIMIT 1",
+            (self.business_id, conversation_id, seconds),
+        ).fetchone()
+        return row is not None
+
+    def repeated_inbound(self, conversation_id: UUID, body: str, seconds: int = 20) -> bool:
+        """True when the customer sent this same text moments ago (a client re-send)."""
+        row = self._connection.execute(
+            "SELECT 1 FROM messages WHERE business_id=%s AND conversation_id=%s "
+            "AND direction='INBOUND' AND body=%s "
+            "AND created_at > now() - make_interval(secs => %s) LIMIT 1",
+            (self.business_id, conversation_id, body, seconds),
+        ).fetchone()
+        return row is not None
 
     def find_message_by_provider_id(
         self, integration_id: UUID, provider_message_id: str
@@ -715,7 +844,9 @@ class PostgresRepository:
         ).fetchall()
         return [self._product(row) for row in rows]
 
-    def list_customers(self, limit: int, query: str | None = None) -> list[dict[str, Any]]:
+    def list_customers(
+        self, limit: int, query: str | None = None, offset: int = 0
+    ) -> list[dict[str, Any]]:
         q = query.strip() if query and query.strip() else None
         return self._connection.execute(
             "SELECT cu.id,cu.display_name,cu.version,cu.created_at,cu.updated_at,"
@@ -734,8 +865,8 @@ class PostgresRepository:
             "AND (%s::text IS NULL OR strpos(lower(coalesce(cu.display_name,'')),lower(%s))>0 "
             "  OR strpos(lower(coalesce(ci.external_user_id,'')),lower(%s))>0 "
             "  OR strpos(lower(cu.id::text),lower(%s))>0) "
-            "ORDER BY cu.updated_at DESC,cu.id DESC LIMIT %s",
-            (self.business_id, q, q, q, q, limit),
+            "ORDER BY cu.updated_at DESC,cu.id DESC LIMIT %s OFFSET %s",
+            (self.business_id, q, q, q, q, limit, offset),
         ).fetchall()
 
     def get_customer_primary_identity(self, customer_id: UUID) -> dict[str, Any] | None:
@@ -782,8 +913,10 @@ class PostgresRepository:
         status: str | None = None,
         query: str | None = None,
         customer_id: UUID | None = None,
+        offset: int = 0,
     ) -> list[dict[str, Any]]:
         q = query.strip() if query and query.strip() else None
+        words = search_words(q)
         return self._connection.execute(
             "SELECT o.id,o.customer_id,o.status,o.currency,o.version,o.created_at,o.updated_at,"
             "o.delivery_reference,cu.display_name AS customer_name,ci.channel,ci.external_user_id,"
@@ -802,8 +935,9 @@ class PostgresRepository:
             "  SELECT SUM(oi.quantity * oi.unit_price)::numeric(18,4) AS total_amount,"
             "         SUM(oi.quantity)::numeric(18,4) AS total_qty,"
             "         SUM(oi.reserved_qty)::numeric(18,4) AS reserved_qty,"
-            "         string_agg(COALESCE(p.name, oi.product_id::text) || ' x ' || "
-            "           trim(trailing '.' from trim(trailing '0' from oi.quantity::text)), "
+            "         string_agg(COALESCE(p.name, oi.product_id::text) || "
+            "           CASE WHEN oi.quantity = 1 THEN '' ELSE ' × ' || "
+            "           trim(trailing '.' from trim(trailing '0' from oi.quantity::text)) END, "
             "           ', ' ORDER BY oi.id) AS item_summary "
             "  FROM order_items oi "
             "  LEFT JOIN products p ON p.business_id=oi.business_id AND p.id=oi.product_id "
@@ -813,10 +947,30 @@ class PostgresRepository:
             "AND (%s::text IS NULL OR o.status=%s) "
             "AND (%s::uuid IS NULL OR o.customer_id=%s::uuid) "
             "AND (%s::text IS NULL OR strpos(lower(o.id::text),lower(%s))>0 "
+            "  OR lower(coalesce(o.delivery_reference,''))=lower(%s) "
             "  OR strpos(lower(coalesce(cu.display_name,'')),lower(%s))>0 "
-            "  OR strpos(lower(coalesce(ci.external_user_id,'')),lower(%s))>0) "
-            "ORDER BY o.created_at DESC,o.id DESC LIMIT %s",
-            (self.business_id, status, status, customer_id, customer_id, q, q, q, q, limit),
+            "  OR strpos(lower(coalesce(ci.external_user_id,'')),lower(%s))>0 "
+            "  OR EXISTS (SELECT 1 FROM order_items si JOIN products sp "
+            "    ON sp.business_id=si.business_id AND sp.id=si.product_id "
+            "    WHERE si.business_id=o.business_id AND si.order_id=o.id "
+            "    AND NOT EXISTS (SELECT 1 FROM unnest(%s::text[]) AS w(word) "
+            "      WHERE strpos(lower(sp.name),w.word)=0))) "
+            "ORDER BY o.created_at DESC,o.id DESC LIMIT %s OFFSET %s",
+            (
+                self.business_id,
+                status,
+                status,
+                customer_id,
+                customer_id,
+                q,
+                q,
+                q,
+                q,
+                q,
+                words,
+                limit,
+                offset,
+            ),
         ).fetchall()
 
     def list_conversation_runs(self, conversation_id: UUID, limit: int) -> list[dict[str, Any]]:
@@ -883,7 +1037,8 @@ class PostgresRepository:
         bucket = {"DAY": "day", "WEEK": "week", "MONTH": "month"}[granularity]
         return self._connection.execute(
             "SELECT date_trunc(%s, o.created_at AT TIME ZONE b.timezone) AS period, "
-            "o.currency, SUM(i.quantity) AS units, SUM(i.quantity*i.unit_price) AS value "
+            "o.currency, round(SUM(i.quantity), 4) AS units, "
+            "round(SUM(i.quantity*i.unit_price), 4) AS value "
             "FROM orders o JOIN businesses b ON b.id=o.business_id "
             "JOIN order_items i ON i.business_id=o.business_id AND i.order_id=o.id "
             "WHERE o.business_id=%s AND i.business_id=%s AND o.status='CONFIRMED' "
@@ -892,6 +1047,26 @@ class PostgresRepository:
             "GROUP BY period,o.currency ORDER BY period,o.currency",
             (bucket, self.business_id, self.business_id, start, end, product_id, product_id),
         ).fetchall()
+
+    def sales_breakdown(self, start: datetime, end: datetime, limit: int) -> dict[str, Any]:
+        """Order count and best-selling models (product name without colour/size) for a period."""
+        totals = self._connection.execute(
+            "SELECT count(DISTINCT o.id) AS orders, round(COALESCE(SUM(i.quantity*i.unit_price),0),4) AS value "
+            "FROM orders o JOIN order_items i ON i.business_id=o.business_id AND i.order_id=o.id "
+            "WHERE o.business_id=%s AND o.status='CONFIRMED' AND o.created_at >= %s AND o.created_at < %s",
+            (self.business_id, start, end),
+        ).fetchone()
+        top = self._connection.execute(
+            "SELECT split_part(p.name, ', ', 1) AS model, round(SUM(i.quantity),4) AS units, "
+            "round(SUM(i.quantity*i.unit_price),4) AS value "
+            "FROM orders o JOIN order_items i ON i.business_id=o.business_id AND i.order_id=o.id "
+            "JOIN products p ON p.business_id=i.business_id AND p.id=i.product_id "
+            "WHERE o.business_id=%s AND o.status='CONFIRMED' AND o.created_at >= %s AND o.created_at < %s "
+            "GROUP BY model ORDER BY value DESC LIMIT %s",
+            (self.business_id, start, end, limit),
+        ).fetchall()
+        return {"orders": totals["orders"] if totals else 0, "value": totals["value"] if totals else 0,
+                "top_models": [dict(row) for row in top]}
 
     @staticmethod
     def _product(row: dict[str, Any]) -> Product:

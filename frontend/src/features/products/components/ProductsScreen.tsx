@@ -19,7 +19,7 @@ export function ProductsScreen({ model }: { readonly model: ProductsScreenModel 
       <div className="entity-master-detail">
         <Table scrollLabel={t("table.label")} className="responsive-table">
           <TableCaption className="sr-only">{t("table.caption")}</TableCaption>
-          <TableHeader><TableRow><TableHead>{t("table.product")}</TableHead><TableHead>{t("table.sku")}</TableHead><TableHead className="col-secondary">{t("table.variant")}</TableHead><TableHead>{t("table.price")}</TableHead><TableHead>{t("table.status")}</TableHead><TableHead><span className="sr-only">{common("open")}</span></TableHead></TableRow></TableHeader>
+          <TableHeader><TableRow><TableHead>{t("table.product")}</TableHead><TableHead>{t("table.sku")}</TableHead><TableHead className="col-secondary">{t("table.variant")}</TableHead><TableHead className="cell-number">{t("table.price")}</TableHead><TableHead>{t("table.status")}</TableHead><TableHead><span className="sr-only">{common("open")}</span></TableHead></TableRow></TableHeader>
           <TableBody>{model.items.map((product) => <TableRow key={product.id}>
             <TableCell data-label={t("table.product")}><Link className="row-link" href={`/products?product=${product.id}`}>{product.name}</Link></TableCell>
             <TableCell data-label={t("table.sku")} className="cell-id">{product.sku}</TableCell>

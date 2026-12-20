@@ -14,33 +14,25 @@ import { shell } from "@/i18n/messages/shell";
 import { findNavigationTrailKeys } from "./navigation";
 
 describe("staff navigation", () => {
-  it("keeps five groups with plain-language labels", () => {
-    expect(staffNavigation.map((area) => area.label)).toEqual([
-      "Overview",
-      "Conversations",
-      "Business",
-      "Insights",
-      "Administration",
-    ]);
+  it("keeps an owner's order: home, conversations, shop, assistant, reports, settings", () => {
+    expect(staffNavigation.map((area) => area.label)).toEqual(["Home", "Conversations", "Shop", "Assistant", "Reports", "Settings"]);
   });
 
   it("keeps every approved route under a plain-language label", () => {
     expect(staffNavigation.map((area) => [area.label, area.children?.map((item) => [item.label, item.href]) ?? []])).toEqual([
-      ["Overview", []],
+      ["Home", []],
       ["Conversations", [["Inbox", "/conversations"], ["Needs review", "/escalations"]]],
-      ["Business", [["Customers", "/customers"], ["Orders", "/orders"], ["Products", "/products"], ["Inventory", "/inventory"]]],
-      ["Insights", [["Reports", "/analytics"], ["Forecasts", "/forecasts"], ["Documents", "/documents"]]],
-      ["Administration", [["Channels", "/integrations"], ["Settings", "/settings"], ["Activity log", "/audit"], ["AI activity", "/agent-runs"]]],
+      ["Shop", [["Products", "/products"], ["Stock", "/inventory"], ["Orders", "/orders"], ["Customers", "/customers"]]],
+      ["Assistant", [["What it knows", "/documents"], ["Channels", "/integrations"]]],
+      ["Reports", []],
+      ["Settings", []],
     ]);
   });
 
-  it("marks the activity log and AI activity as permissioned without disabling their routes", () => {
-    const administration = staffNavigation.find((area) => area.label === "Administration");
-    const audit = administration?.children?.find((item) => item.href === "/audit");
-    const runs = administration?.children?.find((item) => item.href === "/agent-runs");
-
-    expect(audit).toMatchObject({ label: "Activity log", access: "restricted" });
-    expect(runs).toMatchObject({ label: "AI activity", access: "contextual-restricted" });
+  it("leaves screens that are not ready for owners out of the menu", () => {
+    const routes = staffNavigation.flatMap((area) => [area.href, ...(area.children?.map((item) => item.href) ?? [])]);
+    expect(routes).not.toContain("/audit");
+    expect(routes).not.toContain("/agent-runs");
   });
 
   it("keeps sign-in and customer chat outside staff navigation", () => {
@@ -62,7 +54,7 @@ describe("route matching", () => {
   });
 
   it("returns the most specific label", () => {
-    expect(findNavigationLabel("/forecasts")).toBe("Forecasts");
+    expect(findNavigationLabel("/analytics")).toBe("Reports");
     expect(findNavigationLabel("/orders/order-1")).toBe("Orders");
     expect(findNavigationLabel("/conversations")).toBe("Inbox");
   });
@@ -87,13 +79,13 @@ describe("shell navigation", () => {
     const hrefs = flatNavigation().map((item) => item.href);
     expect(new Set(hrefs).size).toBe(hrefs.length);
     expect(flatNavigation().map((item) => item.label)).toContain("Customers");
-    expect(flatNavigation().map((item) => item.label)).not.toContain("Business");
+    expect(flatNavigation().map((item) => item.label)).not.toContain("Shop");
   });
 
   it("matches header search by exact label, then prefix, then substring", () => {
     expect(matchNavigation("orders")?.href).toBe("/orders");
     expect(matchNavigation("needs")?.href).toBe("/escalations");
-    expect(matchNavigation("activity")?.href).toBe("/audit");
+    expect(matchNavigation("what it")?.href).toBe("/documents");
     expect(matchNavigation("   ")).toBeUndefined();
     expect(matchNavigation("payroll")).toBeUndefined();
   });
@@ -101,10 +93,11 @@ describe("shell navigation", () => {
 
 describe("header trail", () => {
   it("names the group and the screen", () => {
-    expect(findNavigationTrail("/orders/ORD-1042")).toEqual(["Business", "Orders"]);
+    expect(findNavigationTrail("/orders/ORD-1042")).toEqual(["Shop", "Orders"]);
     expect(findNavigationTrail("/escalations")).toEqual(["Conversations", "Needs review"]);
     expect(findNavigationTrail("/conversations")).toEqual(["Conversations", "Inbox"]);
-    expect(findNavigationTrail("/forecasts")).toEqual(["Insights", "Forecasts"]);
+    expect(findNavigationTrail("/analytics")).toEqual(["Reports"]);
+    expect(findNavigationTrail("/documents")).toEqual(["Assistant", "What it knows"]);
   });
 });
 

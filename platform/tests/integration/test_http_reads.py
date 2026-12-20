@@ -91,6 +91,9 @@ def test_authenticated_reads_have_safe_schema_and_request_id(http_case, index):
     if index == 5:
         assert body["status"] == "CREATED"
         assert body["items"][0]["reserved_quantity"] == "0.0000"
+        # Owner-facing names travel with the IDs.
+        assert "customer_name" in body
+        assert body["items"][0]["product_name"]
     if index == 6:
         assert body["series"] == []  # CREATED is not a confirmed sales effect.
 

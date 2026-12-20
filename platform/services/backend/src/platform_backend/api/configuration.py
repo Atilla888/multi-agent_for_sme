@@ -10,7 +10,12 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from platform_backend.application.queries import QueryService
 from platform_backend.repositories.postgres import PostgresDatabase
-from platform_backend.security.oidc import OidcConfig, OidcVerifier, StaffIdentityService
+from platform_backend.security.oidc import (
+    DevTokenVerifier,
+    OidcConfig,
+    OidcVerifier,
+    StaffIdentityService,
+)
 
 
 def trusted_url(value: str, allow_local_http: bool) -> str:
@@ -39,9 +44,14 @@ class HttpSettings(BaseSettings):
     jwks_transport_url: str | None = Field(default=None, alias="OIDC_JWKS_TRANSPORT_URL")
     allow_local_http: bool = Field(default=False, alias="OIDC_ALLOW_LOCAL_HTTP")
     cors_origins: str = Field(default="", alias="HTTP_CORS_ORIGINS")
+    dev_auth_token: str | None = Field(default=None, alias="DEV_AUTH_TOKEN")
+    dev_auth_issuer: str | None = Field(default=None, alias="DEV_AUTH_ISSUER")
+    dev_auth_subject: str | None = Field(default=None, alias="DEV_AUTH_SUBJECT")
 
     @model_validator(mode="after")
     def validate_urls(self) -> "HttpSettings":
+        if self.dev_auth_token and not self.allow_local_http:
+            raise ValueError("DEV_AUTH_TOKEN is only allowed with OIDC_ALLOW_LOCAL_HTTP=true")
         trusted_url(self.issuer, self.allow_local_http)
         if self.jwks_transport_url:
             trusted_url(self.jwks_transport_url, self.allow_local_http)
@@ -81,7 +91,13 @@ class HttpServices:
             except httpx.HTTPError as exc:
                 raise OSError("Identity provider is unavailable") from exc
 
-        self.verifier = OidcVerifier(config, fetch_jwks=fetch_jwks)
+        self.verifier: OidcVerifier | DevTokenVerifier = OidcVerifier(config, fetch_jwks=fetch_jwks)
+        if settings.dev_auth_token:
+            self.verifier = DevTokenVerifier(
+                settings.dev_auth_token,
+                settings.dev_auth_issuer or "",
+                settings.dev_auth_subject or "",
+            )
         self.identity = StaffIdentityService(self.database, self.verifier)
 
 

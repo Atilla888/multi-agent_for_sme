@@ -58,7 +58,7 @@ export function OrdersScreen({ model }: { readonly model: OrdersScreenModel }) {
         <Table scrollLabel={t("title")} className="responsive-table">
           <TableCaption className="sr-only">{t("caption")}</TableCaption>
           <TableHeader><TableRow>
-            <TableHead>{columns.order}</TableHead><TableHead>{columns.customer}</TableHead><TableHead className="col-secondary">{columns.channel}</TableHead><TableHead className="col-secondary">{columns.items}</TableHead><TableHead>{columns.total}</TableHead><TableHead>{columns.orderStatus}</TableHead><TableHead>{columns.reservation}</TableHead><TableHead className="col-secondary">{columns.updated}</TableHead>
+            <TableHead>{columns.order}</TableHead><TableHead>{columns.customer}</TableHead><TableHead className="col-secondary">{columns.channel}</TableHead><TableHead className="col-secondary">{columns.items}</TableHead><TableHead className="cell-number">{columns.total}</TableHead><TableHead>{columns.orderStatus}</TableHead><TableHead>{columns.reservation}</TableHead><TableHead className="col-secondary">{columns.updated}</TableHead>
           </TableRow></TableHeader>
           <TableBody>{model.items.map((order) => <TableRow key={order.id}>
             <TableCell data-label={columns.order}><Link className="row-link cell-id" href={`/orders/${order.id}`}>{order.id}</Link></TableCell>

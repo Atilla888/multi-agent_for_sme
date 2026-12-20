@@ -41,7 +41,7 @@ from platform_backend.api.schemas import (
 )
 from platform_backend.channels.base import ChannelSendError
 from platform_backend.channels.events import conversation_events
-from platform_backend.channels.wiring import sender_for_channel
+from platform_backend.channels.wiring import BUILTIN, sender_for_channel, slug_for_channel
 from platform_backend.domain.context import PrincipalContext, StaffRole
 from platform_backend.domain.errors import DomainFailure, ErrorCode
 from platform_backend.domain.models import OrderStatus, Product, decimal_4
@@ -51,11 +51,29 @@ router = APIRouter()
 bearer = HTTPBearer(auto_error=False)
 log = logging.getLogger("platform_backend.api.reads")
 
-def _channel_sender(request: Request, channel: str | None) -> Any:
-    """The outbound client for a conversation's channel, or None when the channel has no
-    adapter (web chat). Raises ValueError when the adapter is not configured."""
+def _wired(state: Any, channel: str) -> bool:
+    """True when an endpoint for this channel is wired into app.state (tests, env adapters)."""
+    slug = slug_for_channel(state, channel)
+    if slug is None:
+        return False
+    if (getattr(state, "channels", None) or {}).get(slug) is not None:
+        return True
+    return slug in BUILTIN and getattr(state, BUILTIN[slug][1], None) is not None
+
+
+def _channel_sender(request: Request, channel: str | None, business_id: UUID | None = None) -> Any:
+    """The outbound client for a conversation's channel: the endpoint wired into the app,
+    else the account the owner connected in the app, else one built from the environment.
+    None when the channel has no adapter (web chat). Raises ValueError when the adapter is
+    not configured."""
     if not channel:
         return None
+    if business_id is not None and not _wired(request.app.state, channel):
+        from platform_backend.channels.accounts import load_account, sender_for
+
+        account = load_account(services(request).database, business_id, channel)
+        if account is not None:
+            return sender_for(account)
     return sender_for_channel(request.app.state, channel)
 
 
@@ -227,10 +245,11 @@ def customers(
     http: Services,
     q: Annotated[str | None, HttpQuery(max_length=120)] = None,
     limit: Annotated[int, HttpQuery(ge=1, le=100)] = 50,
+    offset: Annotated[int, HttpQuery(ge=0, le=1_000_000)] = 0,
 ) -> CustomerPageDto:
     with http.database.transaction(scope.business_id) as repository:
         require_business_access(scope, repository)
-        rows = repository.list_customers(limit, q)
+        rows = repository.list_customers(limit, q, offset)
         visible = []
         for row in rows:
             try:
@@ -284,10 +303,11 @@ def orders(
         Literal["CREATED", "CONFIRMED", "NEEDS_ATTENTION"] | None, HttpQuery()
     ] = None,
     limit: Annotated[int, HttpQuery(ge=1, le=100)] = 50,
+    offset: Annotated[int, HttpQuery(ge=0, le=1_000_000)] = 0,
 ) -> OrderPageDto:
     with http.database.transaction(scope.business_id) as repository:
         require_business_access(scope, repository)
-        rows = repository.list_orders(limit, status, q)
+        rows = repository.list_orders(limit, status, q, offset=offset)
         visible = []
         for row in rows:
             try:
@@ -388,9 +408,15 @@ def create_order_staff(
 @router.get("/orders/{order_id}", response_model=OrderDto)
 def order(order_id: UUID, scope: Principal, http: Services) -> OrderDto:
     item = http.queries.get_order(scope, order_id)
+    # Names for people: who ordered and what. IDs stay for links and older clients.
+    with http.database.transaction(scope.business_id) as repository:
+        require_business_access(scope, repository)
+        customer_row = repository.get_customer(item.customer_id)
+        names = repository.product_names([line.product_id for line in item.items])
     return OrderDto(
         id=item.id,
         customer_id=item.customer_id,
+        customer_name=customer_row.display_name if customer_row else None,
         status=item.status,
         currency=item.currency,
         version=item.version,
@@ -400,6 +426,7 @@ def order(order_id: UUID, scope: Principal, http: Services) -> OrderDto:
             OrderItemDto(
                 id=line.id,
                 product_id=line.product_id,
+                product_name=names.get(line.product_id),
                 quantity=str(line.quantity),
                 reserved_quantity=str(line.reserved_qty),
                 unit_price=str(line.price.amount),
@@ -423,6 +450,31 @@ def sales(
     return SalesReportDto.model_validate(
         http.queries.report(scope, start, end, granularity, target, product_id)
     )
+
+
+@router.get("/analytics/breakdown")
+def sales_breakdown(
+    scope: Principal,
+    http: Services,
+    start: datetime,
+    end: datetime,
+    limit: Annotated[int, HttpQuery(ge=1, le=50)] = 10,
+) -> dict[str, Any]:
+    """Orders and average check for a period, plus the best-selling models by revenue."""
+    with http.database.transaction(scope.business_id) as repository:
+        require_business_access(scope, repository)
+        data = repository.sales_breakdown(start, end, limit)
+    orders = int(data["orders"])
+    value = data["value"]
+    return {
+        "orders": orders,
+        "value": str(value),
+        "average_check": str(round(value / orders, 4)) if orders else None,
+        "top_models": [
+            {"name": row["model"], "units": str(row["units"]), "value": str(row["value"])}
+            for row in data["top_models"]
+        ],
+    }
 
 
 def _conversation_summary(row: dict[str, object]) -> ConversationSummaryDto:
@@ -592,7 +644,7 @@ def reply_to_conversation(
     channel = row.get("channel")
     if row.get("external_user_id"):
         try:
-            sender = _channel_sender(request, channel)
+            sender = _channel_sender(request, channel, scope.business_id)
             if sender is not None:
                 provider_message_id = sender.send_text(str(row["external_user_id"]), text)
                 if getattr(sender, "confirms_delivery", False):
@@ -671,7 +723,7 @@ def edit_conversation_message(
     ):
         provider_message_id = str(existing["provider_message_id"])
         try:
-            sender = _channel_sender(request, channel)
+            sender = _channel_sender(request, channel, scope.business_id)
             if sender is None:
                 raise LookupError(channel)
             edit_in_place = getattr(sender, "edit_text", None)

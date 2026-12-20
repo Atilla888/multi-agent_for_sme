@@ -12,7 +12,7 @@ export default async function LoginPage({ searchParams }: { readonly searchParam
   return <main className="signin">
     <Preferences className="preferences--corner" />
     <div className="signin__column">
-      <p className="signin__product"><span className="workspace-mark" aria-hidden="true">R</span>Retail Ops</p>
+      <p className="signin__product"><span className="workspace-mark" aria-hidden="true">{t("productName").charAt(0)}</span>{t("productName")}</p>
       <div className="signin__heading">
         <h1 id="login-heading">{t("signIn")}</h1>
         <p className="muted-copy">{t("useCompanyAccount")}</p>

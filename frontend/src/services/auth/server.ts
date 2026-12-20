@@ -9,7 +9,24 @@ import { sessionCookie, sessions } from "./store";
 import { localPreviewEnabled, localPreviewIdentity } from "./localPreview";
 import type { AuthAdapter } from "./contracts";
 
+/** Dev mode without Keycloak: `npm run dev` + DEV_AUTH_TOKEN (the backend must have the same token). */
+function devAuthToken(): string | null {
+  return process.env.NODE_ENV !== "production" && process.env.DEV_AUTH_TOKEN ? process.env.DEV_AUTH_TOKEN : null;
+}
+
+async function devServerSession() {
+  const token = devAuthToken()!;
+  const env = oidcEnvironment();
+  const me = await readApi(createApiClient({ baseUrl: env.backendUrl, businessId: env.businessId, getAccessToken: async () => token })).me();
+  return {
+    accessToken: token,
+    idToken: "",
+    identity: { subject: me.subject, displayName: me.business_name ?? "—", roles: [me.role], activeBusinessId: env.businessId, businessName: me.business_name, expiresAt: "2099-01-01T00:00:00.000Z" },
+  };
+}
+
 export const currentServerSession = cache(async () => {
+  if (devAuthToken()) return devServerSession();
   const cookieStore = await cookies();
   const id = cookieStore.get(sessionCookie)?.value;
   const session = sessions.get(id);

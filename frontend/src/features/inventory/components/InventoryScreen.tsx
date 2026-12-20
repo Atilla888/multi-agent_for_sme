@@ -19,7 +19,7 @@ export function InventoryScreen({ model }: { readonly model: InventoryScreenMode
       <div className="entity-master-detail">
         <Table scrollLabel={t("table.label")} className="responsive-table">
           <TableCaption className="sr-only">{t("table.caption")}</TableCaption>
-          <TableHeader><TableRow><TableHead>{t("table.product")}</TableHead><TableHead>{t("table.inStock")}</TableHead><TableHead>{t("table.reserved")}</TableHead><TableHead>{t("table.status")}</TableHead><TableHead className="col-secondary">{t("table.lastChecked")}</TableHead><TableHead><span className="sr-only">{common("open")}</span></TableHead></TableRow></TableHeader>
+          <TableHeader><TableRow><TableHead>{t("table.product")}</TableHead><TableHead>{t("table.inStock")}</TableHead><TableHead className="cell-number">{t("table.reserved")}</TableHead><TableHead>{t("table.status")}</TableHead><TableHead className="col-secondary">{t("table.lastChecked")}</TableHead><TableHead><span className="sr-only">{common("open")}</span></TableHead></TableRow></TableHeader>
           <TableBody>{model.items.map((item) => <TableRow key={item.id}>
             <TableCell data-label={t("table.product")}><Link className="row-link" href={`/inventory?product=${item.productId}`}>{item.product}</Link><span className="table-cell-note cell-id">{item.sku}</span></TableCell>
             <TableCell data-label={t("table.inStock")} className="quantity-cell">{t(`records.${item.copy}.available`)}</TableCell>

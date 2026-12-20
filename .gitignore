@@ -72,3 +72,6 @@ data/sneaker_dataset/*.csv
 # Generated message dataset (reproduced by data/messages/generate_messages.py; stats.json and sample.jsonl are committed)
 data/messages/generated/
 !data/messages/sample.jsonl
+
+# Owner upload files built from the sneaker dataset (reproduced by data/store_upload/build_upload_files.py)
+data/store_upload/sneaker_shop/

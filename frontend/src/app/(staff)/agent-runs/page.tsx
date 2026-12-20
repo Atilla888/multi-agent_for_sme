@@ -1,5 +1,5 @@
-import { AgentRunsScreen, getAgentRunsFixtureScreen } from "@/features/administration";
+import { AgentRunsScreen, getAgentRunsScreen } from "@/features/administration";
 
-export default async function AgentRunsPage({ searchParams }: { readonly searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  return <AgentRunsScreen model={getAgentRunsFixtureScreen(await searchParams)} />;
+export default function AgentRunsPage() {
+  return <AgentRunsScreen model={getAgentRunsScreen()} />;
 }
