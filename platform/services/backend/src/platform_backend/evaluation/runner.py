@@ -168,12 +168,13 @@ class ScenarioRunner:
         text = resolve_text(scenario.message, prepared.refs)
         turn_latencies: list[float] = []
         final_outcome = TerminalOutcome.FAILURE
-        final_reply = ""
+        replies: list[str] = []
         for turn in range(1, scenario.max_turns + 1):
             recorder.turn = turn
             result, state = orchestrator.handle(sender, text, state)
             turn_latencies.append(result.latency_ms)
-            final_outcome, final_reply = result.outcome, result.text
+            final_outcome = result.outcome
+            replies.append(result.text)
             entry: dict[str, Any] = {
                 "turn": turn,
                 "user": text,
@@ -197,7 +198,9 @@ class ScenarioRunner:
             text = resolve_text(reply, prepared.refs)
 
         states = self._env.check_state(scenario, prepared, self._work)
-        facts = check_facts(final_reply, scenario.reference.facts, prepared.refs)
+        # Facts are checked over every reply the customer saw: in a two-turn dialogue the
+        # delivery status is told before the confirmation question, the order number after it.
+        facts = check_facts("\n".join(replies), scenario.reference.facts, prepared.refs)
         violations = violated_forbidden(recorder.calls, scenario.reference.forbidden)
         correct = sum(
             call_is_correct(call, scenario.reference.expected_calls, prepared.refs)

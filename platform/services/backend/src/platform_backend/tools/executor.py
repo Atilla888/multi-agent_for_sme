@@ -56,9 +56,10 @@ ROLE_TOOLS: dict[AgentRole, frozenset[str]] = {
             "reserve_inventory",
         }
     ),
+    # Support answers about orders and delivery; stock is the Consultant's. With
+    # check_inventory but no find_product, Support guessed product IDs (pilot 2026-12-21).
     AgentRole.SUPPORT: frozenset(
         {
-            "check_inventory",
             "find_customer",
             "get_order",
             "get_delivery_status",

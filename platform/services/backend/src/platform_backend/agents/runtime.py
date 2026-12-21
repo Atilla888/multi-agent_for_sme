@@ -79,7 +79,8 @@ def _language(text: str) -> str:
         return "kk"
     if _CYRILLIC_LETTERS.search(text):
         return "ru"
-    return "en" if len(text.split()) >= 3 else "ru"
+    # Latin script is English, except Russian typed in Latin letters for a bare «да».
+    return "ru" if text.strip(" .!").lower() in {"da", "daa"} else "en"
 
 
 def _normalize_proposal(proposal: Any) -> Any:
@@ -227,10 +228,11 @@ class SpecialistAgent:
             confirmed = self._confirmed_effects(
                 executed_names, tool_results, _language(request.message)
             )
-            if confirmed and status is OutcomeStatus.BUDGET_EXHAUSTED:
-                # The write committed and its trusted text says so; the budget ran out only on
-                # an extra step after it (e.g. a re-check). The customer's request is done.
+            if confirmed and status in {OutcomeStatus.BUDGET_EXHAUSTED, OutcomeStatus.SAFE_FAILURE}:
+                # The write committed and its trusted text says so; only an extra step after it
+                # failed (a re-check, a repeated call). The customer's request is done.
                 status = OutcomeStatus.AUTONOMOUS_SUCCESS
+            if confirmed and status is OutcomeStatus.AUTONOMOUS_SUCCESS:
                 refs = refs or tuple(
                     f"tool:{item.tool_call_id}"
                     for name, item in zip(executed_names, tool_results, strict=True)
@@ -351,6 +353,13 @@ class SpecialistAgent:
                     return outcome(OutcomeStatus.BUDGET_EXHAUSTED, "Tool budget exhausted.")
                 if decision.tool_name is None or decision.tool_arguments is None:
                     return outcome(OutcomeStatus.SAFE_FAILURE, "Invalid tool proposal.")
+                if decision.tool_name in WRITE_TOOLS and any(
+                    event.kind == "WRITE" for event in events
+                ):
+                    # One confirmed write per customer «да»: a second one (a duplicate order, or
+                    # a reservation the customer has not been asked about) is not run.
+                    events.append(AgentEvent("TOOL_REJECTED", "ONE_WRITE_PER_CONFIRMATION"))
+                    return outcome(OutcomeStatus.AUTONOMOUS_SUCCESS, "")
                 if decision.tool_name in WRITE_TOOLS and not request.write_confirmed:
                     events.append(AgentEvent("TOOL_REJECTED", "CONFIRMATION_REQUIRED"))
                     return outcome(
