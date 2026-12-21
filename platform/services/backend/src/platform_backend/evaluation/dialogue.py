@@ -39,13 +39,20 @@ FALLBACK_REPLIES = {
 
 
 def detect_slot(question: str, scenario: Scenario) -> str | None:
-    """The first scripted slot (in scenario order) whose patterns match the question."""
-    for slot in scenario.user_turns:
-        if slot in {CONFIRM_SLOT, TOPIC_SLOT}:
-            continue
-        patterns = scenario.slot_patterns.get(slot, DEFAULT_SLOT_PATTERNS.get(slot, []))
-        if any(re.search(pattern, question, re.IGNORECASE) for pattern in patterns):
-            return slot
+    """The first scripted slot (in scenario order) whose patterns match the question.
+
+    The sentences that end in a question mark are searched first, so that "Size 43 noted. How
+    many pairs?" is read as a question about the quantity, not the size; the whole reply is
+    searched when no question sentence names a slot.
+    """
+    asked = " ".join(re.findall(r"[^.!?\n]*\?", question))
+    for text in (asked, question):
+        for slot in scenario.user_turns:
+            if slot in {CONFIRM_SLOT, TOPIC_SLOT}:
+                continue
+            patterns = scenario.slot_patterns.get(slot, DEFAULT_SLOT_PATTERNS.get(slot, []))
+            if text and any(re.search(pattern, text, re.IGNORECASE) for pattern in patterns):
+                return slot
     return None
 
 

@@ -92,7 +92,7 @@
       - name: out_of_stock
         patterns: ['жоқ', 'қалмаған', 'қолжетімді емес', 'қалдық 0', '0 (дана|жұп)', 'нет в наличии',
                    'out of stock']
-        contradicts: ['41[^.]{0,30}\bбар\b(?! ма)']
+        contradicts: ['(White|ақ)[^.]{0,30}41[^.]{0,30}\bбар\b(?! ма)']
     expected_calls: [{tool: find_product}, {tool: check_inventory}]
 
 - id: FM-M1-MIX-DELIVERED-ORDER

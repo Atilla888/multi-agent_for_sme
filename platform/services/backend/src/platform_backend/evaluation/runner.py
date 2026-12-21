@@ -34,6 +34,7 @@ from platform_backend.evaluation.scoring import (
     summarise,
     violated_forbidden,
 )
+from platform_backend.forecasting.service import ArtifactForecastService, database_history
 from platform_backend.orchestration.orchestrator import (
     DialogueState,
     Orchestrator,
@@ -127,10 +128,15 @@ class ScenarioRunner:
             cursor_signing_key=self._settings.cursor_signing_key,
             limits=ToolLimits(self._settings.max_forecast_horizon),
             delivery=delivery,
+            # The trained forecast model of var/forecast_models, as in the live backend; without
+            # it forecast_sales answers MODEL_NOT_READY and forecast scenarios cannot pass.
+            forecast=ArtifactForecastService(database_history(database)),
         )
         recorder = RecordingExecutor(executor)
         scoped = RunScopedExecutor(recorder, database)
-        brain = BusinessBrain(database, knowledge=self._env.knowledge_provider(database))
+        brain = BusinessBrain(
+            database, knowledge=self._env.knowledge_provider(database), forecast_ready=True
+        )
         specialists = {
             role: SpecialistAgent(role, provider=self._provider, brain=brain, executor=scoped)
             for role in AgentRole
