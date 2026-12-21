@@ -34,8 +34,13 @@ services:
       # Trained sales-forecast models (platform/var/forecast_models, built by
       # `python -m platform_backend.forecasting.train`); read-only inside the container.
       FORECAST_MODEL_DIR: /forecast_models
+      # The team's XLM-RoBERTa router (platform/var/router/router_model, trained in
+      # platform/var/router/router_xlmr.ipynb). Without a model there the prompted LLM routes.
+      ROUTER_MODEL_DIR: /router_model
+      ROUTER_KIND: ${ROUTER_KIND:-}
     volumes:
       - ../../var/forecast_models:/forecast_models:ro
+      - ../../var/router/router_model:/router_model:ro
   demo-seed:
     profiles: [demo]
     build:

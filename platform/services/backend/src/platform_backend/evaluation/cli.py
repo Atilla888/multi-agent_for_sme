@@ -37,6 +37,7 @@ from platform_backend.evaluation.runner import (
 from platform_backend.evaluation.scenario import Scenario, load_scenarios
 from platform_backend.orchestration.policy import Mode, Thresholds
 from platform_backend.orchestration.router import LLMPromptRouter
+from platform_backend.orchestration.xlmr_router import XLMRRouter, router_model_dir
 
 PLATFORM_ROOT = Path(__file__).resolve().parents[5]
 REPO_ROOT = PLATFORM_ROOT.parent
@@ -222,13 +223,18 @@ def command_run(args: argparse.Namespace) -> int:
         price_for(model),
         tag="agent",
     )
-    router = LLMPromptRouter(
-        MeteredProvider(
-            _claude(rmodel, config.router_effort, config.router_max_output_tokens, config),
-            ledger,
-            price_for(rmodel),
-            tag="router",
-            reserve_input_tokens=2_000,
+    model_dir = router_model_dir() if os.getenv("ROUTER_KIND", "").lower() != "prompted" else None
+    router = (
+        XLMRRouter(model_dir)
+        if model_dir
+        else LLMPromptRouter(
+            MeteredProvider(
+                _claude(rmodel, config.router_effort, config.router_max_output_tokens, config),
+                ledger,
+                price_for(rmodel),
+                tag="router",
+                reserve_input_tokens=2_000,
+            )
         )
     )
     settings = RunSettings(thresholds, run_timeout_seconds=int(config.timeout_seconds) * 3)
