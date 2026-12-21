@@ -262,7 +262,7 @@ def test_every_tool_has_a_real_description():
 
     assert set(TOOL_DESCRIPTIONS) == set(TOOL_INPUTS)
     assert all(len(text) > 60 for text in TOOL_DESCRIPTIONS.values())
-    assert "get_delivery_status" in TOOL_DESCRIPTIONS["get_order"]
+    assert "delivery" in TOOL_DESCRIPTIONS["get_order"]
 
 
 def test_call_tool_written_as_text_is_asked_again_with_a_required_tool_call():

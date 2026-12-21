@@ -122,7 +122,12 @@ class PostgresRepository:
         return self._product(row) if row else None
 
     def search_products(
-        self, query: str, limit: int, after: tuple[str, UUID] | None = None
+        self,
+        query: str,
+        limit: int,
+        after: tuple[str, UUID] | None = None,
+        *,
+        active: bool = True,
     ) -> list[Product]:
         after_name = after[0] if after else None
         after_id = after[1] if after else None
@@ -130,7 +135,7 @@ class PostgresRepository:
         # "Nike Air Force 1 '07, белый, размер 42". A whole SKU still matches too.
         rows = self._connection.execute(
             "SELECT business_id,id,sku,name,unit_price,currency,active,version "
-            "FROM products WHERE business_id=%s AND active=true "
+            "FROM products WHERE business_id=%s AND active=%s "
             "AND (strpos(lower(sku),lower(%s))>0 "
             "  OR NOT EXISTS (SELECT 1 FROM unnest(%s::text[]) AS w(word) "
             "    WHERE strpos(lower(name),w.word)=0)) "
@@ -138,6 +143,7 @@ class PostgresRepository:
             "ORDER BY name,id LIMIT %s",
             (
                 self.business_id,
+                active,
                 query,
                 search_words(query),
                 after_name,
@@ -1159,8 +1165,11 @@ class PostgresRepository:
             "GROUP BY model ORDER BY value DESC LIMIT %s",
             (self.business_id, start, end, limit),
         ).fetchall()
-        return {"orders": totals["orders"] if totals else 0, "value": totals["value"] if totals else 0,
-                "top_models": [dict(row) for row in top]}
+        return {
+            "orders": totals["orders"] if totals else 0,
+            "value": totals["value"] if totals else 0,
+            "top_models": [dict(row) for row in top],
+        }
 
     @staticmethod
     def _product(row: dict[str, Any]) -> Product:

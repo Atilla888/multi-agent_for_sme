@@ -157,3 +157,21 @@ def test_stock_question_goes_to_the_consultant():
     assert agents[0].role is AgentRole.CONSULTANT
     assert agents[0].requests[0].message == "Какие кроссовки остались на складе?"
     assert ("run", "Consultant", "SINGLE") in database.log
+
+
+def test_report_period_is_read_in_shop_days():
+    from datetime import UTC, datetime
+    from zoneinfo import ZoneInfo
+
+    from platform_backend.application.queries import shop_day_bounds
+
+    almaty = ZoneInfo("Asia/Almaty")
+    start, end = shop_day_bounds(
+        datetime(2025, 12, 1, tzinfo=UTC), datetime(2025, 12, 7, 23, 59, 59, tzinfo=UTC), almaty
+    )
+    assert start == datetime(2025, 12, 1, tzinfo=almaty)
+    assert end == datetime(2025, 12, 8, tzinfo=almaty)
+    _, end = shop_day_bounds(
+        datetime(2025, 12, 1, tzinfo=almaty), datetime(2025, 12, 8, tzinfo=almaty), almaty
+    )
+    assert end == datetime(2025, 12, 8, tzinfo=almaty)

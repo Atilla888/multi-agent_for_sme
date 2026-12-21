@@ -134,7 +134,9 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "products with id, SKU, name, unit price and version. Product names are in English "
         "(brand, model, colour such as White/Black, size as 'EU 42'); write the query in "
         "English words, e.g. 'Samba White 42'. Call it first whenever a customer names a "
-        "product. It does not show stock: call check_inventory next."
+        "product. It does not show stock: call check_inventory next. A product marked "
+        "discontinued is no longer sold: tell the customer it is not available (нет в "
+        "наличии) and offer an available alternative; never order it."
     ),
     "check_inventory": (
         "Return the available and reserved quantity for up to 50 product ids from "
@@ -146,16 +148,17 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "to get the customer_id."
     ),
     "get_order": (
-        "Return an order's status, lines, quantities, prices and version. Use it for "
-        "questions about what is in an order or whether it is confirmed. It does NOT "
-        "contain delivery or shipping information: use get_delivery_status for that."
+        "Return an order's status, lines, quantities, prices and version, and its delivery "
+        "state (delivery.provider_status, e.g. IN_TRANSIT or DELIVERED). Use it for any "
+        "question about an order, including where it is or when it arrives; always tell the "
+        "customer the delivery state when the question is about the order's whereabouts."
     ),
     "create_order": (
         "Create a new order for the customer from product ids, quantities and the product "
         "version seen in find_product. Writes data: only after the customer explicitly "
-        "confirmed the exact items and price. Arguments: {\"customer_id\": <id from "
-        "find_customer>, \"items\": [{\"product_id\": <the product's UUID id from "
-        "find_product, not its SKU>, \"quantity\": \"1\", \"quoted_product_version\": "
+        'confirmed the exact items and price. Arguments: {"customer_id": <id from '
+        'find_customer>, "items": [{"product_id": <the product\'s UUID id from '
+        'find_product, not its SKU>, "quantity": "1", "quoted_product_version": '
         "<its version from find_product>}]}. If find_product is not in this turn's "
         "results, call it again to get the id and version."
     ),
@@ -174,7 +177,10 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
     ),
     "get_sales_report": (
         "Owner only. Return confirmed-order units or value for a period, split by day, "
-        "week or month. Use it for past sales questions; confirmed orders are not revenue."
+        "week or month. Use it for past sales questions; confirmed orders are not revenue. "
+        "from_at and to_at are read as the shop's calendar days (Asia/Almaty): for 1-7 "
+        "December send from_at 2025-12-01T00:00:00+05:00 and to_at 2025-12-07T23:59:59+05:00. "
+        "The whole period's total is the sum of the series values."
     ),
     "forecast_sales": (
         "Owner only. Forecast confirmed-order units or value for the next periods after "

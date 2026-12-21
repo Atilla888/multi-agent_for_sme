@@ -261,6 +261,7 @@ class ToolExecutor:
                         "price": str(p.price.amount),
                         "currency": p.price.currency,
                         "version": p.version,
+                        **({} if p.active else {"discontinued": True, "available_qty": 0}),
                     }
                     for p in shown
                 ],
@@ -314,7 +315,10 @@ class ToolExecutor:
                         }
                         for item in order.items
                     ],
-                }
+                },
+                # "Where is my order?" needs the delivery state too; agents often stopped at the
+                # order status, so the same read-only lookup as get_delivery_status is included.
+                "delivery": self._delivery_of(context, order),
             }
         if name == "create_order":
             create_arg = cast(CreateOrderInput, request)
@@ -346,14 +350,7 @@ class ToolExecutor:
         if name == "get_delivery_status":
             delivery_arg = cast(GetDeliveryStatusInput, request)
             order = self._queries.get_order(principal, delivery_arg.order_id)
-            if order.delivery_reference is None:
-                return {
-                    "availability": "UNAVAILABLE",
-                    "provider_status": None,
-                    "observed_at": datetime.now(UTC).isoformat(),
-                    "delivery_reference": None,
-                }
-            return self._delivery.lookup(context.business_id, order.id, order.delivery_reference)
+            return self._delivery_of(context, order, strict=True)
         if name == "get_sales_report":
             report_arg = cast(GetSalesReportInput, request)
             return self._queries.report(
@@ -375,6 +372,22 @@ class ToolExecutor:
                 require_owner(principal, repository)
             return self._forecast.forecast(context, forecast_arg)
         raise DomainFailure(ErrorCode.VALIDATION_ERROR, "Unknown tool")
+
+    def _delivery_of(self, context: ExecutionContext, order: Any, *, strict: bool = False) -> Any:
+        unavailable = {
+            "availability": "UNAVAILABLE",
+            "provider_status": None,
+            "observed_at": datetime.now(UTC).isoformat(),
+            "delivery_reference": order.delivery_reference,
+        }
+        if order.delivery_reference is None:
+            return unavailable
+        if strict:
+            return self._delivery.lookup(context.business_id, order.id, order.delivery_reference)
+        try:
+            return self._delivery.lookup(context.business_id, order.id, order.delivery_reference)
+        except DomainFailure:
+            return unavailable
 
     def _record_terminal(
         self,

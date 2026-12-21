@@ -1,6 +1,7 @@
 """M07 staged ingestion, explicit publication, revocation and scoped pgvector read."""
 
 import hashlib
+import re
 import time
 from typing import Any
 from uuid import UUID, uuid4
@@ -40,6 +41,30 @@ from platform_backend.knowledge.processing import (
 from platform_backend.knowledge.storage import PrivateObjectStore
 from platform_backend.repositories.postgres import PostgresDatabase
 from platform_backend.security.policy import require_business_access, require_owner
+
+# Hybrid retrieval (note: "hybrid RAG"): the embedding model ranks a pool of chunks by meaning,
+# then words the query shares with a chunk lift it. Names that carry the answer, such as a
+# city in the delivery rules, are often missed by the embedding of a short Russian or Kazakh
+# question but are matched by their word stems.
+HYBRID_POOL = 40
+LEXICAL_WEIGHT = 0.3
+_WORD = re.compile(r"[\w]+", re.UNICODE)
+
+
+def _stems(text: str) -> set[str]:
+    return {
+        word[:5] for word in _WORD.findall(text.lower()) if len(word) >= 4 and not word.isdigit()
+    }
+
+
+def hybrid_rerank(query: str, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    wanted = _stems(query)
+
+    def score(row: dict[str, Any]) -> float:
+        overlap = len(wanted & _stems(row["chunk_text"])) / len(wanted) if wanted else 0.0
+        return (1.0 - float(row["distance"])) + LEXICAL_WEIGHT * overlap
+
+    return sorted(rows, key=lambda row: (-score(row), str(row["chunk_id"])))
 
 
 class KnowledgeService:
@@ -348,8 +373,9 @@ class KnowledgeService:
             with self._database.transaction(principal.business_id) as repository:
                 require_business_access(principal, repository)
                 candidate_count, rows = repository.knowledge.search(
-                    vector, self.embedding_revision, scopes, request.limit
+                    vector, self.embedding_revision, scopes, HYBRID_POOL
                 )
+                rows = hybrid_rerank(query, rows)[: request.limit]
                 evidence = []
                 for row in rows:
                     # Final current-pointer/ACL check after vector ranking, before content escapes.

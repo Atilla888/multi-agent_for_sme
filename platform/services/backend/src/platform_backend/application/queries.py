@@ -95,7 +95,13 @@ class QueryService:
             raise DomainFailure(ErrorCode.VALIDATION_ERROR, "Invalid product search")
         with self._database.transaction(principal.business_id) as repository:
             require_business_access(principal, repository)
-            return repository.search_products(query.strip(), limit + 1, after)
+            found = repository.search_products(query.strip(), limit + 1, after)
+            if not found and after is None:
+                # A product taken off sale is still named by customers. Showing it (marked
+                # discontinued) lets the agent answer "not available" instead of "no such
+                # product"; orders refuse inactive products on their own.
+                found = repository.search_products(query.strip(), limit + 1, None, active=False)
+            return found
 
     def get_product(self, principal: PrincipalContext, product_id: UUID) -> Product:
         with self._database.transaction(principal.business_id) as repository:
@@ -166,6 +172,8 @@ class QueryService:
             require_owner(principal, repository)
             if product_id is not None and repository.get_product(product_id) is None:
                 raise DomainFailure(ErrorCode.NOT_ACCESSIBLE, "Resource is not accessible")
+            profile = repository.get_business_profile() or {}
+            start, end = shop_day_bounds(start, end, ZoneInfo(profile.get("timezone") or "UTC"))
             rows = repository.sales_report_rows(start, end, granularity, product_id)
         measure = "units" if target == "CONFIRMED_ORDER_UNITS" else "value"
         series = [
@@ -188,6 +196,28 @@ class QueryService:
             "currency_scope": "PER_CURRENCY",
             "product_id": str(product_id) if product_id else None,
         }
+
+
+def shop_day_bounds(start: datetime, end: datetime, zone: ZoneInfo) -> tuple[datetime, datetime]:
+    """A report period is a range of the shop's calendar days, whatever offset the caller wrote.
+
+    The owner asks for "1-7 December" in shop time; a model often sends 2025-12-01T00:00:00Z to
+    2025-12-07T23:59:59Z, which for an Almaty shop (UTC+5) drops the morning of the 1st and adds
+    the night of the 8th. The calendar dates as written are kept and their bounds are taken in
+    the shop's time zone: start at the start of its date, end exclusive at the start of the day
+    after its date (or at its date when it is written as a midnight, i.e. already exclusive).
+    """
+    first = start.date()
+    last_exclusive = (
+        end.date()
+        if end.timetz().replace(tzinfo=None) == time.min
+        else end.date() + timedelta(days=1)
+    )
+    local_start = datetime.combine(first, time.min, zone)
+    local_end = datetime.combine(last_exclusive, time.min, zone)
+    if local_end <= local_start:
+        local_end = local_start + timedelta(days=1)
+    return local_start, local_end
 
 
 def _default_forecast(database: PostgresDatabase) -> Any:
