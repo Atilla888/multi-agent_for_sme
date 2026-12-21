@@ -263,3 +263,35 @@ def test_every_tool_has_a_real_description():
     assert set(TOOL_DESCRIPTIONS) == set(TOOL_INPUTS)
     assert all(len(text) > 60 for text in TOOL_DESCRIPTIONS.values())
     assert "get_delivery_status" in TOOL_DESCRIPTIONS["get_order"]
+
+
+def test_call_tool_written_as_text_is_asked_again_with_a_required_tool_call():
+    choices = []
+
+    def handler(request):
+        body = json.loads(request.content)
+        choices.append(body["tool_choice"])
+        if body["tool_choice"]["type"] == "auto":
+            text = json.dumps({"decision": "CALL_TOOL", "confidence": "HIGH", "reason_code": "x"})
+            return httpx2.Response(200, json=_message([{"type": "text", "text": text}]))
+        return httpx2.Response(
+            200,
+            json=_message(
+                [{"type": "tool_use", "id": "t1", "name": "create_order", "input": {"a": 1}}],
+                "tool_use",
+            ),
+        )
+
+    reply = _provider(handler).invoke_with_tools(
+        system_prompt="safe",
+        payload={},
+        tools={"create_order": {"type": "object"}},
+        schema=MODEL_DECISION_SCHEMA,
+    )
+    assert choices == [
+        {"type": "auto", "disable_parallel_tool_use": True},
+        {"type": "any", "disable_parallel_tool_use": True},
+    ]
+    assert reply.proposal["tool_name"] == "create_order"
+    assert reply.proposal["tool_arguments"] == {"a": 1}
+    assert reply.metadata.usage.input_tokens == 24 and reply.metadata.usage.requests == 2

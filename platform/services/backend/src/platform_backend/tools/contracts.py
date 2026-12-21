@@ -5,7 +5,7 @@ from enum import StrEnum
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class StrictInput(BaseModel):
@@ -34,6 +34,14 @@ class OrderLineInput(StrictInput):
     product_id: UUID
     quantity: str = Field(pattern=r"^[0-9]+(?:\.[0-9]{1,4})?$")
     quoted_product_version: int = Field(ge=1)
+
+    @field_validator("quantity", mode="before")
+    @classmethod
+    def _quantity_as_text(cls, value: Any) -> Any:
+        # Models send 1 as often as "1"; a whole positive number means the same quantity.
+        if isinstance(value, int) and not isinstance(value, bool):
+            return str(value)
+        return value
 
 
 class CreateOrderInput(StrictInput):
@@ -145,7 +153,11 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
     "create_order": (
         "Create a new order for the customer from product ids, quantities and the product "
         "version seen in find_product. Writes data: only after the customer explicitly "
-        "confirmed the exact items and price."
+        "confirmed the exact items and price. Arguments: {\"customer_id\": <id from "
+        "find_customer>, \"items\": [{\"product_id\": <the product's UUID id from "
+        "find_product, not its SKU>, \"quantity\": \"1\", \"quoted_product_version\": "
+        "<its version from find_product>}]}. If find_product is not in this turn's "
+        "results, call it again to get the id and version."
     ),
     "update_order": (
         "Change an existing order. No changes are approved yet, so size changes, "

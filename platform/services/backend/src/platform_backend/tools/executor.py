@@ -138,7 +138,18 @@ class ToolExecutor:
                 raw = json.dumps(payload, allow_nan=False)
                 request = TOOL_INPUTS[tool_name].model_validate_json(raw)
             except (TypeError, ValueError, ValidationError) as exc:
-                raise DomainFailure(ErrorCode.VALIDATION_ERROR, "Invalid tool arguments") from exc
+                # Field paths and error types only (no values), so the model can fix its call.
+                fields = (
+                    "; ".join(
+                        f"{'.'.join(str(p) for p in item['loc'])}: {item['type']}"
+                        for item in exc.errors()
+                    )[:300]
+                    if isinstance(exc, ValidationError)
+                    else None
+                )
+                raise DomainFailure(
+                    ErrorCode.VALIDATION_ERROR, "Invalid tool arguments", detail=fields
+                ) from exc
             data = self._dispatch(tool_name, request, context)
             result = ToolResult(
                 tool_call_id=call_id,

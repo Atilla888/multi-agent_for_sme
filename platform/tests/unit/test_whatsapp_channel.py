@@ -426,7 +426,9 @@ def test_escalation_and_unknown_outcome_create_escalations_with_safe_wording():
     first = inbox.handle(
         "123456", InboundMessage("wamid.1", "7701", None, "I want a refund now", "text")
     )
-    second = inbox.handle("123456", InboundMessage("wamid.2", "7701", None, "please", "text"))
+    second = inbox.handle(
+        "123456", InboundMessage("wamid.2", "7701", None, "please check again", "text")
+    )
     assert "our team" in first.text and "don't send it again" in second.text
     assert [run["status"] for run in database.state["runs"]] == ["WAITING_HUMAN", "WAITING_HUMAN"]
     assert [e["reason"] for e in database.state["escalations"]] == [
@@ -458,7 +460,7 @@ def test_write_confirmation_only_after_explicit_yes():
     first = inbox.handle(
         "123456", InboundMessage("wamid.1", "7701", None, "Order one desk lamp", "text")
     )
-    assert first.text.endswith("Reply YES to confirm.")
+    assert first.text == "Please confirm before I make this change: reply YES."
     assert database.state["runs"][0]["execution_metadata"]["awaiting_confirmation"] is True
     second = inbox.handle("123456", InboundMessage("wamid.2", "7701", None, "yes", "text"))
     assert second.text == "Order placed."
@@ -530,7 +532,7 @@ def test_non_text_message_gets_fixed_reply_without_running_agent():
     reply = _inbox(database, {AgentRole.CONSULTANT: consultant}).handle(
         "123456", InboundMessage("wamid.1", "7701", None, None, "image")
     )
-    assert reply.run_id is None and "text messages" in reply.text
+    assert reply.run_id is None and "текстовые сообщения" in reply.text
     assert consultant.requests == [] and database.state["runs"] == []
 
 
@@ -931,3 +933,65 @@ def test_a_confirmation_reply_returns_to_the_asking_agent_without_the_router():
     assert reply is not None and reply.text == "Reserved."
     assert len(router.requests) == 1
     assert agents[AgentRole.CONSULTANT].requests[1].write_confirmed is True
+
+
+def test_russian_confirmation_phrase_and_russian_wording():
+    database = FakeDatabase()
+    confirm_needed = _outcome(
+        OutcomeStatus.CLARIFICATION_REQUIRED,
+        "Please explicitly confirm before I make this change.",
+        events=[AgentEvent("TOOL_REJECTED", "CONFIRMATION_REQUIRED")],
+    )
+    consultant = FakeSpecialist(
+        AgentRole.CONSULTANT,
+        [confirm_needed, _outcome(OutcomeStatus.AUTONOMOUS_SUCCESS, "Заказ оформлен.")],
+    )
+    inbox = _inbox(database, {AgentRole.CONSULTANT: consultant})
+    first = inbox.handle(
+        "123456", InboundMessage("wamid.1", "7701", None, "Оформите одну пару", "text")
+    )
+    assert first.text == "Чтобы оформить, подтвердите, пожалуйста: ответьте «да»."
+    second = inbox.handle(
+        "123456", InboundMessage("wamid.2", "7701", None, "Я подтверждаю заказ", "text")
+    )
+    assert second.text == "Заказ оформлен."
+    assert consultant.requests[1].write_confirmed is True
+
+
+@pytest.mark.parametrize(
+    ("text", "confirmed"),
+    [
+        ("Я подтверждаю заказ", True),
+        ("да, оформляйте", True),
+        ("Yes", True),
+        ("иә, растаймын", True),
+        ("давайте", True),
+        ("нет, не надо", False),
+        ("Да не, отмена", False),
+        ("Хочу другие кроссовки 44 размера, белые и подешевле пожалуйста можно", False),
+    ],
+)
+def test_affirmative_phrases(text, confirmed):
+    from platform_backend.channels.inbox import AFFIRMATIVE
+
+    assert bool(AFFIRMATIVE.match(text)) is confirmed
+
+
+def test_agent_asking_for_yes_itself_awaits_confirmation():
+    database = FakeDatabase()
+    asks = _outcome(
+        OutcomeStatus.CLARIFICATION_REQUIRED,
+        "Нашла Nike Air Force 1 Black, EU 43, 67 400 KZT. Оформить заказ? Ответьте «да».",
+    )
+    consultant = FakeSpecialist(
+        AgentRole.CONSULTANT,
+        [asks, _outcome(OutcomeStatus.AUTONOMOUS_SUCCESS, "Заказ оформлен.")],
+    )
+    inbox = _inbox(database, {AgentRole.CONSULTANT: consultant})
+    first = inbox.handle(
+        "123456", InboundMessage("wamid.1", "7701", None, "Хочу Air Force 43", "text")
+    )
+    assert first.text == asks.response  # no second «ответьте да» appended
+    assert database.state["runs"][0]["execution_metadata"]["awaiting_confirmation"] is True
+    inbox.handle("123456", InboundMessage("wamid.2", "7701", None, "Я подтверждаю заказ", "text"))
+    assert consultant.requests[1].write_confirmed is True

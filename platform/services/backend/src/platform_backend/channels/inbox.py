@@ -58,11 +58,46 @@ SUPPORT_HINTS = re.compile(
     r"|доставк|статус|возврат|где мой|жеткіз",
     re.IGNORECASE,
 )
-AFFIRMATIVE = re.compile(
-    r"^\s*(yes|yes please|confirm|confirmed|ok|okay|sure|да|иә)\s*[.!]*\s*$", re.IGNORECASE
+_YES_WORD = re.compile(
+    r"^(да|ага|ок|окей|хорошо|конечно|верно|согласен|согласна|подтвержда\w*|подтвержу|"
+    r"подтверждено|оформля\w*|оформи\w*|давай\w*|беру|беру\w*|иә|ия|иа|жарайды|келісемін|"
+    r"растаймын|растау|рәсімде\w*|yes|yeah|yep|ok|okay|sure|confirm\w*|proceed|go)$"
 )
+_NO_WORD = re.compile(r"^(не|нет|неа|no|not|don'?t|cancel\w*|отмен\w*|жоқ|емес|стоп|stop)$")
+_WORD = re.compile(r"[\w']+", re.UNICODE)
 
-UNSUPPORTED_REPLY = "I can only read text messages for now. Could you type your question?"
+
+_KAZAKH_LETTERS = re.compile(r"[әғқңөұүһі]", re.IGNORECASE)
+_CYRILLIC_LETTERS = re.compile(r"[а-яё]", re.IGNORECASE)
+
+
+def customer_language(text: str) -> str:
+    """Language of the platform's fixed texts for this customer message. A short Latin reply
+    («Yes», «ok») in a Kazakhstan shop is not a reason to switch to English."""
+    if _KAZAKH_LETTERS.search(text):
+        return "kk"
+    if _CYRILLIC_LETTERS.search(text):
+        return "ru"
+    return "en" if len(_WORD.findall(text)) >= 3 else "ru"
+
+
+class _Affirmative:
+    """A short reply that agrees to the pending change: «да», «Я подтверждаю заказ»,
+    «да, оформляйте», «иә, растаймын», «yes please». Any negation word rules it out, and a
+    long message is treated as a new request rather than a confirmation."""
+
+    def match(self, text: str) -> bool | None:
+        words = _WORD.findall(text.lower().replace("ё", "е"))
+        if not words or len(words) > 8 or any(_NO_WORD.match(word) for word in words):
+            return None
+        return True if any(_YES_WORD.match(word) for word in words) else None
+
+
+AFFIRMATIVE = _Affirmative()
+
+UNSUPPORTED_REPLY = (
+    "Пока я понимаю только текстовые сообщения. Напишите, пожалуйста, ваш вопрос текстом."
+)
 ESCALATED_REPLY = (
     "Thanks! I've passed this to our team and someone will get back to you here shortly."
 )
@@ -73,6 +108,18 @@ UNKNOWN_REPLY = (
 FAILURE_REPLY = (
     "Здравствуйте! Спасибо за сообщение — сейчас к диалогу подключится наш менеджер и поможет вам."
 )
+UNKNOWN_REPLIES = {
+    "ru": "Проверяем, прошёл ли ваш запрос. Пожалуйста, не отправляйте его повторно — "
+    "мы подтвердим здесь в ближайшее время.",
+    "kk": "Сұрауыңыздың өткенін тексеріп жатырмыз. Қайта жібермеңіз — жақын арада осында "
+    "растаймыз.",
+    "en": UNKNOWN_REPLY,
+}
+CONFIRM_REPLIES = {
+    "ru": "Чтобы оформить, подтвердите, пожалуйста: ответьте «да».",
+    "kk": "Рәсімдеу үшін растаңыз: «иә» деп жауап беріңіз.",
+    "en": "Please confirm before I make this change: reply YES.",
+}
 # A routed handoff happens before any agent runs, so the wording follows the message language.
 HANDOFF_REPLIES = {
     "ru": FAILURE_REPLY,
@@ -98,6 +145,13 @@ def without_greeting(text: str) -> str:
 
 
 CONFIRM_SUFFIX = " Reply YES to confirm."
+CONFIRM_SUFFIXES = {
+    "ru": " Ответьте «да», чтобы подтвердить.",
+    "kk": " Растау үшін «иә» деп жауап беріңіз.",
+    "en": CONFIRM_SUFFIX,
+}
+# The runtime's own fixed English text for a write proposed without confirmation.
+_RUNTIME_CONFIRM_TEXT = "Please explicitly confirm before I make this change."
 
 
 def route(text: str, available: frozenset[AgentRole] = frozenset(AgentRole)) -> AgentRole:
@@ -110,18 +164,23 @@ def route(text: str, available: frozenset[AgentRole] = frozenset(AgentRole)) -> 
     return next(iter(sorted(available)))
 
 
-def customer_wording(outcome: AgentOutcome) -> str:
+def customer_wording(outcome: AgentOutcome, language: str = "en") -> str:
+    """What the customer reads; the platform's own fixed texts follow the customer's language
+    (ru / kk / en), the agent's answers are already written in it."""
+    language = language if language in HANDOFF_REPLIES else "en"
     if outcome.status is OutcomeStatus.AUTONOMOUS_SUCCESS:
         return outcome.response
     if outcome.status is OutcomeStatus.CLARIFICATION_REQUIRED:
-        if _awaits_confirmation(outcome):
-            return outcome.response.rstrip() + CONFIRM_SUFFIX
+        if _write_was_held(outcome) and not _ASKS_FOR_YES.search(outcome.response):
+            if outcome.response.strip() == _RUNTIME_CONFIRM_TEXT:
+                return CONFIRM_REPLIES[language]
+            return outcome.response.rstrip() + CONFIRM_SUFFIXES[language]
         return outcome.response
     if outcome.status is OutcomeStatus.CONTROLLED_ESCALATION:
-        return ESCALATED_REPLY
+        return HANDOFF_REPLIES[language]
     if outcome.status is OutcomeStatus.OUTCOME_UNKNOWN:
-        return UNKNOWN_REPLY
-    return FAILURE_REPLY
+        return UNKNOWN_REPLIES[language]
+    return FAILURE_REPLY if language != "kk" else HANDOFF_REPLIES["kk"]
 
 
 def run_status(outcome: AgentOutcome) -> str:
@@ -132,10 +191,36 @@ def run_status(outcome: AgentOutcome) -> str:
     return "FAILED"
 
 
-def _awaits_confirmation(outcome: AgentOutcome) -> bool:
+_ASKS_FOR_YES = re.compile(
+    r"ответьте\s+«?да»?|напишите\s+«?да»?|«иә»|reply\s+«?yes|подтвердите|растаңыз",
+    re.IGNORECASE,
+)
+
+
+def _write_was_held(outcome: AgentOutcome) -> bool:
+    """The runtime stopped a write because the customer had not confirmed it yet."""
     return any(
         event.kind == "TOOL_REJECTED" and event.reason_code == "CONFIRMATION_REQUIRED"
         for event in outcome.events
+    )
+
+
+def _awaits_confirmation(outcome: AgentOutcome) -> bool:
+    """The next short «да» confirms the pending change: either the runtime held a write, or
+    the agent itself ended its turn asking the customer to confirm (e.g. «Оформить заказ на
+    1 пару? Ответьте «да»»), which is how the Consultant usually asks before create_order."""
+    if _write_was_held(outcome):
+        return True
+    return (
+        outcome.status is OutcomeStatus.CLARIFICATION_REQUIRED
+        and outcome.role is AgentRole.CONSULTANT
+        and (
+            any(
+                event.kind == "DECISION" and "CONFIRM" in event.reason_code.upper()
+                for event in outcome.events
+            )
+            or _ASKS_FOR_YES.search(outcome.response) is not None
+        )
     )
 
 
@@ -382,7 +467,7 @@ class ChannelInbox:
 
         parts: list[str] = []
         for item, _ in results:
-            wording = customer_wording(item)
+            wording = customer_wording(item, customer_language(inbound.text))
             if wording and wording not in parts:
                 parts.append(wording)
         text = "\n\n".join(parts)

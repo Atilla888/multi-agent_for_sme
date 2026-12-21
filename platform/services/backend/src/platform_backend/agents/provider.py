@@ -4,7 +4,7 @@ import json
 import logging
 import os
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import Any, Protocol
 
@@ -553,6 +553,38 @@ class ClaudeProvider:
         if self.supports_fallbacks(self.config.model):
             request["betas"] = [self.FALLBACK_BETA]
             request["fallbacks"] = "default"
+        reply = self._send(request, started)
+        if (
+            tool_params
+            and reply.proposal.get("decision") == "CALL_TOOL"
+            and not (
+                reply.proposal.get("tool_name")
+                and isinstance(reply.proposal.get("tool_arguments"), dict)
+            )
+        ):
+            # The model chose CALL_TOOL but wrote it in the JSON text instead of a tool_use
+            # block (pilot: the main cause of INVALID_STRUCTURED_DECISION). Ask once more with
+            # a tool call required, so the intended call arrives in the native form.
+            forced = dict(request, tool_choice={"type": "any", "disable_parallel_tool_use": True})
+            retry = self._send(forced, started)
+            usage = reply.metadata.usage
+            extra = retry.metadata.usage
+            return ModelReply(
+                retry.proposal,
+                replace(
+                    retry.metadata,
+                    usage=ModelUsage(
+                        usage.input_tokens + extra.input_tokens,
+                        usage.output_tokens + extra.output_tokens,
+                        usage.cached_tokens + extra.cached_tokens,
+                        usage.requests + extra.requests,
+                        usage.cache_write_tokens + extra.cache_write_tokens,
+                    ),
+                ),
+            )
+        return reply
+
+    def _send(self, request: dict[str, Any], started: float) -> ModelReply:
         try:
             response = self._client.beta.messages.create(**request)
         except anthropic.APITimeoutError as exc:

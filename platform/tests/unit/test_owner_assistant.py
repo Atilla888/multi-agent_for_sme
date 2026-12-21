@@ -67,8 +67,9 @@ class FakeExecutor:
 
 
 class FakeAgent:
-    def __init__(self, executor):
+    def __init__(self, executor, role=AgentRole.ANALYTICS):
         self.executor = executor
+        self.role = role
         self.requests = []
 
     def run(self, request):
@@ -87,8 +88,8 @@ def _assistant():
     database = FakeDatabase()
     agents = []
 
-    def agent_for(executor):
-        agents.append(FakeAgent(executor))
+    def agent_for(executor, role):
+        agents.append(FakeAgent(executor, role))
         return agents[-1]
 
     return OwnerAnalyticsAssistant(database, agent_for, FakeExecutor()), database, agents
@@ -148,3 +149,11 @@ def test_fresh_question_starts_a_new_chat():
     assert closed == [] and ("conversation", OWNER) not in database.log
     assistant.ask(_owner(), "Сколько продали?", fresh=True)
     assert closed == [("old-chat", "CLOSED")] and ("conversation", OWNER) in database.log
+
+
+def test_stock_question_goes_to_the_consultant():
+    assistant, database, agents = _assistant()
+    assistant.ask(_owner(), "Какие кроссовки остались на складе?")
+    assert agents[0].role is AgentRole.CONSULTANT
+    assert agents[0].requests[0].message == "Какие кроссовки остались на складе?"
+    assert ("run", "Consultant", "SINGLE") in database.log

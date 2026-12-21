@@ -21,6 +21,9 @@ from platform_backend.channels.inbox import (
     customer_wording,
     run_status,
 )
+from platform_backend.channels.inbox import (
+    _awaits_confirmation as inbox_awaits_confirmation,
+)
 from platform_backend.domain.context import AgentRole, ExecutionContext, PrincipalContext
 from platform_backend.orchestration.policy import (
     Mode,
@@ -326,7 +329,9 @@ class Orchestrator:
                 (OUTCOME_OF_STATUS[item.status] for item in outcomes),
                 key=_OUTCOME_PRIORITY.index,
             )
-            reply = "\n\n".join(customer_wording(item) for item in outcomes if item.response)
+            reply = "\n\n".join(
+                customer_wording(item, detect_language(text)) for item in outcomes if item.response
+            )
             awaiting = [item for item in outcomes if _awaits_confirmation(item)]
             if awaiting:
                 new_state = DialogueState(awaiting_confirmation=awaiting[0].role)
@@ -515,7 +520,5 @@ _RUN_STATUS_ORDER = ("SUCCEEDED", "WAITING_HUMAN", "FAILED")
 
 
 def _awaits_confirmation(outcome: AgentOutcome) -> bool:
-    return any(
-        event.kind == "TOOL_REJECTED" and event.reason_code == "CONFIRMATION_REQUIRED"
-        for event in outcome.events
-    )
+    """Same rule as the live channel inbox."""
+    return inbox_awaits_confirmation(outcome)

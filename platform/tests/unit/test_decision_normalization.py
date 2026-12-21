@@ -85,3 +85,35 @@ def test_each_step_gets_its_own_correction():
     assert outcome.status is not OutcomeStatus.SAFE_FAILURE
     assert outcome.model_requests == 4
     assert [e.reason_code for e in outcome.events].count("INVALID_STRUCTURED_DECISION") == 2
+
+
+def test_tool_without_parameters_keeps_its_empty_arguments():
+    from platform_backend.agents.contracts import AgentDecision
+    from platform_backend.agents.runtime import _normalize_proposal
+
+    proposal = {
+        "decision": "CALL_TOOL",
+        "confidence": "UNKNOWN",
+        "reason_code": "MODEL_TOOL_PROPOSAL",
+        "tool_name": "find_customer",
+        "tool_arguments": {},
+        "evidence_refs": [],
+    }
+    import json
+
+    decision = AgentDecision.model_validate_json(json.dumps(_normalize_proposal(proposal)))
+    assert decision.tool_name == "find_customer" and decision.tool_arguments == {}
+
+
+def test_order_quantity_may_be_a_whole_number():
+    import json
+
+    from platform_backend.tools.contracts import CreateOrderInput
+
+    line = {
+        "product_id": "bd49a8cc-87ce-5091-a5f1-6bc43d18fb28",
+        "quantity": 1,
+        "quoted_product_version": 1,
+    }
+    raw = json.dumps({"customer_id": "bd49a8cc-87ce-5091-a5f1-6bc43d18fb28", "items": [line]})
+    assert CreateOrderInput.model_validate_json(raw).items[0].quantity == "1"

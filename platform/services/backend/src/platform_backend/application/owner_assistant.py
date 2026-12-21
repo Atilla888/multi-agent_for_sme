@@ -6,6 +6,7 @@ told where the sales history ends: the demo data stops in the past, and a foreca
 "for this month" would otherwise ask for days that have no data.
 """
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -72,15 +73,30 @@ def data_note(last: str, next_day: str) -> str:
         "are CONFIRMED_ORDER_VALUE: when the owner asks for both, or compares periods, make "
         "one tool call for each. The dates being in the past is expected (this is the "
         "shop's latest data), not a reason to escalate: present the forecast_sales result as "
-        "the forecast for the days after the last data day, with its total and range.]"
+        "the forecast for the days after the last data day, with its total and range. "
+        "Do not ask the owner to choose a period or a unit: when none is named, use the "
+        "90 days up to the last data day for patterns (best weekdays, trends), the calendar "
+        "month for month questions, and give both pairs and tenge. Say which period you "
+        "used. Ask only if the question cannot be answered from sales data at all.]"
     )
+
+
+STOCK_QUESTION = re.compile(
+    r"остат|склад|в наличии|наличи|сколько (пар )?(осталось|есть)|қойма|қалд|stock|inventory",
+    re.IGNORECASE,
+)
+
+
+def role_for(question: str) -> AgentRole:
+    """Stock questions go to the Consultant (it has check_inventory); the rest to Analytics."""
+    return AgentRole.CONSULTANT if STOCK_QUESTION.search(question) else AgentRole.ANALYTICS
 
 
 class OwnerAnalyticsAssistant:
     def __init__(
         self,
         database: PostgresDatabase,
-        agent_for: Callable[[RecordingExecutor], Agent],
+        agent_for: Callable[[RecordingExecutor, AgentRole], Agent],
         executor: Executor,
     ) -> None:
         self._database = database
@@ -96,6 +112,7 @@ class OwnerAnalyticsAssistant:
         if not text or len(text) > MAX_QUESTION:
             raise DomainFailure(ErrorCode.VALIDATION_ERROR, "Question must be 1-1000 characters")
         run_id, message_id, correlation_id = uuid4(), uuid4(), uuid4()
+        role = role_for(text)
         deadline = datetime.now(UTC) + timedelta(seconds=RUN_SECONDS)
         with self._database.transaction(principal.business_id) as repository:
             require_owner(principal, repository)
@@ -125,7 +142,7 @@ class OwnerAnalyticsAssistant:
             repository.insert_agent_run(
                 run_id,
                 message_id,
-                AgentRole.ANALYTICS.value,
+                role.value,
                 deadline,
                 {"mode": "OWNER_ASK"},
                 mode="SINGLE",
@@ -134,13 +151,13 @@ class OwnerAnalyticsAssistant:
         note = data_note(last.isoformat(), (last + timedelta(1)).isoformat())
         recorder = RecordingExecutor(self._executor)
         started = datetime.now(UTC)
-        outcome = self._agent_for(recorder).run(
+        outcome = self._agent_for(recorder, role).run(
             SpecialistRequest(
                 request_id=uuid4(),
                 run_id=run_id,
                 correlation_id=correlation_id,
                 principal=principal,
-                message=f"{note}\n\n{text}",
+                message=f"{note}\n\n{text}" if role is AgentRole.ANALYTICS else text,
                 conversation_id=conversation_id,
                 timeout_seconds=RUN_SECONDS,
                 max_model_calls=8,
@@ -153,7 +170,7 @@ class OwnerAnalyticsAssistant:
             repository.update_agent_run(
                 run_id,
                 status="SUCCEEDED" if outcome.status.value == "AUTONOMOUS_SUCCESS" else "FAILED",
-                active_agent=AgentRole.ANALYTICS.value,
+                active_agent=role.value,
                 metadata={"mode": "OWNER_ASK", "tools": recorder.names},
                 step_count=outcome.model_requests,
                 handoff_count=0,
@@ -184,9 +201,7 @@ def owner_assistant(database: PostgresDatabase) -> OwnerAnalyticsAssistant:
     provider = provider_from_environment()
     brain = business_brain(database)
 
-    def agent_for(executor: RecordingExecutor) -> Agent:
-        return SpecialistAgent(
-            AgentRole.ANALYTICS, provider=provider, brain=brain, executor=executor
-        )
+    def agent_for(executor: RecordingExecutor, role: AgentRole) -> Agent:
+        return SpecialistAgent(role, provider=provider, brain=brain, executor=executor)
 
     return OwnerAnalyticsAssistant(database, agent_for, tool_executor(database))

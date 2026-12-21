@@ -3,6 +3,7 @@
 import hashlib
 import json
 import logging
+import re
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -46,10 +47,39 @@ ROLE_PURPOSE = {
 }
 
 
-
 log = logging.getLogger(__name__)
 
 _OPTIONAL_FIELDS = ("response", "clarification", "tool_name", "tool_arguments", "target_agent")
+
+# Trusted wording for committed writes, in the customer's language: the model cannot
+# reverse or invent a write in its own text, so these replace it after a successful write.
+_EFFECT_TEXTS = {
+    "en": {
+        "create_order": "Order {order} was created.",
+        "reserve_inventory": "Inventory reservation for order {order} succeeded.",
+        "update": "Order {order} was updated.",
+    },
+    "ru": {
+        "create_order": "Заказ оформлен, номер {short}. Оформленный заказ ещё не означает оплату.",
+        "reserve_inventory": "Товар по заказу {short} зарезервирован на складе.",
+        "update": "Заказ {short} обновлён.",
+    },
+    "kk": {
+        "create_order": "Тапсырыс рәсімделді, нөмірі {short}. Рәсімделген тапсырыс әлі төлем емес.",
+        "reserve_inventory": "{short} тапсырысы бойынша тауар қоймада брондалды.",
+        "update": "{short} тапсырысы жаңартылды.",
+    },
+}
+_KAZAKH_LETTERS = re.compile(r"[әғқңөұүһі]", re.IGNORECASE)
+_CYRILLIC_LETTERS = re.compile(r"[а-яё]", re.IGNORECASE)
+
+
+def _language(text: str) -> str:
+    if _KAZAKH_LETTERS.search(text):
+        return "kk"
+    if _CYRILLIC_LETTERS.search(text):
+        return "ru"
+    return "en" if len(text.split()) >= 3 else "ru"
 
 
 def _normalize_proposal(proposal: Any) -> Any:
@@ -68,6 +98,10 @@ def _normalize_proposal(proposal: Any) -> Any:
     if cleaned.get("decision") != "CALL_TOOL":
         cleaned.pop("tool_name", None)
         cleaned.pop("tool_arguments", None)
+    elif cleaned.get("tool_name") and proposal.get("tool_arguments") == {}:
+        # A tool without parameters (e.g. find_customer for the sender) is called with {}:
+        # that is a real argument object, not an empty field to drop.
+        cleaned["tool_arguments"] = {}
     if cleaned.get("decision") != "HANDOFF":
         cleaned.pop("target_agent", None)
     reason = cleaned.get("reason_code")
@@ -93,6 +127,7 @@ def _error_summary(error: Exception) -> str:
             for item in error.errors()
         )
     return type(error).__name__
+
 
 @dataclass(frozen=True)
 class SpecialistRequest:
@@ -173,6 +208,7 @@ class SpecialistAgent:
         input_tokens = 0
         output_tokens = 0
         model_calls = 0
+        argument_retry_used = False
         context_digest = ""
         prompt_digest = (
             specialist_digest(self.role)
@@ -187,7 +223,9 @@ class SpecialistAgent:
             refs: tuple[str, ...] = (),
             handoff: AgentRole | None = None,
         ) -> AgentOutcome:
-            confirmed = self._confirmed_effects(executed_names, tool_results)
+            confirmed = self._confirmed_effects(
+                executed_names, tool_results, _language(request.message)
+            )
             if confirmed:
                 # The model cannot reverse or invent a committed write in user-facing text.
                 response = (
@@ -334,6 +372,23 @@ class SpecialistAgent:
                 result = self._executor.execute(
                     decision.tool_name, decision.tool_arguments, context
                 )
+                if (
+                    result.status is ResultStatus.REJECTED
+                    and result.error is not None
+                    and result.error.code == "VALIDATION_ERROR"
+                    and not argument_retry_used
+                    and model_calls < request.max_model_calls
+                ):
+                    # Nothing ran: the arguments did not fit the tool's schema. Tell the model
+                    # which fields were wrong and let it call the tool again once.
+                    argument_retry_used = True
+                    events.append(AgentEvent("TOOL_REJECTED", "INVALID_ARGUMENTS_RETRY"))
+                    correction = (
+                        f"The {decision.tool_name} call was rejected before running: "
+                        f"{result.error.detail or result.error.safe_message}. Call it again "
+                        "with arguments that match its input schema exactly."
+                    )
+                    continue
                 executed_names.append(decision.tool_name)
                 tool_results.append(result)
                 reference = f"tool:{result.tool_call_id}"
@@ -400,7 +455,9 @@ class SpecialistAgent:
         return outcome(OutcomeStatus.BUDGET_EXHAUSTED, "Model-call budget exhausted.")
 
     @staticmethod
-    def _confirmed_effects(names: list[str], results: list[ToolResult]) -> str:
+    def _confirmed_effects(
+        names: list[str], results: list[ToolResult], language: str = "en"
+    ) -> str:
         statements: list[str] = []
         seen: set[tuple[str, str]] = set()
         for name, result in zip(names, results, strict=True):
@@ -411,12 +468,9 @@ class SpecialistAgent:
             if key in seen:
                 continue
             seen.add(key)
-            if name == "create_order":
-                statements.append(f"Order {order_id} was created.")
-            elif name == "reserve_inventory":
-                statements.append(f"Inventory reservation for order {order_id} succeeded.")
-            else:
-                statements.append(f"Order {order_id} was updated.")
+            texts = _EFFECT_TEXTS.get(language, _EFFECT_TEXTS["en"])
+            kind = name if name in ("create_order", "reserve_inventory") else "update"
+            statements.append(texts[kind].format(order=order_id, short=order_id[:8]))
         return " ".join(statements)
 
     @staticmethod
