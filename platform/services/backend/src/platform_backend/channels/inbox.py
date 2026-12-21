@@ -211,8 +211,13 @@ def _awaits_confirmation(outcome: AgentOutcome) -> bool:
     1 пару? Ответьте «да»»), which is how the Consultant usually asks before create_order."""
     if _write_was_held(outcome):
         return True
+    committed = any(event.kind == "WRITE" for event in outcome.events)
+    # The model sometimes words its question «Оформить? Ответьте «да»» as a plain answer
+    # (RESPOND) instead of CLARIFY; it still waits for the customer as long as nothing was
+    # written yet.
     return (
-        outcome.status is OutcomeStatus.CLARIFICATION_REQUIRED
+        outcome.status in {OutcomeStatus.CLARIFICATION_REQUIRED, OutcomeStatus.AUTONOMOUS_SUCCESS}
+        and not committed
         and outcome.role is AgentRole.CONSULTANT
         and (
             any(

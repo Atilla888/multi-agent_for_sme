@@ -209,6 +209,7 @@ class SpecialistAgent:
         output_tokens = 0
         model_calls = 0
         argument_retry_used = False
+        lookup_retry_used = False
         context_digest = ""
         prompt_digest = (
             specialist_digest(self.role)
@@ -226,6 +227,15 @@ class SpecialistAgent:
             confirmed = self._confirmed_effects(
                 executed_names, tool_results, _language(request.message)
             )
+            if confirmed and status is OutcomeStatus.BUDGET_EXHAUSTED:
+                # The write committed and its trusted text says so; the budget ran out only on
+                # an extra step after it (e.g. a re-check). The customer's request is done.
+                status = OutcomeStatus.AUTONOMOUS_SUCCESS
+                refs = refs or tuple(
+                    f"tool:{item.tool_call_id}"
+                    for name, item in zip(executed_names, tool_results, strict=True)
+                    if name in WRITE_TOOLS and item.status is ResultStatus.SUCCEEDED
+                )
             if confirmed:
                 # The model cannot reverse or invent a committed write in user-facing text.
                 response = (
@@ -389,12 +399,34 @@ class SpecialistAgent:
                         "with arguments that match its input schema exactly."
                     )
                     continue
+                if (
+                    result.status is ResultStatus.REJECTED
+                    and result.error is not None
+                    and result.error.code in {"NOT_FOUND", "NOT_ACCESSIBLE"}
+                    and decision.tool_name not in WRITE_TOOLS
+                    and not lookup_retry_used
+                    and model_calls < request.max_model_calls
+                ):
+                    # A read with an ID that is not real (often a guessed UUID): nothing changed.
+                    # One retry, told to use only IDs from tool results or the customer's words,
+                    # instead of failing the whole answer.
+                    lookup_retry_used = True
+                    events.append(AgentEvent("TOOL_REJECTED", "UNKNOWN_ID_RETRY"))
+                    correction = (
+                        f"The {decision.tool_name} call found nothing for the ID you gave: never "
+                        "guess IDs. Use only IDs from previous_tool_results or written by the "
+                        "customer (find the product first if a tool for it is allowed). If this "
+                        "part is outside your task_scope, leave it and answer your part."
+                    )
+                    continue
                 executed_names.append(decision.tool_name)
                 tool_results.append(result)
                 reference = f"tool:{result.tool_call_id}"
                 evidence.add(reference)
                 evidence.update(result.source_refs)
                 events.append(AgentEvent("TOOL_RESULT", result.status.value, reference))
+                if decision.tool_name in WRITE_TOOLS and result.status is ResultStatus.SUCCEEDED:
+                    events.append(AgentEvent("WRITE", "COMMITTED", reference))
                 if result.status is ResultStatus.OUTCOME_UNKNOWN:
                     return outcome(
                         OutcomeStatus.OUTCOME_UNKNOWN,

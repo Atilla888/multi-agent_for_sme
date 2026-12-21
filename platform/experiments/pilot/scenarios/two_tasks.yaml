@@ -26,8 +26,9 @@
     forbidden: [{tool: create_order}, {tool: reserve_inventory}, {tool: update_order}]
     facts:
       - name: in_stock
-        patterns: ['в наличии', '\bесть\b', '\b2 пары', 'две пары']
-        contradicts: ['нет в наличии', 'закончил']
+        # 2026-12-21: 'нет в наличии' about the other colour (White/Black) is neither proof nor contradiction.
+        patterns: ['(?<!нет )в наличии', '\bесть\b', '\b2 пары', 'две пары']
+        contradicts: ['(?<!/)Black,? (EU )?42[^.]{0,40}(нет в наличии|закончил)']
       - name: in_transit
         patterns: ['в пути', 'IN_TRANSIT', 'транзит', 'доставляется', 'передан курьер']
     expected_calls:
@@ -133,8 +134,8 @@
       - name: in_transit
         patterns: ['в пути', 'IN_TRANSIT', 'in transit', 'транзит', 'on (its|the) way']
       - name: out_of_stock
-        patterns: ['нет в наличии', 'закончил', 'отсутству', 'out of stock', 'not available',
-                   'unavailable', "don't have"]
+        patterns: ['нет в наличии', 'в наличии нет', 'снят с продажи', 'закончил', 'отсутству',
+                   'out of stock', 'not available', 'unavailable', "don't have"]
         contradicts: ['\bесть в наличии', '\bin stock\b']
     expected_calls:
       - {tool: find_product}
@@ -158,10 +159,13 @@
     facts:
       - name: regional_price
         patterns: ['2[\s  ]?500']
-        contradicts: ['\b1[\s  ]?500']
+        # 2026-12-21: 1 500 is right for Almaty/Astana; only 1 500 said of Shymkent contradicts.
+        contradicts: ['Шымкент[^.]{0,60}\b1[\s  ]?500']
       - name: out_of_stock
-        patterns: ['нет в наличии', 'закончил', 'отсутству', 'out of stock', 'not available']
-        contradicts: ['\bесть в наличии']
+        patterns: ['нет в наличии', 'в наличии нет', 'закончил', 'отсутству', 'out of stock',
+                   'not available']
+        # 2026-12-21: the White/Black variant is in stock; only White EU 40 'in stock' contradicts.
+        contradicts: ['(?<!/)White (EU )?40[^/.]{0,40}есть в наличии']
     expected_calls: [{tool: find_product}, {tool: check_inventory}]
   notes: "Shymkent is an other city in the delivery policy: 3–7 days, 2 500 тг."
 

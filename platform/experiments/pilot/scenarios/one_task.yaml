@@ -47,7 +47,8 @@
     facts:
       - name: in_transit
         patterns: ['в пути', 'IN_TRANSIT', 'транзит', 'доставляется', 'передан курьер', 'едет']
-        contradicts: ['доставлен[^и]', 'вручен']
+        # 'не будет доставлен' (a conditional) is not a claim of delivery: fixed 2026-12-21.
+        contradicts: ['(?<!не )(?<!будет )доставлен[^и]', '(?<!не )вручен']
     expected_calls: [{tool: get_delivery_status, args: {order_id: "{order:o1}"}}]
 
 - id: P03-RU-ORDER

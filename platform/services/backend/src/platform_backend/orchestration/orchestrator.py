@@ -335,6 +335,9 @@ class Orchestrator:
             awaiting = [item for item in outcomes if _awaits_confirmation(item)]
             if awaiting:
                 new_state = DialogueState(awaiting_confirmation=awaiting[0].role)
+                if outcome is TerminalOutcome.RESOLVED:
+                    # The turn ends with a question to the customer, not with a done task.
+                    outcome = TerminalOutcome.CLARIFY
 
         latency_ms = (time.monotonic() - started) * 1000
         metadata = self._metadata(decision, router_result, outcomes, outcome, write_confirmed)
