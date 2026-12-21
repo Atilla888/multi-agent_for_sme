@@ -45,9 +45,10 @@ class BusinessBrain:
         *,
         knowledge: KnowledgeProvider | None = None,
         conversation: ConversationProvider | None = None,
+        forecast_ready: bool = False,
     ) -> None:
         self._conversation = conversation or ConversationProvider(database)
-        self._structured = StructuredProvider(database)
+        self._structured = StructuredProvider(database, forecast_ready=forecast_ready)
         self._state = RuntimeStateProvider(database)
         self._rules = RulesProvider(database)
         self._permissions = PermissionsProvider(database)

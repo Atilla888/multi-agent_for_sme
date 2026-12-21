@@ -55,6 +55,17 @@ export interface ConversationMessageDto { id: string; direction: "INBOUND" | "OU
 export interface ConversationRunDto { id: string; status: "RUNNING" | "WAITING_HUMAN" | "SUCCEEDED" | "FAILED"; active_agent: "Consultant" | "Support" | "Analytics" | null; agents: readonly ("Consultant" | "Support" | "Analytics")[]; outcome: string | null; handoff_count: number; mode: "SINGLE" | "STATIC_MULTI" | "ADAPTIVE_MULTI"; routing_confidence: "HIGH" | "MEDIUM" | "LOW" | "UNKNOWN"; created_at: string; }
 export interface ConversationDetailDto { conversation: ConversationSummaryDto; messages: ConversationMessageDto[]; runs: ConversationRunDto[]; }
 /** GET /analytics/breakdown: confirmed orders in [start, end), their revenue and the best-selling models by revenue. */
+export interface ForecastPointDto { date: string; predicted: number; low: number; high: number; }
+export interface SalesForecastDto {
+  target_definition: "CONFIRMED_ORDER_UNITS" | "CONFIRMED_ORDER_VALUE";
+  unit: string;
+  history_through: string;
+  series: ForecastPointDto[];
+  history: { date: string; actual: number }[];
+  total: { predicted: number; low: number; high: number };
+  model: { version: string; algorithm: string; trained_through: string; backtest_mase: number; baseline_mase: number };
+}
+export interface AnalystAnswerDto { answer: string; status: string; tools: string[]; data_through: string; latency_ms: number; }
 export interface SalesBreakdownDto { orders: number; value: string; average_check: string | null; top_models: { name: string; units: string; value: string }[]; }
 export interface SalesDto { series: { period: string; currency: string; value: string }[]; target_definition: "CONFIRMED_ORDER_UNITS" | "CONFIRMED_ORDER_VALUE"; included_statuses: ["CONFIRMED"]; event_timestamp: "orders.created_at"; cutoff: string; as_of: string; granularity: "DAY" | "WEEK" | "MONTH"; currency_scope: "PER_CURRENCY"; product_id: string | null; }
 
@@ -155,6 +166,31 @@ export function parseOrders(value: unknown): OrderPageDto {
 export function parseOrder(value: unknown): OrderDto {
   const v = object(value);
   return { id: uuid(v.id), customer_id: uuid(v.customer_id), customer_name: optional(v.customer_name, string), status: literal(v.status, ["CREATED", "CONFIRMED", "NEEDS_ATTENTION"]), currency: currency(v.currency), version: number(v.version), created_at: date(v.created_at), delivery_reference: nullable(v.delivery_reference), items: list(v.items, 1000).map(item => { const line = object(item); return { id: uuid(line.id), product_id: uuid(line.product_id), product_name: optional(line.product_name, string), quantity: decimal(line.quantity), reserved_quantity: decimal(line.reserved_quantity), unit_price: decimal(line.unit_price), version: number(line.version) }; }) };
+}
+function finite(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : invalid();
+}
+function isoDay(value: unknown): string {
+  const text = string(value);
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : invalid();
+}
+export function parseSalesForecast(value: unknown): SalesForecastDto {
+  const v = object(value);
+  const range = (item: unknown) => { const r = object(item); return { predicted: finite(r.predicted), low: finite(r.low), high: finite(r.high) }; };
+  const model = object(v.model);
+  return {
+    target_definition: literal(v.target_definition, ["CONFIRMED_ORDER_UNITS", "CONFIRMED_ORDER_VALUE"]),
+    unit: string(v.unit),
+    history_through: isoDay(v.history_through),
+    series: list(v.series, 14).map((item) => ({ date: isoDay(object(item).date), ...range(item) })),
+    history: list(v.history, 400).map((item) => { const h = object(item); return { date: isoDay(h.date), actual: finite(h.actual) }; }),
+    total: range(v.total),
+    model: { version: string(model.version), algorithm: string(model.algorithm), trained_through: isoDay(model.trained_through), backtest_mase: finite(model.backtest_mase), baseline_mase: finite(model.baseline_mase) },
+  };
+}
+export function parseAnalystAnswer(value: unknown): AnalystAnswerDto {
+  const v = object(value);
+  return { answer: string(v.answer), status: string(v.status), tools: list(v.tools, 20).map(string), data_through: isoDay(v.data_through), latency_ms: finite(v.latency_ms) };
 }
 export function parseSalesBreakdown(value: unknown): SalesBreakdownDto {
   const v = object(value);
@@ -347,6 +383,9 @@ export function readApi(client: ApiClient) {
       parseOrder(await client.request("/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) })),
     sales: async (query: URLSearchParams) => parseSales(await client.request(`/analytics/sales?${query}`)),
     salesBreakdown: async (query: URLSearchParams) => parseSalesBreakdown(await client.request(`/analytics/breakdown?${query}`)),
+    askAnalyst: async (question: string, fresh = false) =>
+      parseAnalystAnswer(await client.request("/analytics/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question, fresh }), signal: AbortSignal.timeout(120_000) })),
+    salesForecast: async (query: URLSearchParams) => parseSalesForecast(await client.request(`/analytics/forecast?${query}`, { signal: AbortSignal.timeout(30_000) })),
     conversations: async (status?: string) => parseConversations(await client.request(status ? `/conversations?${new URLSearchParams({ status })}` : "/conversations")),
     conversation: async (id: string) => parseConversationDetail(await client.request(`/conversations/${encodeURIComponent(id)}`)),
     replyConversation: async (id: string, body: string) =>

@@ -1,8 +1,9 @@
 """Authorized, tenant-scoped read services and labelled operational analytics."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time, timedelta
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
+from zoneinfo import ZoneInfo
 
 from platform_backend.domain.context import PrincipalContext
 from platform_backend.domain.errors import DomainFailure, ErrorCode
@@ -14,10 +15,74 @@ from platform_backend.security.policy import (
     require_owner,
 )
 
+FORECAST_HISTORY_DAYS = 60
+
 
 class QueryService:
-    def __init__(self, database: PostgresDatabase) -> None:
+    def __init__(self, database: PostgresDatabase, forecast: Any = None) -> None:
         self._database = database
+        self._forecast = forecast
+
+    def sales_forecast(
+        self, principal: PrincipalContext, horizon: int, target: str
+    ) -> dict[str, Any]:
+        """The trained model's forecast from the day after the sales history ends, with the
+        last 60 days of actual sales for the chart. The demo history ends in the past, so
+        the forecast starts there (and says so) instead of refusing a stale history."""
+        if not 1 <= horizon <= 14 or target not in {
+            "CONFIRMED_ORDER_UNITS",
+            "CONFIRMED_ORDER_VALUE",
+        }:
+            raise DomainFailure(ErrorCode.VALIDATION_ERROR, "Invalid forecast scope")
+        with self._database.transaction(principal.business_id) as repository:
+            require_owner(principal, repository)
+            last = repository.last_confirmed_sale_day()
+            rows = (
+                repository.forecast_sales_rows(last - timedelta(FORECAST_HISTORY_DAYS - 1), last)
+                if last
+                else []
+            )
+        if last is None:
+            raise DomainFailure(
+                ErrorCode.DEPENDENCY_UNAVAILABLE, "No sales history", detail="NO_SALES_HISTORY"
+            )
+        service = self._forecast or _default_forecast(self._database)
+        from platform_backend.domain.context import AgentRole, ExecutionContext
+        from platform_backend.tools.contracts import ForecastSalesInput
+
+        start_of_next_day = datetime.combine(
+            last + timedelta(1), time(0, 0), tzinfo=ZoneInfo("Asia/Almaty")
+        )
+        context = ExecutionContext(
+            principal=principal,
+            agent_role=AgentRole.ANALYTICS,
+            run_id=uuid4(),
+            correlation_id=uuid4(),
+            policy_version="forecast-view-1",
+            deadline=datetime.now(UTC) + timedelta(seconds=60),
+        )
+        result: dict[str, Any] = service.forecast(
+            context,
+            ForecastSalesInput(
+                as_of=start_of_next_day.astimezone(UTC),
+                horizon=horizon,
+                granularity="DAY",
+                target_definition=target,
+            ),
+        )
+        measure = "quantity" if target == "CONFIRMED_ORDER_UNITS" else "value"
+        daily: dict[str, float] = {}
+        for row in rows:
+            key = row["day"].isoformat()
+            daily[key] = daily.get(key, 0.0) + float(row[measure])
+        result["history"] = [
+            {
+                "date": (last - timedelta(i)).isoformat(),
+                "actual": round(daily.get((last - timedelta(i)).isoformat(), 0.0), 2),
+            }
+            for i in reversed(range(FORECAST_HISTORY_DAYS))
+        ]
+        return result
 
     def find_products(
         self,
@@ -123,3 +188,17 @@ class QueryService:
             "currency_scope": "PER_CURRENCY",
             "product_id": str(product_id) if product_id else None,
         }
+
+
+def _default_forecast(database: PostgresDatabase) -> Any:
+    try:
+        import xgboost  # noqa: F401
+    except ImportError as exc:
+        raise DomainFailure(
+            ErrorCode.DEPENDENCY_UNAVAILABLE,
+            "Validated forecast model is not ready",
+            detail="MODEL_NOT_READY",
+        ) from exc
+    from platform_backend.forecasting.service import ArtifactForecastService, database_history
+
+    return ArtifactForecastService(database_history(database))

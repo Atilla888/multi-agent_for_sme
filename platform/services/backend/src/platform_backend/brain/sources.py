@@ -168,9 +168,12 @@ class ConversationProvider:
 
 
 class StructuredProvider:
-    def __init__(self, database: PostgresDatabase) -> None:
+    def __init__(self, database: PostgresDatabase, *, forecast_ready: bool = False) -> None:
         self._database = database
         self._queries = QueryService(database)
+        # True when a trained forecast service is wired; forecast_sales itself still answers
+        # MODEL_NOT_READY for a shop without a validated model.
+        self._forecast_ready = forecast_ready
 
     def get(self, request: ContextRequest) -> StructuredContext:
         with self._database.transaction(request.business_id) as repository:
@@ -311,7 +314,9 @@ class StructuredProvider:
             except DomainFailure as failure:
                 missing.append(MissingFact("report", _status_for(failure), "REPORT_NOT_ACCESSIBLE"))
         forecast = ContextStatus.NOT_REQUESTED
-        if request.purpose.value == "ANALYTICS":
+        if request.purpose.value == "ANALYTICS" and self._forecast_ready:
+            forecast = ContextStatus.PRESENT
+        elif request.purpose.value == "ANALYTICS":
             forecast = ContextStatus.UNAVAILABLE
             missing.append(MissingFact("forecast", forecast, "MODEL_NOT_READY"))
         return StructuredContext(

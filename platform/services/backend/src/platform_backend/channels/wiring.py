@@ -93,9 +93,10 @@ def _forecast_service(database: PostgresDatabase) -> ForecastServicePort | None:
     return ArtifactForecastService(database_history(database))
 
 
-def _specialists(database: PostgresDatabase) -> dict[AgentRole, SpecialistAgent]:
+def tool_executor(database: PostgresDatabase) -> ToolExecutor:
+    """The tool executor every agent uses, with the forecast model when it is installed."""
     signing_key = os.environ.get("TOOL_CURSOR_SIGNING_KEY", "").encode("utf-8") or os.urandom(32)
-    executor = ToolExecutor(
+    return ToolExecutor(
         database,
         cursor_signing_key=signing_key,
         limits=ToolLimits(
@@ -103,8 +104,19 @@ def _specialists(database: PostgresDatabase) -> dict[AgentRole, SpecialistAgent]
         ),
         forecast=_forecast_service(database),
     )
-    brain = BusinessBrain(database, knowledge=_knowledge_provider(database))
-    return make_specialists(provider_from_environment(), brain, executor)
+
+
+def business_brain(database: PostgresDatabase) -> BusinessBrain:
+    return BusinessBrain(
+        database,
+        knowledge=_knowledge_provider(database),
+        forecast_ready=_forecast_service(database) is not None,
+    )
+
+
+def _specialists(database: PostgresDatabase) -> dict[AgentRole, SpecialistAgent]:
+    brain = business_brain(database)
+    return make_specialists(provider_from_environment(), brain, tool_executor(database))
 
 
 def _run_timeout() -> int:

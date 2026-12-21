@@ -1616,3 +1616,34 @@ ol.decision-sections { display: grid; grid-template-columns: minmax(0, 1fr); gap
 .record-links__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
 .record-links__row strong { color: var(--foreground); font-size: var(--type-small-size); }
 .record-links__row > span { display: inline-flex; align-items: center; gap: var(--space-2); }
+
+/* Sales forecast block on Reports */
+:root { --chart-forecast: #c2410c; }
+.forecast-section { padding-top: 0; margin-top: var(--space-5); }
+.forecast-panel__subtitle { color: var(--foreground-muted); font-size: var(--type-caption-size); margin: 0 0 var(--space-3); }
+.forecast-panel .sales-toolbar { justify-content: flex-start; margin-bottom: var(--space-4); }
+.forecast-panel__status { color: var(--foreground-muted); }
+.forecast-panel__total { margin: 0 0 var(--space-3); }
+.forecast-panel__total span { color: var(--foreground-muted); }
+.forecast-panel__legend { display: flex; flex-wrap: wrap; gap: var(--space-4); list-style: none; padding: 0; margin: var(--space-2) 0; color: var(--foreground-muted); font-size: var(--type-caption-size); }
+.forecast-panel__legend li { display: inline-flex; align-items: center; gap: var(--space-2); }
+.forecast-panel__swatch { display: inline-block; width: 16px; height: 3px; border-radius: 2px; }
+.forecast-panel__swatch--actual { background: var(--chart-actual); }
+.forecast-panel__swatch--forecast { height: 0; border-top: 2px dashed var(--chart-forecast); }
+.forecast-panel__swatch--band { height: 10px; background: color-mix(in srgb, var(--chart-forecast) 18%, transparent); }
+.forecast-panel__model { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-1) var(--space-4); margin: var(--space-4) 0 0; font-size: var(--type-caption-size); }
+.forecast-panel__model dt { color: var(--foreground-muted); }
+.forecast-panel__model dd { margin: 0; }
+
+/* Ask the analyst (owner chat with the Analytics agent) on Reports */
+.ask-analyst__examples { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-4); }
+.ask-analyst__examples .filter-chip { cursor: pointer; }
+.ask-analyst__turns { list-style: none; padding: 0; margin: 0 0 var(--space-4); display: grid; gap: var(--space-4); }
+.ask-analyst__question { justify-self: end; margin: 0 0 var(--space-2) auto; max-width: 80%; width: fit-content; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md, 10px); background: var(--surface-hover); }
+.ask-analyst__answer { padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md, 10px); white-space: pre-wrap; }
+.ask-analyst__answer p { margin: 0; }
+.ask-analyst__meta { margin-top: var(--space-2) !important; color: var(--foreground-muted); font-size: var(--type-caption-size); }
+.ask-analyst__thinking { color: var(--foreground-muted); font-style: italic; margin: 0; }
+.ask-analyst__form { display: flex; gap: var(--space-3); align-items: flex-end; }
+.ask-analyst__input { flex: 1; resize: vertical; min-height: 44px; padding: var(--space-2) var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius-md, 10px); background: var(--surface); color: var(--foreground); font: inherit; }
+.forecast-section { display: grid; gap: var(--space-5); }

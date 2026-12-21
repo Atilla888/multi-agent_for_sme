@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, Header, Request
 from fastapi import Query as HttpQuery
 from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import BaseModel, Field
 
 from platform_backend.api.configuration import HttpServices, configured_services
 from platform_backend.api.schemas import (
@@ -450,6 +451,46 @@ def sales(
     return SalesReportDto.model_validate(
         http.queries.report(scope, start, end, granularity, target, product_id)
     )
+
+
+@router.get("/analytics/forecast")
+def sales_forecast(
+    scope: Principal,
+    http: Services,
+    horizon: int = 14,
+    target: Literal["CONFIRMED_ORDER_UNITS", "CONFIRMED_ORDER_VALUE"] = "CONFIRMED_ORDER_UNITS",
+) -> dict[str, Any]:
+    return http.queries.sales_forecast(scope, horizon, target)
+
+
+class OwnerQuestion(BaseModel):
+    question: str = Field(min_length=1, max_length=1000)
+    fresh: bool = False
+
+
+_owner_assistants: dict[int, Any] = {}
+
+
+def _owner_assistant(http: HttpServices) -> Any:
+    """One assistant per service set: the agent, Brain and executor are reused across questions."""
+    key = id(http)
+    if key not in _owner_assistants:
+        from platform_backend.application.owner_assistant import owner_assistant
+
+        _owner_assistants[key] = getattr(http, "owner_assistant", None) or owner_assistant(
+            http.database
+        )
+    return _owner_assistants[key]
+
+
+@router.post("/analytics/ask")
+async def ask_analytics(payload: OwnerQuestion, scope: Principal, http: Services) -> dict[str, Any]:
+    """The owner asks the Analytics agent; it answers with get_sales_report / forecast_sales."""
+    assistant = _owner_assistant(http)
+    answer = await asyncio.to_thread(
+        lambda: assistant.ask(scope, payload.question, fresh=payload.fresh)
+    )
+    return answer.as_dict()  # type: ignore[no-any-return]
 
 
 @router.get("/analytics/breakdown")

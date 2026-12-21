@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from datetime import date, datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
-from uuid import UUID
+from uuid import UUID, uuid5
 
 import psycopg
 from psycopg.rows import dict_row
@@ -523,7 +523,8 @@ class PostgresRepository:
             "i.created_at,i.updated_at,"
             "(SELECT max(m.created_at) FROM messages m WHERE m.business_id=i.business_id "
             " AND m.integration_id=i.id AND m.direction='INBOUND') AS last_message_at "
-            "FROM integrations i WHERE i.business_id=%s ORDER BY i.updated_at DESC",
+            "FROM integrations i WHERE i.business_id=%s AND i.channel<>'OWNER_DASHBOARD' "
+            "ORDER BY i.updated_at DESC",
             (self.business_id,),
         ).fetchall()
 
@@ -1096,6 +1097,32 @@ class PostgresRepository:
             "GROUP BY period,o.currency ORDER BY period,o.currency",
             (bucket, self.business_id, self.business_id, start, end, product_id, product_id),
         ).fetchall()
+
+    def owner_dashboard_integration(self) -> UUID:
+        """The internal source for questions the owner types on the dashboard (not a messenger).
+
+        Inbound messages must name their integration; this one is MOCK, never sends anything
+        and is hidden from the Channels screen.
+        """
+        integration_id = uuid5(self.business_id, "owner-dashboard")
+        self._connection.execute(
+            "INSERT INTO integrations(business_id,id,channel,provider_account_id,"
+            "secret_reference,mode,enabled,updated_at) "
+            "VALUES (%s,%s,'OWNER_DASHBOARD',%s,'none','MOCK',true,now()) "
+            "ON CONFLICT (business_id,id) DO NOTHING",
+            (self.business_id, integration_id, f"owner-dashboard:{self.business_id}"),
+        )
+        return integration_id
+
+    def last_confirmed_sale_day(self) -> date | None:
+        """The latest local day with a confirmed order: where the sales history ends."""
+        row = self._connection.execute(
+            "SELECT max((o.created_at AT TIME ZONE b.timezone)::date) AS day "
+            "FROM orders o JOIN businesses b ON b.id=o.business_id "
+            "WHERE o.business_id=%s AND o.status='CONFIRMED'",
+            (self.business_id,),
+        ).fetchone()
+        return row["day"] if row else None
 
     def forecast_sales_rows(
         self, first: date | None, last: date | None

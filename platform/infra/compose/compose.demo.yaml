@@ -31,6 +31,11 @@ services:
       ROUTER_TAU: ${ROUTER_TAU:-0.5}
       ROUTER_TAU_LOW: ${ROUTER_TAU_LOW:-0.2}
       CHANNEL_RUN_TIMEOUT_SECONDS: ${CHANNEL_RUN_TIMEOUT_SECONDS:-90}
+      # Trained sales-forecast models (platform/var/forecast_models, built by
+      # `python -m platform_backend.forecasting.train`); read-only inside the container.
+      FORECAST_MODEL_DIR: /forecast_models
+    volumes:
+      - ../../var/forecast_models:/forecast_models:ro
   demo-seed:
     profiles: [demo]
     build:
