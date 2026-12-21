@@ -1,0 +1,35 @@
+{
+  "label": "final-haiku-20261221",
+  "started_at": "2026-12-21T17:42:48.521330+00:00",
+  "finished_at": "2026-12-21T20:22:03.998863+00:00",
+  "git_commit": "e9817e28ce88dc73192c611d4b97977013f43278",
+  "agent_model": "claude-haiku-5-5",
+  "agent_effort": "medium",
+  "router_model": "claude-haiku-5-5",
+  "router_effort": "low",
+  "router_id": "xlmr:xlm-roberta-base:2026-12-21T10:37:30Z",
+  "tau": 0.5,
+  "tau_low": 0.2,
+  "usd_cap": 12.0,
+  "scenarios": 36,
+  "repeats": 10,
+  "modes": [
+    "SINGLE",
+    "STATIC_MULTI",
+    "ADAPTIVE_MULTI"
+  ],
+  "estimated_usd": 1.0987,
+  "spend_usd": 7.668153180000001,
+  "spend": {
+    "agent": {
+      "input_tokens": 63577933,
+      "output_tokens": 2314586,
+      "cache_read_tokens": 14649038,
+      "cache_write_tokens": 52612,
+      "requests": 4507,
+      "usd": 7.668153180000001
+    }
+  },
+  "aborted": null,
+  "pilot_only": false
+}
