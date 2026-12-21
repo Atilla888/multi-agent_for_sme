@@ -2,11 +2,18 @@
   "business_id": "e24e4dc7-1629-5f51-9c55-3253fb216595",
   "models": 42,
   "skus": 1089,
-  "customers": 43964,
-  "orders": 56389,
-  "order_items": 67961,
-  "pairs": 67961,
-  "revenue_kzt": 4002018350.0,
-  "returns": 4372,
-  "sold_out_skus": 191
+  "customers": 59636,
+  "orders": 76446,
+  "order_items": 92161,
+  "pairs": 92161,
+  "revenue_kzt": 5545872660.0,
+  "returns": 5902,
+  "sold_out_skus": 192,
+  "period_end": "2026-12-21",
+  "added_2026": {
+    "orders": 20057,
+    "order_items": 24200,
+    "customers": 15672,
+    "returns": 1530
+  }
 }

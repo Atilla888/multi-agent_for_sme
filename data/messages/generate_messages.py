@@ -702,7 +702,8 @@ def build_record(rng: random.Random, store: Store, split: str, val_templates: se
     lang = rng.choices(LANGS, weights=LANG_WEIGHTS)[0]
     weights = CUSTOMER_WEIGHTS if role == "customer" else OWNER_WEIGHTS
     pool = val_templates if split == "val" else all_templates - val_templates
-    ref = date(2025, 2, 1) + timedelta(days=rng.randrange(330))
+    # "now" of a message: any day with a month of history before it, up to the end of the data
+    ref = date(2025, 2, 1) + timedelta(days=rng.randrange((date(2026, 12, 20) - date(2025, 2, 1)).days))
     channel = "TELEGRAM" if role == "owner" else None
 
     def pick_intent(part_lang: str, exclude_class: str | None) -> str | None:
