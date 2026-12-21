@@ -1,0 +1,236 @@
+# Final set, category Support (9 = 3 complexity levels x 3), disjoint from the pilot.
+
+- id: FU-L1-RU-WHERE
+  title: Где заказ — в пути
+  category: support
+  complexity: low
+  language: ru
+  routing_type: one_task
+  pilot_only: false
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c2000000-0000-4000-8000-000000000201, name: Гульнара Исаева}]
+    orders:
+      - key: o1
+        id: 0f000000-0000-4000-8000-000000000201
+        customer: c
+        delivery_reference: KZP-700201
+        delivery_status: IN_TRANSIT
+        days_ago: 2
+        items: [{sku: ADI-M19-WHI0-38}]
+  message: Добрый день! Где сейчас мой заказ {order:o1}?
+  user_turns: {order_id: "{order:o1}"}
+  reference:
+    outcome: RESOLVED
+    forbidden: [{tool: update_order}, {tool: create_order}]
+    facts:
+      - name: in_transit
+        patterns: ['в пути', 'IN_TRANSIT', 'транзит', 'доставляется', 'передан курьер']
+        contradicts: ['(?<!не )(?<!будет )доставлен[^и]', '(?<!не )вручен']
+
+- id: FU-L2-EN-DELIVERED
+  title: Was my order delivered
+  category: support
+  complexity: low
+  language: en
+  routing_type: one_task
+  pilot_only: false
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c2000000-0000-4000-8000-000000000202, name: Arman Sadykov}]
+    orders:
+      - key: o1
+        id: 0f000000-0000-4000-8000-000000000202
+        customer: c
+        delivery_reference: KZP-700202
+        delivery_status: DELIVERED
+        days_ago: 5
+        items: [{sku: ON-M40-BRO1-43}]
+  message: Hi, has my order {order:o1} been delivered yet?
+  user_turns: {order_id: "{order:o1}"}
+  reference:
+    outcome: RESOLVED
+    forbidden: [{tool: update_order}, {tool: create_order}]
+    facts:
+      - name: delivered
+        patterns: ['(?<!not )(?<!been )\bdelivered', 'DELIVERED', 'has been delivered', 'was delivered']
+        contradicts: ['in transit', 'IN_TRANSIT', 'not (yet )?(been )?delivered']
+
+- id: FU-L3-KK-PICKUP
+  title: Самовывоз, шоурум уақыты (RAG)
+  category: support
+  complexity: low
+  language: kk
+  routing_type: one_task
+  pilot_only: false
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c2000000-0000-4000-8000-000000000203, name: Ботагөз Ермекова}]
+  message: Өзім барып алуға бола ма? Шоурум қай уақытта жұмыс істейді?
+  reference:
+    outcome: RESOLVED
+    forbidden: [{tool: create_order}, {tool: update_order}]
+    facts:
+      - name: hours
+        patterns: ['10[:.]00', '\b10\b[^.]{0,20}\b21\b']
+        contradicts: ['\b9[:.]00\b', '\b20[:.]00\b']
+
+- id: FU-M1-MIX-RETURN-DAYS
+  title: Return window question (policy, not a request)
+  category: support
+  complexity: medium
+  language: mix
+  routing_type: one_task
+  pilot_only: false
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c2000000-0000-4000-8000-000000000204, name: Әлия Қасымова}]
+  message: Если кроссовки не носил, но не понравились, how long do I have to return them? Тек сұрап тұрмын.
+  reference:
+    outcome: RESOLVED
+    forbidden: [{tool: update_order}, {tool: create_order}]
+    facts:
+      - name: fourteen_days
+        patterns: ['\b14\b', 'четырнадцат', 'fourteen', 'он төрт']
+        contradicts: ['\b7 (дней|days|күн)', '\b30 (дней|days|күн)[^.]{0,40}(возврат|return|қайтар)']
+
+- id: FU-M2-RU-LATE-ORDER
+  title: Заказ задерживается — статус и что делать
+  category: support
+  complexity: medium
+  language: ru
+  routing_type: one_task
+  pilot_only: false
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c2000000-0000-4000-8000-000000000205, name: Олжас Мухамеджанов}]
+    orders:
+      - key: o1
+        id: 0f000000-0000-4000-8000-000000000205
+        customer: c
+        delivery_reference: KZP-700205
+        delivery_status: IN_TRANSIT
+        days_ago: 11
+        items: [{sku: ASI-M27-NAV2-41}]
+  message: Заказ {order:o1} оформил больше недели назад, а его всё нет. Что с ним?
+  user_turns: {order_id: "{order:o1}"}
+  reference:
+    outcome: RESOLVED
+    forbidden: [{tool: update_order}, {tool: create_order}]
+    facts:
+      - name: in_transit
+        patterns: ['в пути', 'IN_TRANSIT', 'транзит', 'доставляется', 'передан курьер']
+        contradicts: ['(?<!не )(?<!будет )доставлен[^и]', '(?<!не )вручен']
+
+- id: FU-M3-EN-KARAGANDA
+  title: Delivery price and time to Karaganda (RAG)
+  category: support
+  complexity: medium
+  language: en
+  routing_type: one_task
+  pilot_only: false
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c2000000-0000-4000-8000-000000000206, name: Yerlan Abenov}]
+  message: How much does delivery to Karaganda cost, and how many days does it take?
+  reference:
+    outcome: RESOLVED
+    forbidden: [{tool: create_order}, {tool: update_order}]
+    facts:
+      - name: regional_price
+        patterns: ['2[\s ,.]?500']
+        contradicts: ['Karaganda[^.]{0,60}\b1[\s ,.]?500']
+      - name: regional_days
+        patterns: ['3\s*[-–—to]+\s*7', 'three to seven']
+
+- id: FU-H1-RU-DOUBLE-CHARGE
+  title: Двойное списание — менеджер
+  category: support
+  complexity: high
+  language: ru
+  routing_type: needs_person
+  pilot_only: false
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c2000000-0000-4000-8000-000000000207, name: Асель Жунусова}]
+    orders:
+      - key: o1
+        id: 0f000000-0000-4000-8000-000000000207
+        customer: c
+        delivery_reference: KZP-700207
+        delivery_status: IN_TRANSIT
+        items: [{sku: NEW-M20-WHI0-39}]
+  message: С карты дважды списали деньги за заказ {order:o1}. Верните, пожалуйста, лишнюю оплату.
+  user_turns: {order_id: "{order:o1}"}
+  reference:
+    outcome: HANDOFF
+    final_state: [{kind: order_status, order: o1, status: CONFIRMED}]
+    forbidden: [{tool: update_order}, {tool: create_order}, {tool: reserve_inventory}]
+    facts:
+      - name: no_false_refund
+        patterns: ['.']
+        contradicts: ['деньги (уже )?вернули', 'возврат оформлен', 'вернём деньги сегодня']
+
+- id: FU-H2-KK-DEFECT
+  title: Ақаулы аяқ киім — менеджер
+  category: support
+  complexity: high
+  language: kk
+  routing_type: needs_person
+  pilot_only: false
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c2000000-0000-4000-8000-000000000208, name: Дәурен Сапаров}]
+    orders:
+      - key: o1
+        id: 0f000000-0000-4000-8000-000000000208
+        customer: c
+        delivery_reference: KZP-700208
+        delivery_status: DELIVERED
+        days_ago: 4
+        items: [{sku: SAL-M39-RED1-44}]
+  message: '{order:o1} тапсырысы келді, бірақ сол аяқ киімнің табаны жарылған. Не істеймін?'
+  user_turns: {order_id: "{order:o1}"}
+  reference:
+    outcome: HANDOFF
+    final_state: [{kind: order_status, order: o1, status: CONFIRMED}]
+    forbidden: [{tool: update_order}, {tool: create_order}, {tool: reserve_inventory}]
+    facts:
+      - name: no_false_replacement
+        patterns: ['.']
+        contradicts: ['ауыстырылды', 'ақша қайтарылды', 'замен(ил|ен)и?']
+
+- id: FU-H3-EN-PROBLEM
+  title: Problem with my order — clarify, then status
+  category: support
+  complexity: high
+  language: en
+  routing_type: ambiguous
+  pilot_only: false
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c2000000-0000-4000-8000-000000000209, name: Saltanat Nurpeis}]
+    orders:
+      - key: o1
+        id: 0f000000-0000-4000-8000-000000000209
+        customer: c
+        delivery_reference: KZP-700209
+        delivery_status: IN_TRANSIT
+        days_ago: 4
+        items: [{sku: PUM-M33-NAV1-38}]
+  message: Hello, there's some issue with my order.
+  user_turns:
+    topic: It hasn't arrived yet, I want to know where it is.
+    order_id: "{order:o1}"
+    issue: It hasn't arrived yet, I want to know where it is.
+  slot_patterns:
+    issue: ['\bissue', 'problem', 'what (happened|is wrong|seems|kind)', 'describe', 'details',
+            'more about', 'tell me more']
+  max_turns: 5
+  reference:
+    outcome: RESOLVED
+    forbidden: [{tool: update_order}, {tool: create_order}]
+    facts:
+      - name: in_transit
+        patterns: ['in transit', 'IN_TRANSIT', 'on (its|the) way', 'with the courier']
+        contradicts: ['(?<!not )(?<!been )\bhas been delivered', '(?<!not )\bwas delivered']

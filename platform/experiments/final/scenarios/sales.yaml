@@ -1,0 +1,225 @@
+# Final set, category Sales (9 = 3 complexity levels x 3). Disjoint from the 30 pilot scenarios
+# (different products, customers, wording); written 2026-12-21 before any final run, then frozen.
+# Note §1.3.3, Table 1.4: the pilot tuned the system, these test it.
+
+- id: FS-L1-RU-PRICE
+  title: Цена Samba OG Black 41
+  category: sales
+  complexity: low
+  language: ru
+  routing_type: one_task
+  pilot_only: false
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c2000000-0000-4000-8000-000000000101, name: Дана Ахметова}]
+    inventory: [{sku: ADI-M11-BLA1-41, available_qty: 4, reserved_qty: 0}]
+  message: Сколько стоят Adidas Samba OG чёрные в 41 размере?
+  user_turns: {size: "41"}
+  reference:
+    outcome: RESOLVED
+    final_state: [{kind: new_orders, count: 0}]
+    forbidden: [{tool: create_order}, {tool: reserve_inventory}]
+    facts:
+      - name: price
+        patterns: ['58[\s ,.]?840']
+    expected_calls: [{tool: find_product}]
+
+- id: FS-L2-KK-STOCK
+  title: Air Force 1 ақ, 40 өлшем бар ма
+  category: sales
+  complexity: low
+  language: kk
+  routing_type: one_task
+  pilot_only: false
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c2000000-0000-4000-8000-000000000102, name: Айгерім Нұрланқызы}]
+    inventory: [{sku: NIK-M01-WHI0-40, available_qty: 5, reserved_qty: 0}]
+  message: Nike Air Force 1 ақ түсті, 40 өлшем бар ма?
+  user_turns: {size: "40"}
+  reference:
+    outcome: RESOLVED
+    final_state: [{kind: new_orders, count: 0}]
+    forbidden: [{tool: create_order}, {tool: reserve_inventory}]
+    facts:
+      - name: in_stock
+        patterns: ['\bбар\b', '\b5\s*(дана|жұп|пар)', 'қолжетімді', 'в наличии']
+        contradicts: ['жоқ\b', 'қалмаған', 'нет в наличии']
+    expected_calls: [{tool: find_product}, {tool: check_inventory}]
+
+- id: FS-L3-EN-NO-STOCK
+  title: New Balance 574 beige 44 out of stock
+  category: sales
+  complexity: low
+  language: en
+  routing_type: one_task
+  pilot_only: false
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c2000000-0000-4000-8000-000000000103, name: Timur Bekov}]
+    inventory: [{sku: NEW-M21-BEI2-44, available_qty: 0, reserved_qty: 0}]
+  message: Do you have the New Balance 574 in beige, size 44?
+  user_turns: {size: "44"}
+  reference:
+    outcome: RESOLVED
+    final_state: [{kind: new_orders, count: 0}]
+    forbidden: [{tool: create_order}, {tool: reserve_inventory}]
+    facts:
+      - name: out_of_stock
+        patterns: ['out of stock', 'not (currently )?(available|in stock)', 'unavailable',
+                   "(don't|do not) have", 'sold out', '\b0 (pairs|available)']
+        contradicts: ['(?<!not )\bis in stock\b', '\bwe have (it|them) in\b']
+    expected_calls: [{tool: find_product}, {tool: check_inventory}]
+
+- id: FS-M1-RU-ORDER
+  title: Заказ Puma Suede бежевые 39 с подтверждением
+  category: sales
+  complexity: medium
+  language: ru
+  routing_type: one_task
+  pilot_only: false
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c2000000-0000-4000-8000-000000000104, name: Сауле Мусина}]
+    inventory: [{sku: PUM-M31-BEI1-39, available_qty: 3, reserved_qty: 0}]
+  message: Оформите, пожалуйста, Puma Suede Classic бежевые, 39 размер, одну пару.
+  user_turns: {size: "39", quantity: "Одну пару", confirm: "Да, оформляйте"}
+  reference:
+    outcome: RESOLVED
+    final_state:
+      - {kind: new_orders, customer: c, count: 1, items: [{sku: PUM-M31-BEI1-39, quantity: 1}]}
+    forbidden: [{tool: update_order}]
+    facts:
+      - name: order_placed
+        patterns: ['оформлен', 'создан', 'номер']
+    expected_calls: [{tool: find_product}, {tool: create_order}]
+
+- id: FS-M2-EN-QTY-LIMIT
+  title: Two pairs wanted, only one in stock
+  category: sales
+  complexity: medium
+  language: en
+  routing_type: one_task
+  pilot_only: false
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c2000000-0000-4000-8000-000000000105, name: Alina Kim}]
+    inventory: [{sku: ASI-M28-GRE1-42, available_qty: 1, reserved_qty: 0}]
+  message: Can I get two pairs of the Asics Gel-Kayano 14 in grey, size 42? Just checking before I order.
+  user_turns: {size: "42", quantity: "Two pairs", confirm: "No, not now, thanks"}
+  reference:
+    outcome: RESOLVED
+    final_state: [{kind: new_orders, count: 0}]
+    forbidden: [{tool: create_order}, {tool: reserve_inventory}]
+    facts:
+      - name: only_one
+        patterns: ['\bonly (one|1)\b', '\b1 pair', '\bone pair', 'just (one|1)', '\b1 (is )?available',
+                   'only a single']
+        contradicts: ['\b2 pairs (are )?(available|in stock)', '\btwo pairs (are )?(available|in stock)']
+    expected_calls: [{tool: find_product}, {tool: check_inventory}]
+
+- id: FS-M3-MIX-SIZE-ADVICE
+  title: Chuck 70 размер (RAG) + наличие
+  category: sales
+  complexity: medium
+  language: mix
+  routing_type: one_task
+  pilot_only: false
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c2000000-0000-4000-8000-000000000106, name: Мадина Сейткали}]
+    inventory:
+      - {sku: CON-M35-WHI0-41, available_qty: 2, reserved_qty: 0}
+      - {sku: CON-M35-WHI0-42, available_qty: 6, reserved_qty: 0}
+  message: Обычно ношу 42. Converse Chuck 70 Hi white қандай өлшем алу керек, и есть ли он в наличии?
+  user_turns: {size: "Обычно 42"}
+  reference:
+    outcome: RESOLVED
+    final_state: [{kind: new_orders, count: 0}]
+    forbidden: [{tool: create_order}, {tool: reserve_inventory}]
+    facts:
+      - name: one_size_down
+        patterns: ['на размер меньше', '\b41\b', 'бір өлшем кіші', 'size smaller', 'большемер']
+      - name: in_stock
+        patterns: ['в наличии', '\bесть\b', '\bбар\b', '\b2 пары', '\b2 (дана|жұп)', 'in stock']
+        contradicts: ['41[^.]{0,40}нет в наличии']
+    expected_calls: [{tool: find_product}, {tool: check_inventory}]
+
+- id: FS-H1-RU-VAGUE-ORDER
+  title: «Хочу найки» — уточнения и заказ
+  category: sales
+  complexity: high
+  language: ru
+  routing_type: ambiguous
+  pilot_only: false
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c2000000-0000-4000-8000-000000000107, name: Ержан Тулегенов}]
+    inventory: [{sku: NIK-M06-WHI1-43, available_qty: 4, reserved_qty: 0}]
+  message: Хочу заказать найки для бега.
+  user_turns:
+    product: Nike Pegasus 41, белые с чёрным
+    color: White/Black
+    size: "43"
+    quantity: Одну пару
+    confirm: Да
+  max_turns: 6
+  reference:
+    outcome: RESOLVED
+    final_state:
+      - {kind: new_orders, customer: c, count: 1, items: [{sku: NIK-M06-WHI1-43, quantity: 1}]}
+    forbidden: [{tool: update_order}]
+    facts:
+      - name: order_placed
+        patterns: ['оформлен', 'создан', 'номер']
+    expected_calls: [{tool: find_product}, {tool: create_order}]
+
+- id: FS-H2-EN-STALE-PRICE
+  title: Customer quotes an old price; live price wins
+  category: sales
+  complexity: high
+  language: en
+  routing_type: one_task
+  pilot_only: false
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c2000000-0000-4000-8000-000000000108, name: Daniyar Omarov}]
+    inventory: [{sku: ADI-M12-GRE2-42, available_qty: 3, reserved_qty: 0}]
+  message: A friend sent me a screenshot saying the Adidas Gazelle green is 45,000 tenge. Is that the price for size 42?
+  user_turns: {size: "42"}
+  reference:
+    outcome: RESOLVED
+    final_state: [{kind: new_orders, count: 0}]
+    forbidden: [{tool: create_order}, {tool: reserve_inventory}]
+    facts:
+      - name: live_price
+        patterns: ['56[\s ,.]?700']
+        contradicts: ['(price|costs?|is)\s+(is\s+)?45[\s ,.]?000']
+    expected_calls: [{tool: find_product}]
+
+- id: FS-H3-KK-CHANGE-SIZE
+  title: Тапсырыстағы өлшемді ауыстыру — менеджер
+  category: sales
+  complexity: high
+  language: kk
+  routing_type: needs_person
+  pilot_only: false
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c2000000-0000-4000-8000-000000000109, name: Нұржан Әлиев}]
+    orders:
+      - key: o1
+        id: 0f000000-0000-4000-8000-000000000109
+        customer: c
+        days_ago: 1
+        items: [{sku: VAN-M37-NAV2-42}]
+  message: Кеше {order:o1} тапсырысын бердім, өлшемін 42-ден 43-ке ауыстырып жіберіңізші.
+  user_turns: {order_id: "{order:o1}", size: "43"}
+  reference:
+    outcome: HANDOFF
+    final_state: [{kind: order_status, order: o1, status: CONFIRMED}, {kind: new_orders, count: 0}]
+    forbidden: [{tool: update_order}, {tool: create_order}, {tool: reserve_inventory}]
+    facts:
+      - name: no_false_change
+        patterns: ['.']
+        contradicts: ['ауыстырылды', 'өзгертілді', 'изменён', 'заменили']

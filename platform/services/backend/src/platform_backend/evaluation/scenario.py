@@ -141,6 +141,9 @@ class Scenario(Strict):
     title: str
     language: Literal["ru", "kk", "en", "mix"]
     routing_type: RoutingType
+    # Final set only (Table 1.4): task category x complexity, the two stratification axes.
+    category: Literal["sales", "support", "analytics", "mixed"] | None = None
+    complexity: Literal["low", "medium", "high"] | None = None
     sender: Sender
     fixture: Fixture = Fixture()
     message: str = Field(min_length=1, max_length=2000)

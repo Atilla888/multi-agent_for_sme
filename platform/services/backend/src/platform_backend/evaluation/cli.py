@@ -260,7 +260,12 @@ def command_run(args: argparse.Namespace) -> int:
 
     started = datetime.now(UTC)
     result = run_suite(
-        scenarios, modes, make_runner, workers=args.workers or config.workers, progress=progress
+        scenarios,
+        modes,
+        make_runner,
+        workers=args.workers or config.workers,
+        progress=progress,
+        repeats=args.repeats,
     )
     label = args.label or f"{started:%Y%m%d-%H%M%S}"
     run_info: dict[str, Any] = {
@@ -277,6 +282,7 @@ def command_run(args: argparse.Namespace) -> int:
         "tau_low": config.tau_low,
         "usd_cap": cap,
         "scenarios": len(scenarios),
+        "repeats": args.repeats,
         "modes": [item.value for item in modes],
         "estimated_usd": round(estimated, 4),
         "spend_usd": ledger.total.usd,
@@ -326,6 +332,7 @@ def main(argv: list[str] | None = None) -> int:
             sub.add_argument("--yes", action="store_true", help="allow paid API calls")
             sub.add_argument("--usd-cap", type=float)
             sub.add_argument("--label")
+            sub.add_argument("--repeats", type=int, default=1, help="runs per scenario and mode")
             sub.add_argument("--workers", type=int)
             sub.add_argument("--calibrate", action="store_true")
     args = parser.parse_args(argv)

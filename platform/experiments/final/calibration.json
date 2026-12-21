@@ -1,0 +1,16 @@
+{
+  "agent": {
+    "input_tokens": 14085.370786516854,
+    "cache_read_tokens": 2723.3370786516853,
+    "cache_write_tokens": 50.22097378277154,
+    "output_tokens": 739.5243445692884
+  },
+  "router": {
+    "input_tokens": 123.48837209302326,
+    "cache_read_tokens": 627.0697674418604,
+    "cache_write_tokens": 14.930232558139535,
+    "output_tokens": 85.32558139534883
+  },
+  "agent_calls_per_turn": 2.136,
+  "source": "run pilot-haiku-20261221"
+}

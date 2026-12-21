@@ -75,6 +75,11 @@ class ScenarioScore:
     cost_usd: float
     error: str | None = None
     details: dict[str, Any] = field(default_factory=dict)
+    # Final experiment (note §1.3.3): R repeated runs per scenario, stratified by category and
+    # complexity (Table 1.4). The pilot has one run and no strata.
+    repeat: int = 0
+    category: str | None = None
+    complexity: str | None = None
 
     @property
     def success(self) -> bool:
@@ -243,7 +248,8 @@ class PairedComparison:
 def paired(first: str, second: str, scores: list[ScenarioScore]) -> PairedComparison:
     by_mode: dict[str, dict[str, bool]] = {}
     for item in scores:
-        by_mode.setdefault(item.mode, {})[item.scenario_id] = item.success
+        # A pair is the same scenario in the same repetition under the two configurations.
+        by_mode.setdefault(item.mode, {})[f"{item.scenario_id}#{item.repeat}"] = item.success
     a, b = by_mode.get(first, {}), by_mode.get(second, {})
     common = sorted(set(a) & set(b))
     return PairedComparison(

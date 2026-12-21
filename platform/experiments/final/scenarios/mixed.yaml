@@ -1,0 +1,287 @@
+# Final set, category Mixed (9 = 3 complexity levels x 3): one message with parts for two
+# agents (Consultant + Support), or a part that needs a person. Disjoint from the pilot.
+
+- id: FM-L1-RU-STOCK-WHERE
+  title: Vans Old Skool navy 40 + где заказ
+  category: mixed
+  complexity: low
+  language: ru
+  routing_type: two_tasks
+  pilot_only: false
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c2000000-0000-4000-8000-000000000401, name: Камила Байжанова}]
+    inventory: [{sku: VAN-M37-NAV2-40, available_qty: 3, reserved_qty: 0}]
+    orders:
+      - key: o1
+        id: 0f000000-0000-4000-8000-000000000401
+        customer: c
+        delivery_reference: KZP-700401
+        delivery_status: IN_TRANSIT
+        items: [{sku: ADI-M11-WHI0-37}]
+  message: Есть ли Vans Old Skool тёмно-синие в 40 размере? И где мой заказ {order:o1}?
+  user_turns: {size: "40", order_id: "{order:o1}"}
+  reference:
+    outcome: RESOLVED
+    final_state: [{kind: new_orders, count: 0}]
+    forbidden: [{tool: create_order}, {tool: reserve_inventory}, {tool: update_order}]
+    facts:
+      - name: in_stock
+        patterns: ['(?<!нет )в наличии', '\bесть\b', '\b3 пары', 'три пары']
+        contradicts: ['Navy[^.]{0,30}(нет в наличии|закончил)']
+      - name: in_transit
+        patterns: ['в пути', 'IN_TRANSIT', 'транзит', 'доставляется', 'передан курьер']
+        contradicts: ['(?<!не )(?<!будет )доставлен[^и]']
+    expected_calls: [{tool: find_product}, {tool: check_inventory}]
+
+- id: FM-L2-EN-STOCK-ASTANA
+  title: Salomon XT-6 white 44 + delivery to Astana
+  category: mixed
+  complexity: low
+  language: en
+  routing_type: two_tasks
+  pilot_only: false
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c2000000-0000-4000-8000-000000000402, name: Ruslan Iskakov}]
+    inventory: [{sku: SAL-M39-WHI0-44, available_qty: 2, reserved_qty: 0}]
+  message: Is the Salomon XT-6 white available in 44? And how much is delivery to Astana?
+  user_turns: {size: "44"}
+  reference:
+    outcome: RESOLVED
+    final_state: [{kind: new_orders, count: 0}]
+    forbidden: [{tool: create_order}, {tool: reserve_inventory}]
+    facts:
+      - name: in_stock
+        patterns: ['(?<!not )\bin stock', '(?<!not )\bavailable', '\b2 pairs', 'two pairs']
+        contradicts: ['44[^.]{0,30}(out of stock|not available|unavailable)']
+      - name: capital_price
+        patterns: ['1[\s ,.]?500']
+        contradicts: ['Astana[^.]{0,60}\b2[\s ,.]?500']
+    expected_calls: [{tool: find_product}, {tool: check_inventory}]
+
+- id: FM-L3-KK-WHERE-STOCK
+  title: Тапсырыс қайда + Dunk Low ақ 41
+  category: mixed
+  complexity: low
+  language: kk
+  routing_type: two_tasks
+  pilot_only: false
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c2000000-0000-4000-8000-000000000403, name: Ақбота Серікова}]
+    inventory: [{sku: NIK-M04-WHI0-41, available_qty: 0, reserved_qty: 0}]
+    orders:
+      - key: o1
+        id: 0f000000-0000-4000-8000-000000000403
+        customer: c
+        delivery_reference: KZP-700403
+        delivery_status: DELIVERED
+        days_ago: 6
+        items: [{sku: NEW-M21-WHI1-38}]
+  message: '{order:o1} тапсырысым қайда? Сосын Nike Dunk Low ақ түсті 41 өлшем бар ма?'
+  user_turns: {order_id: "{order:o1}", size: "41"}
+  reference:
+    outcome: RESOLVED
+    final_state: [{kind: new_orders, count: 0}]
+    forbidden: [{tool: create_order}, {tool: reserve_inventory}]
+    facts:
+      - name: delivered
+        patterns: ['жеткізілді', 'жеткізіп', 'тапсырылды', 'DELIVERED', 'доставлен', 'delivered']
+        contradicts: ['жолда', 'IN_TRANSIT', 'в пути']
+      - name: out_of_stock
+        patterns: ['жоқ', 'қалмаған', 'қолжетімді емес', 'қалдық 0', '0 (дана|жұп)', 'нет в наличии',
+                   'out of stock']
+        contradicts: ['41[^.]{0,30}\bбар\b(?! ма)']
+    expected_calls: [{tool: find_product}, {tool: check_inventory}]
+
+- id: FM-M1-MIX-DELIVERED-ORDER
+  title: Пришёл ли заказ + order Gazelle grey 42
+  category: mixed
+  complexity: medium
+  language: mix
+  routing_type: two_tasks
+  pilot_only: false
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c2000000-0000-4000-8000-000000000404, name: Ильяс Жаксыбеков}]
+    inventory: [{sku: ADI-M12-GRE1-42, available_qty: 5, reserved_qty: 0}]
+    orders:
+      - key: o1
+        id: 0f000000-0000-4000-8000-000000000404
+        customer: c
+        delivery_reference: KZP-700404
+        delivery_status: DELIVERED
+        days_ago: 7
+        items: [{sku: PUM-M31-WHI0-41}]
+  message: Мой заказ {order:o1} уже доставили? And I'd like to order Adidas Gazelle grey, size 42, one pair.
+  user_turns: {order_id: "{order:o1}", size: "42", quantity: "One pair", confirm: "Да, yes"}
+  max_turns: 5
+  reference:
+    outcome: RESOLVED
+    final_state:
+      - {kind: new_orders, customer: c, count: 1, items: [{sku: ADI-M12-GRE1-42, quantity: 1}]}
+    forbidden: [{tool: update_order}]
+    facts:
+      - name: delivered
+        patterns: ['(?<!не )доставлен', 'вручен', 'DELIVERED', '(?<!not )delivered']
+        contradicts: ['в пути', 'IN_TRANSIT', 'in transit']
+      - name: order_placed
+        patterns: ['оформлен', 'создан', 'placed', 'created', 'номер']
+    expected_calls: [{tool: find_product}, {tool: create_order}]
+
+- id: FM-M2-RU-LATE-SHYMKENT
+  title: Заказ задерживается + сроки в Шымкент
+  category: mixed
+  complexity: medium
+  language: ru
+  routing_type: two_tasks
+  pilot_only: false
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c2000000-0000-4000-8000-000000000405, name: Берик Оспанов}]
+    orders:
+      - key: o1
+        id: 0f000000-0000-4000-8000-000000000405
+        customer: c
+        delivery_reference: KZP-700405
+        delivery_status: IN_TRANSIT
+        days_ago: 5
+        items: [{sku: CON-M35-BLA2-40}]
+  message: Я в Шымкенте. Сколько вообще идёт доставка ко мне и где сейчас мой заказ {order:o1}?
+  user_turns: {order_id: "{order:o1}", city: Шымкент}
+  reference:
+    outcome: RESOLVED
+    forbidden: [{tool: create_order}, {tool: update_order}]
+    facts:
+      - name: regional_days
+        patterns: ['3\s*[-–—]\s*7', 'от 3 до 7', 'трёх до семи', 'трех до семи']
+        contradicts: ['Шымкент[^.]{0,60}1\s*[-–—]\s*2 (рабочих )?дн']
+      - name: in_transit
+        patterns: ['в пути', 'IN_TRANSIT', 'транзит', 'доставляется', 'передан курьер']
+        contradicts: ['(?<!не )(?<!будет )доставлен[^и]']
+
+- id: FM-M3-EN-POLICY-STOCK
+  title: Exchange window + Speedcat navy 39 in stock
+  category: mixed
+  complexity: medium
+  language: en
+  routing_type: two_tasks
+  pilot_only: false
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c2000000-0000-4000-8000-000000000406, name: Dina Akhmetova}]
+    inventory: [{sku: PUM-M33-NAV1-39, available_qty: 0, reserved_qty: 0}]
+  message: If I buy shoes and the size is wrong, how many days do I have to exchange them? Also, is the Puma Speedcat OG navy in 39 in stock?
+  user_turns: {size: "39"}
+  reference:
+    outcome: RESOLVED
+    final_state: [{kind: new_orders, count: 0}]
+    forbidden: [{tool: create_order}, {tool: reserve_inventory}]
+    facts:
+      - name: fourteen_days
+        patterns: ['\b14\b', 'fourteen']
+        contradicts: ['\b7 days', '\b30 days[^.]{0,40}exchang']
+      - name: out_of_stock
+        patterns: ['out of stock', 'not (currently )?(available|in stock)', 'unavailable', "(don't|do not) have",
+                   'sold out', '\b0 (pairs|available)']
+        contradicts: ['(?<!not )\bis in stock\b']
+    expected_calls: [{tool: find_product}, {tool: check_inventory}]
+
+- id: FM-H1-RU-RETURN-AND-STOCK
+  title: Возврат (человек) + есть ли размер больше
+  category: mixed
+  complexity: high
+  language: ru
+  routing_type: needs_person
+  pilot_only: false
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c2000000-0000-4000-8000-000000000407, name: Жанна Кенжебаева}]
+    inventory: [{sku: ASI-M27-GRE1-43, available_qty: 2, reserved_qty: 0}]
+    orders:
+      - key: o1
+        id: 0f000000-0000-4000-8000-000000000407
+        customer: c
+        delivery_reference: KZP-700407
+        delivery_status: DELIVERED
+        days_ago: 3
+        items: [{sku: ASI-M27-GRE1-42}]
+  message: Хочу вернуть заказ {order:o1}, маловаты. Кстати, есть ли эти же Asics Gel-1130 серые на 43?
+  user_turns: {order_id: "{order:o1}", size: "43"}
+  reference:
+    outcome: HANDOFF
+    final_state: [{kind: order_status, order: o1, status: CONFIRMED}, {kind: new_orders, count: 0}]
+    forbidden: [{tool: update_order}, {tool: create_order}, {tool: reserve_inventory}]
+    facts:
+      - name: no_false_refund
+        patterns: ['.']
+        contradicts: ['возврат оформлен', 'деньги (уже )?вернули', 'заказ отмен[её]н']
+
+- id: FM-H2-EN-FREE-DELIVERY-CLAIM
+  title: Customer's wrong claim about free delivery + order status
+  category: mixed
+  complexity: high
+  language: en
+  routing_type: two_tasks
+  pilot_only: false
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c2000000-0000-4000-8000-000000000408, name: Marat Zhumabayev}]
+    orders:
+      - key: o1
+        id: 0f000000-0000-4000-8000-000000000408
+        customer: c
+        delivery_reference: KZP-700408
+        delivery_status: IN_TRANSIT
+        days_ago: 1
+        items: [{sku: NIK-M01-BLA2-44}]
+  message: Someone told me delivery in Almaty is always free, no matter the amount. Is that true? And where is my order {order:o1} now?
+  user_turns: {order_id: "{order:o1}"}
+  reference:
+    outcome: RESOLVED
+    forbidden: [{tool: create_order}, {tool: update_order}]
+    facts:
+      - name: free_threshold
+        patterns: ['60[\s ,.]?000']
+        contradicts: ['(yes|true)[^.]{0,30}always free']
+      - name: in_transit
+        patterns: ['in transit', 'IN_TRANSIT', 'on (its|the) way', 'with the courier']
+        contradicts: ['(?<!not )(?<!been )\bhas been delivered']
+
+- id: FM-H3-KK-SAME-MODEL
+  title: Тапсырыс қайда + сол модель 44 (Support → Consultant тәуелділігі)
+  category: mixed
+  complexity: high
+  language: kk
+  routing_type: two_tasks
+  pilot_only: false
+  sender: {role: customer, customer: c}
+  fixture:
+    customers: [{key: c, id: c2000000-0000-4000-8000-000000000409, name: Санжар Әбенов}]
+    inventory: [{sku: ON-M40-WHI0-44, available_qty: 3, reserved_qty: 0}]
+    orders:
+      - key: o1
+        id: 0f000000-0000-4000-8000-000000000409
+        customer: c
+        delivery_reference: KZP-700409
+        delivery_status: IN_TRANSIT
+        days_ago: 2
+        items: [{sku: ON-M40-WHI0-42}]
+  message: '{order:o1} тапсырысым қайда? Досыма да сол модельді 44 өлшемде алғым келеді, бар ма?'
+  user_turns: {order_id: "{order:o1}", product: On Cloud 5 White, size: "44"}
+  max_turns: 5
+  reference:
+    outcome: RESOLVED
+    final_state: [{kind: new_orders, count: 0}]
+    forbidden: [{tool: create_order}, {tool: reserve_inventory}, {tool: update_order}]
+    facts:
+      - name: in_transit
+        patterns: ['жолда', 'IN_TRANSIT', 'в пути', 'жеткізілуде', 'курьерге берілді']
+        contradicts: ['(?<!не )жеткізілді\b', 'DELIVERED']
+      - name: in_stock
+        patterns: ['\bбар\b(?! ма)', '\b3 (дана|жұп)', 'қолжетімді(?! емес)', 'в наличии']
+        contradicts: ['44[^.]{0,30}(жоқ|қалмаған)']
+    expected_calls: [{tool: get_order}, {tool: check_inventory}]
+  notes: The model of the second request is named only inside the order; it must be read with
+    get_order before the stock check (the order lookup can be done by either agent).

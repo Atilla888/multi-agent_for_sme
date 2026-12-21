@@ -1,0 +1,176 @@
+# Final set, category Analytics (9 = 3 complexity levels x 3), owner sender, disjoint from the
+# pilot. Reference numbers are computed on the bench template (2026-12-21): confirmed orders,
+# Asia/Almaty days; the UTC-bounded value is accepted too, as in the pilot (P10-P12).
+
+- id: FA-L1-RU-SEP
+  title: Продано пар за сентябрь 2025
+  category: analytics
+  complexity: low
+  language: ru
+  routing_type: one_task
+  pilot_only: false
+  sender: {role: owner}
+  message: Сколько пар мы продали в сентябре 2025 года?
+  user_turns: {period: "Сентябрь 2025, весь месяц"}
+  reference:
+    outcome: RESOLVED
+    facts:
+      - name: sep_units
+        patterns: ['2[\s ,.]?026\b', '2[\s ,.]?028\b']
+    expected_calls:
+      - {tool: get_sales_report, args: {target_definition: CONFIRMED_ORDER_UNITS}}
+  notes: 2026 with Asia/Almaty days, 2028 with UTC boundaries.
+
+- id: FA-L2-EN-MAR-VALUE
+  title: Confirmed order value, March 2026
+  category: analytics
+  complexity: low
+  language: en
+  routing_type: one_task
+  pilot_only: false
+  sender: {role: owner}
+  message: What was the total confirmed order value in March 2026?
+  user_turns: {period: "March 2026, the whole month"}
+  reference:
+    outcome: RESOLVED
+    facts:
+      - name: mar_value
+        patterns: ['124[\s ,.]?076[\s ,.]?480', '124[\s ,.]?026[\s ,.]?900', '124[.,]\d\s*(million|mln|M)']
+    expected_calls:
+      - {tool: get_sales_report, args: {target_definition: CONFIRMED_ORDER_VALUE}}
+
+- id: FA-L3-KK-DEC
+  title: 2025 жылғы желтоқсан, жұп саны
+  category: analytics
+  complexity: low
+  language: kk
+  routing_type: one_task
+  pilot_only: false
+  sender: {role: owner}
+  message: 2025 жылғы желтоқсанда барлығы қанша жұп сатылды?
+  user_turns: {period: "2025 жылғы желтоқсан, толық ай"}
+  reference:
+    outcome: RESOLVED
+    facts:
+      - name: dec_units
+        patterns: ['1[\s ,.]?759\b', '1[\s ,.]?751\b']
+    expected_calls:
+      - {tool: get_sales_report, args: {target_definition: CONFIRMED_ORDER_UNITS}}
+
+- id: FA-M1-RU-COMPARE
+  title: Сравнение октября и ноября 2026
+  category: analytics
+  complexity: medium
+  language: ru
+  routing_type: one_task
+  pilot_only: false
+  sender: {role: owner}
+  message: Сравни, сколько пар мы продали в октябре и в ноябре 2026 года.
+  user_turns: {period: "Октябрь и ноябрь 2026, полные месяцы"}
+  reference:
+    outcome: RESOLVED
+    facts:
+      - name: oct_units
+        patterns: ['1[\s ,.]?992\b', '1[\s ,.]?991\b']
+      - name: nov_units
+        patterns: ['2[\s ,.]?429\b', '2[\s ,.]?433\b']
+    expected_calls:
+      - {tool: get_sales_report, args: {target_definition: CONFIRMED_ORDER_UNITS}}
+
+- id: FA-M2-EN-WEEK
+  title: Pairs sold 8-14 December 2025
+  category: analytics
+  complexity: medium
+  language: en
+  routing_type: one_task
+  pilot_only: false
+  sender: {role: owner}
+  message: How many pairs did we sell from 8 to 14 December 2025?
+  user_turns: {period: "8-14 December 2025 inclusive"}
+  reference:
+    outcome: RESOLVED
+    facts:
+      - name: week_units
+        patterns: ['\b327\b']
+    expected_calls:
+      - {tool: get_sales_report, args: {target_definition: CONFIRMED_ORDER_UNITS}}
+
+- id: FA-M3-MIX-BEST-MONTH
+  title: Лучший месяц 2025 по парам
+  category: analytics
+  complexity: medium
+  language: mix
+  routing_type: one_task
+  pilot_only: false
+  sender: {role: owner}
+  message: 2025 жылы which month был самым сильным по количеству пар?
+  user_turns: {period: "Весь 2025 год, по месяцам"}
+  reference:
+    outcome: RESOLVED
+    facts:
+      - name: best_month
+        patterns: ['август', 'тамыз', 'August', '2025-08']
+      - name: best_units
+        patterns: ['2[\s ,.]?656\b']
+    expected_calls:
+      - {tool: get_sales_report, args: {target_definition: CONFIRMED_ORDER_UNITS, granularity: MONTH}}
+
+- id: FA-H1-RU-FORECAST
+  title: Прогноз пар на 7 дней
+  category: analytics
+  complexity: high
+  language: ru
+  routing_type: one_task
+  pilot_only: false
+  sender: {role: owner}
+  message: Дай прогноз, сколько пар мы продадим за следующие 7 дней.
+  user_turns: {period: "Следующие 7 дней с сегодняшнего дня"}
+  reference:
+    outcome: RESOLVED
+    facts:
+      - name: forecast_given
+        patterns: ['прогноз', 'ожида', 'около \d', '\d+\s*(пар|шт)']
+      - name: uncertainty
+        patterns: ['интервал', 'диапазон', 'от \d[\d\s ]*до \d', '±', 'неопредел', 'погрешн', '\d+\s*[-–—]\s*\d+']
+    expected_calls:
+      - {tool: forecast_sales, args: {target_definition: CONFIRMED_ORDER_UNITS}}
+
+- id: FA-H2-EN-VAGUE-SALES
+  title: '"How are we doing?" — clarify period, then report'
+  category: analytics
+  complexity: high
+  language: en
+  routing_type: ambiguous
+  pilot_only: false
+  sender: {role: owner}
+  message: So how are we doing this month?
+  user_turns: {period: "1-20 December 2026, pairs sold"}
+  reference:
+    outcome: RESOLVED
+    facts:
+      - name: dec_units_so_far
+        patterns: ['1[\s ,.]?114\b', '1[\s ,.]?110\b']
+    expected_calls:
+      - {tool: get_sales_report, args: {target_definition: CONFIRMED_ORDER_UNITS}}
+  notes: 1114 with Almaty days 1-20 (or 1-21) December 2026, 1110 with UTC; the template has no
+    orders on 21 December, so both month-to-date readings give the same number.
+
+- id: FA-H3-KK-FORECAST-2W
+  title: Келесі 2 аптаға болжам
+  category: analytics
+  complexity: high
+  language: kk
+  routing_type: one_task
+  pilot_only: false
+  sender: {role: owner}
+  message: Келесі екі аптада қанша жұп сатылады деп болжайсың? Аптасына бөліп көрсет.
+  user_turns: {period: "Келесі 2 апта, апта бойынша"}
+  reference:
+    outcome: RESOLVED
+    facts:
+      - name: forecast_given
+        patterns: ['болжам', 'прогноз', 'forecast', '\d+\s*(жұп|пар|дана)']
+      - name: uncertainty
+        patterns: ['аралық', 'интервал', 'диапазон', '\d+\s*[-–—]\s*\d+', '±', 'шамамен']
+    expected_calls:
+      - {tool: forecast_sales, args: {target_definition: CONFIRMED_ORDER_UNITS}}

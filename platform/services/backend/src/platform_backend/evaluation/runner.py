@@ -10,7 +10,7 @@ import statistics
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -241,6 +241,9 @@ class ScenarioRunner:
 SCORE_COLUMNS = [
     "scenario_id",
     "mode",
+    "repeat",
+    "category",
+    "complexity",
     "language",
     "routing_type",
     "reference_outcome",
@@ -285,9 +288,19 @@ def run_suite(
     *,
     workers: int = 1,
     progress: Callable[[ScenarioScore], None] | None = None,
+    repeats: int = 1,
 ) -> SuiteResult:
-    """Every scenario in every mode; stops cleanly when the spend cap is reached."""
-    jobs = [(scenario, mode) for scenario in scenarios for mode in modes]
+    """Every scenario in every mode, `repeats` times; stops cleanly at the spend cap.
+
+    Repetition is the outer loop, so a run stopped by the cap still holds whole repetitions
+    of the paired design (all scenarios x all modes) before the partial one.
+    """
+    jobs = [
+        (scenario, mode, repeat)
+        for repeat in range(max(1, repeats))
+        for scenario in scenarios
+        for mode in modes
+    ]
     runners = [make_runner(index) for index in range(max(1, workers))]
     scores: list[ScenarioScore] = []
     transcripts: list[dict[str, Any]] = []
@@ -298,12 +311,19 @@ def run_suite(
         for position in range(index, len(jobs), len(runners)):
             if aborted:
                 return
-            scenario, mode = jobs[position]
+            scenario, mode, repeat = jobs[position]
             try:
                 score, transcript = runner.run(scenario, mode)
             except BudgetExceeded as exceeded:
                 aborted.append(str(exceeded))
                 return
+            score = replace(
+                score,
+                repeat=repeat,
+                category=scenario.category,
+                complexity=scenario.complexity,
+            )
+            transcript["repeat"] = repeat
             scores.append(score)
             transcripts.append(transcript)
             if progress:
@@ -311,9 +331,9 @@ def run_suite(
 
     with ThreadPoolExecutor(max_workers=len(runners)) as pool:
         list(pool.map(work, range(len(runners))))
-    order = {(s.id, m.value): i for i, (s, m) in enumerate(jobs)}
-    scores.sort(key=lambda item: order[(item.scenario_id, item.mode)])
-    transcripts.sort(key=lambda item: order[(item["scenario"], item["mode"])])
+    order = {(s.id, m.value, r): i for i, (s, m, r) in enumerate(jobs)}
+    scores.sort(key=lambda item: order[(item.scenario_id, item.mode, item.repeat)])
+    transcripts.sort(key=lambda item: order[(item["scenario"], item["mode"], item["repeat"])])
     return SuiteResult(scores, transcripts, aborted[0] if aborted else None)
 
 
@@ -384,8 +404,11 @@ def summary_markdown(result: SuiteResult, run_info: dict[str, Any]) -> str:
             f"| {sum(not i.forbidden_ok for i in items)} | {sum(not i.outcome_ok for i in items)} "
             f"| {sum(not i.facts_ok for i in items)} | {sum(i.error is not None for i in items)} |"
         )
-    for key, title in (("routing_type", "routing type"), ("language", "language")):
-        values = sorted({getattr(item, key) for item in result.scores})
+    strata = [("routing_type", "routing type"), ("language", "language")]
+    if any(item.category for item in result.scores):
+        strata = [("category", "category"), ("complexity", "complexity"), *strata]
+    for key, title in strata:
+        values = sorted({str(getattr(item, key)) for item in result.scores})
         lines += ["", f"## Solved / scenarios by {title} (exploratory)", ""]
         lines += ["| " + title + " | " + " | ".join(modes) + " |"]
         lines += ["|---" * (len(modes) + 1) + "|"]
@@ -395,7 +418,7 @@ def summary_markdown(result: SuiteResult, run_info: dict[str, Any]) -> str:
                 items = [
                     item
                     for item in result.scores
-                    if item.mode == mode and getattr(item, key) == value
+                    if item.mode == mode and str(getattr(item, key)) == value
                 ]
                 cells.append(f"{sum(i.success for i in items)}/{len(items)}")
             lines.append(f"| {value} | " + " | ".join(cells) + " |")
@@ -429,6 +452,9 @@ def summary_markdown(result: SuiteResult, run_info: dict[str, Any]) -> str:
             ]
             if not match:
                 cells.append("–")
+                continue
+            if len(match) > 1:
+                cells.append(f"{sum(i.success for i in match)}/{len(match)}")
                 continue
             item = match[0]
             mark = "✓" if item.success else "✗"
