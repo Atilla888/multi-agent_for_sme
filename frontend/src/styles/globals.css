@@ -1575,11 +1575,6 @@ ol.decision-sections { display: grid; grid-template-columns: minmax(0, 1fr); gap
 /* Wide enough for the status and channel filters to fit on one line each. */
 @media (min-width: 1221px) { .conversation-layout { grid-template-columns: minmax(320px, 340px) minmax(0, 1fr) minmax(240px, 280px); } }
 
-/* Settings: the live business profile form. */
-.business-profile-card .card__content, .business-profile-card > div:last-child { display: grid; gap: var(--space-3); }
-.business-profile-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--space-3); }
-@media (max-width: 560px) { .business-profile-form { grid-template-columns: minmax(0, 1fr); } }
-
 /* Home: setup steps, the "all set" line and the sales snapshot. */
 .overview-steps { display: grid; padding: 0; margin: 0; list-style: none; }
 .overview-step { min-height: 52px; display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; }

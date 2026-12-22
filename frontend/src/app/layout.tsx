@@ -8,6 +8,7 @@ import { ThemeProvider } from "@/components/layout/ThemeProvider";
 import { resolveTheme, themeAttribute, themeCookie } from "@/i18n/theme";
 import { brand } from "@/lib/brand";
 import "@/styles/globals.css";
+import "@/styles/settings.css";
 
 const geist = Geist({ subsets: ["latin", "latin-ext", "cyrillic"], variable: "--font-geist", display: "swap" });
 const geistMono = Geist_Mono({ subsets: ["latin", "latin-ext", "cyrillic"], variable: "--font-geist-mono", display: "swap" });

@@ -1,0 +1,6 @@
+/* Settings: the live business profile form. */
+.business-profile-card .card__content, .business-profile-card > div:last-child { display: grid; gap: var(--space-3); }
+.business-profile-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--space-3); }
+@media (max-width: 560px) { .business-profile-form { grid-template-columns: minmax(0, 1fr); } }
+/* The field and its button share one height, so they line up. */
+.business-profile-form .field__control, .business-profile-form .button { height: 36px; }
