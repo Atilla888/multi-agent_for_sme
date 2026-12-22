@@ -2,31 +2,13 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle, EmptyState, Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui";
-import type { AppLocale } from "@/i18n/locales";
-import { formatChange, formatCount, formatLongDay, formatMoney, formatMoneyShort, formatMonth, formatShortDay, formatShortMonth, formatWeekday, formatYear } from "../format";
+import { bucketName, modelRows, trendView, weekdayRows } from "../chartView";
+import { formatChange, formatCount, formatLongDay, formatMoney, formatWeekday } from "../format";
 import { change, weekday } from "../salesModel";
-import { salesRanges, type BucketSize, type SalesBucket, type SalesDashboardModel, type SalesRange } from "../types";
-import { BarChart, LineChart, type ChartPoint } from "./SalesCharts";
-
-type Translator = ReturnType<typeof useTranslations<"analytics">>;
-
-function bucketName(t: Translator, locale: AppLocale, bucket: SalesBucket, size: BucketSize): string {
-  if (size === "day") return formatLongDay(locale, bucket.start);
-  if (size === "week") return t("week", { from: formatShortDay(locale, bucket.start), to: formatShortDay(locale, bucket.end) });
-  return formatMonth(locale, bucket.start);
-}
-
-/** Few enough axis labels to read: every day for a week, every few days for a month, quarters for years. */
-function axisLabel(locale: AppLocale, bucket: SalesBucket, index: number, count: number, size: BucketSize): string {
-  if (size === "month") {
-    const month = bucket.start.slice(5, 7);
-    if (count <= 12) return month === "01" && index > 0 ? formatYear(locale, bucket.start) : formatShortMonth(locale, bucket.start);
-    if (!["01", "04", "07", "10"].includes(month)) return "";
-    return month === "01" ? formatYear(locale, bucket.start) : formatShortMonth(locale, bucket.start);
-  }
-  const step = Math.max(1, Math.ceil(count / 8));
-  return (count - 1 - index) % step === 0 ? formatShortDay(locale, bucket.start) : "";
-}
+import { salesRanges, type SalesDashboardModel, type SalesRange } from "../types";
+import { BarRows, TopModels } from "./BarRows";
+import { TrendChart } from "./TrendChart";
+import "@/styles/charts.css";
 
 function rangeHref(range: SalesRange, source: SalesDashboardModel["source"]): string {
   return `/analytics?${new URLSearchParams(source === "sample" ? { range, mode: "fixture" } : { range })}`;
@@ -51,51 +33,15 @@ function Kpi({ label, value, note, now, before, formatBefore, against, tone = tr
   </div>;
 }
 
-/** The best-selling models of the period: a bar per model (revenue), items sold and share of the period's revenue. */
-function TopModels({ model }: { readonly model: SalesDashboardModel }) {
-  const t = useTranslations("analytics");
-  const locale = useLocale();
-  const current = model.breakdown?.current;
-  const top = current?.topModels ?? [];
-  const max = Math.max(1, ...top.map((item) => item.revenue));
-  return <Card className="sales-card">
-    <CardHeader><div><CardTitle>{t("models.title")}</CardTitle><p className="sales-card__note">{t("models.note")}</p></div></CardHeader>
-    <CardContent>
-      {!current ? <p className="sales-card__note">{t("models.unavailable")}</p> : !top.length ? <p className="sales-card__note">{t("models.empty")}</p> : <ol className="sales-models">
-        {top.map((item, index) => <li key={item.name} className="sales-models__row">
-          <span className="sales-best-days__rank" aria-hidden="true">{index + 1}</span>
-          <span className="sales-models__name">{item.name}</span>
-          <span className="sales-models__track" aria-hidden="true"><span className="sales-models__bar" style={{ width: `${(item.revenue / max) * 100}%` }} /></span>
-          <span className="sales-models__figures">
-            <strong>{formatMoney(locale, item.revenue, model.currency)}</strong>
-            <span>{t("unitsValue", { value: formatCount(locale, item.units) })} · {t("models.share", { value: current.revenue > 0 ? formatChange(locale, item.revenue / current.revenue, false) : "—" })}</span>
-          </span>
-        </li>)}
-      </ol>}
-    </CardContent>
-  </Card>;
-}
-
 function SalesFigures({ model }: { readonly model: SalesDashboardModel }) {
   const t = useTranslations("analytics");
   const locale = useLocale();
-  const { totals, previous, currency, bucketSize } = model;
+  const { totals, previous, currency, bucketSize, comparison } = model;
   const money = (value: number) => formatMoney(locale, value, currency);
   const pieces = (value: number) => t("unitsValue", { value: formatCount(locale, value) });
   const against = previous && model.range !== "all" ? t(`change.against.${model.range}`) : null;
   const before = previous?.totals;
   const orders = model.breakdown;
-
-  const revenuePoints: ChartPoint[] = model.buckets.map((bucket, index) => ({
-    key: bucket.start,
-    axisLabel: axisLabel(locale, bucket, index, model.buckets.length, bucketSize),
-    tooltip: `${bucketName(t, locale, bucket, bucketSize)}\n${t("tooltip.revenue", { value: money(bucket.revenue) })}\n${t("tooltip.units", { value: pieces(bucket.units) })}`,
-    value: bucket.revenue,
-  }));
-  const unitPoints: ChartPoint[] = revenuePoints.map((point, index) => ({ ...point, value: model.buckets[index]!.units }));
-  const averageBucket = model.buckets.length ? totals.revenue / model.buckets.length : 0;
-  const bestWeekday = model.weekdays.reduce((best, day) => (day.averageRevenue > (model.weekdays[best]?.averageRevenue ?? -1) ? day.weekday : best), 0);
-  const weekdayMax = Math.max(1, ...model.weekdays.map((day) => day.averageRevenue));
 
   return <>
     <section className="sales-kpis" aria-label={t("kpi.label")}>
@@ -105,37 +51,15 @@ function SalesFigures({ model }: { readonly model: SalesDashboardModel }) {
       <Kpi label={t("kpi.averageCheck")} value={orders?.current.averageCheck != null ? money(orders.current.averageCheck) : "—"} note={orders ? t("kpi.averageCheckNote") : t("kpi.unavailable")} now={orders?.current.averageCheck ?? null} before={orders?.previous ? orders.previous.averageCheck : undefined} formatBefore={money} against={against} tone={false} />
     </section>
 
-    <Card className="sales-card">
-      <CardHeader><div><CardTitle>{t("charts.revenue")} <span className="sales-card__by">{t(`charts.by.${bucketSize}`)}</span></CardTitle><p className="sales-card__note">{t("charts.hint")}</p></div><span className="sales-legend"><span className="sales-legend__dash" aria-hidden="true" />{t("charts.average", { value: formatMoney(locale, averageBucket, currency) })}</span></CardHeader>
-      <CardContent>
-        <div className="sales-chart-scroll">
-          <BarChart points={revenuePoints} title={`${t("charts.revenue")} ${t(`charts.by.${bucketSize}`)}`} description={t("charts.revenueDescription", { size: bucketSize })} formatTick={(value) => formatMoneyShort(locale, value, currency)} average={{ value: averageBucket }} />
-        </div>
-      </CardContent>
-    </Card>
+    <TrendChart view={trendView(t, locale, model)} bucketSize={bucketSize} />
 
-    <TopModels model={model} />
-
-    <Card className="sales-card">
-      <CardHeader><CardTitle>{t("charts.units")} <span className="sales-card__by">{t(`charts.by.${bucketSize}`)}</span></CardTitle></CardHeader>
-      <CardContent>
-        <div className="sales-chart-scroll">
-          <LineChart points={unitPoints} title={`${t("charts.units")} ${t(`charts.by.${bucketSize}`)}`} description={t("charts.unitsDescription", { size: bucketSize })} formatTick={(value) => formatCount(locale, value)} />
-        </div>
-      </CardContent>
-    </Card>
+    <TopModels rows={modelRows(t, locale, model)} available={Boolean(orders)} />
 
     <div className="sales-pair">
       <Card className="sales-card">
         <CardHeader><div><CardTitle>{t("charts.weekdays")}</CardTitle><p className="sales-card__note">{t("charts.weekdaysNote")}</p></div></CardHeader>
         <CardContent>
-          <ol className="sales-weekdays">
-            {model.weekdays.map((day) => <li key={day.weekday} className={day.weekday === bestWeekday && day.averageRevenue > 0 ? "sales-weekdays__row sales-weekdays__row--best" : "sales-weekdays__row"}>
-              <span className="sales-weekdays__name">{formatWeekday(locale, day.weekday, "long")}{day.weekday === bestWeekday && day.averageRevenue > 0 ? <span className="sales-badge">{t("charts.bestWeekday")}</span> : null}</span>
-              <span className="sales-weekdays__track" aria-hidden="true"><span className="sales-weekdays__bar" style={{ width: `${(day.averageRevenue / weekdayMax) * 100}%` }} /></span>
-              <span className="sales-weekdays__value">{money(day.averageRevenue)}</span>
-            </li>)}
-          </ol>
+          <BarRows rows={weekdayRows(t, locale, model)} label={t("charts.weekdays")} />
         </CardContent>
       </Card>
       <Card className="sales-card">
@@ -156,12 +80,16 @@ function SalesFigures({ model }: { readonly model: SalesDashboardModel }) {
       <summary>{t("table.show")}</summary>
       <Table scrollLabel={t("table.show")} className="responsive-table sales-table">
         <TableCaption className="sr-only">{t("table.caption")}</TableCaption>
-        <TableHeader><TableRow><TableHead>{bucketSize === "day" ? t("table.day") : t("table.period")}</TableHead><TableHead className="cell-number">{t("table.revenue")}</TableHead><TableHead className="cell-number">{t("table.units")}</TableHead><TableHead className="cell-number">{t("table.averagePrice")}</TableHead></TableRow></TableHeader>
-        <TableBody>{[...model.buckets].reverse().map((bucket) => <TableRow key={bucket.start}>
+        <TableHeader><TableRow><TableHead>{bucketSize === "day" ? t("table.day") : t("table.period")}</TableHead><TableHead className="cell-number">{t("table.revenue")}</TableHead><TableHead className="cell-number">{t("table.units")}</TableHead><TableHead className="cell-number">{t("table.averagePrice")}</TableHead>{comparison ? <><TableHead className="cell-number">{t(`table.earlierRevenue.${comparison.kind}`)}</TableHead><TableHead className="cell-number">{t(`table.earlierUnits.${comparison.kind}`)}</TableHead></> : null}</TableRow></TableHeader>
+        <TableBody>{model.buckets.map((bucket, index) => ({ bucket, earlier: comparison?.buckets[index] ?? null })).reverse().map(({ bucket, earlier }) => <TableRow key={bucket.start}>
           <TableCell data-label={t("table.period")}>{bucketName(t, locale, bucket, bucketSize)}</TableCell>
           <TableCell data-label={t("table.revenue")} className="cell-number">{money(bucket.revenue)}</TableCell>
           <TableCell data-label={t("table.units")} className="cell-number">{formatCount(locale, bucket.units)}</TableCell>
           <TableCell data-label={t("table.averagePrice")} className="cell-number">{bucket.units > 0 ? money(bucket.revenue / bucket.units) : "—"}</TableCell>
+          {comparison ? <>
+            <TableCell data-label={t(`table.earlierRevenue.${comparison.kind}`)} className="cell-number">{earlier ? money(earlier.revenue) : "—"}</TableCell>
+            <TableCell data-label={t(`table.earlierUnits.${comparison.kind}`)} className="cell-number">{earlier ? formatCount(locale, earlier.units) : "—"}</TableCell>
+          </> : null}
         </TableRow>)}</TableBody>
       </Table>
     </details>

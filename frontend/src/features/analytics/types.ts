@@ -42,6 +42,15 @@ export interface WeekdaySales {
   readonly weekday: number;
   /** Average revenue on one such day in the period. */
   readonly averageRevenue: number;
+  /** Average items sold on one such day in the period. */
+  readonly averageUnits: number;
+}
+
+/** The earlier bucket each bucket is compared with, in the same order; null where the records do not cover it. */
+export interface SalesComparison {
+  /** "previous" = the period just before; "year" = the same dates a year earlier. */
+  readonly kind: "previous" | "year";
+  readonly buckets: readonly (SalesBucket | null)[];
 }
 
 /** Orders and best-selling models of one period, from GET /analytics/breakdown. */
@@ -69,6 +78,8 @@ export interface SalesDashboardModel {
   /** The period just before (or the same dates a year ago, for "year"); null when there is no full one to compare with. */
   readonly previous: { readonly from: string; readonly to: string; readonly totals: SalesTotals } | null;
   readonly buckets: readonly SalesBucket[];
+  /** What each bucket is compared with on the chart; null when no earlier sales cover any of them. */
+  readonly comparison: SalesComparison | null;
   readonly weekdays: readonly WeekdaySales[];
   /** Up to five days with the highest revenue in the period. */
   readonly bestDays: readonly DailySales[];

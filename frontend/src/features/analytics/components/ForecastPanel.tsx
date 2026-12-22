@@ -1,67 +1,98 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Card, CardContent, CardHeader, CardTitle, StateNotice } from "@/components/ui";
+import { Card, CardContent, CardHeader, CardTitle, StateNotice, Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui";
 import type { AppLocale } from "@/i18n/locales";
 import type { SalesForecastDto } from "@/services/api/reads";
+import { labelledMarks, markAt, niceScale, textWidth } from "../chartMath";
+import { deltas, deltaView, weekdayInline, type TooltipView } from "../chartView";
 import { formatCount, formatLongDay, formatMoney, formatMoneyShort, formatShortDay } from "../format";
-import { niceScale } from "./SalesCharts";
+import { ChartAnnouncer, ChartTooltip, phoneWidth, placeAtMark } from "./ChartTooltip";
+import { ChartSwitch } from "./ChartSwitch";
+import { useChartCursor, useElementWidth } from "./useChartCursor";
 
 type Target = SalesForecastDto["target_definition"];
 type Horizon = 7 | 14;
 type Load = { readonly state: "loading" } | { readonly state: "failed"; readonly notReady: boolean } | { readonly state: "done"; readonly data: SalesForecastDto };
 
-const width = 720;
-const height = 260;
-const left = 76;
-const right = 12;
-const top = 20;
-const bottom = 30;
+const top = 16;
+const bottom = 28;
+const right = 8;
 
-const ink = {
-  actual: "var(--chart-actual, #42648f)",
-  forecast: "var(--chart-forecast, #c2410c)",
-  grid: "var(--border, #e6e4df)",
-  muted: "var(--foreground-muted, #6b6862)",
-} as const;
+type ForecastTranslator = ReturnType<typeof useTranslations<"forecast">>;
 
-/** Actual sales as a solid line, then the forecast as a dashed line inside its 10–90% band. */
-export function ForecastChart({ data, title, description, formatTick, locale }: { readonly data: SalesForecastDto; readonly title: string; readonly description: string; readonly formatTick: (value: number) => string; readonly locale: AppLocale }) {
+/** One reading per day: what was sold, or what is expected and the range it will probably fall in. */
+export function forecastTips(t: ForecastTranslator, locale: AppLocale, data: SalesForecastDto, format: (value: number) => string): readonly TooltipView[] {
+  const average = data.history.length ? data.history.reduce((sum, point) => sum + point.actual, 0) / data.history.length : 0;
+  const title = (day: string) => `${formatLongDay(locale, day)}, ${weekdayInline(locale, day)}`;
+  const toAverage = (value: number) => deltas([{ delta: deltaView(locale, value, average), label: t("toAverage") }]);
+  return [
+    ...data.history.map((point): TooltipView => ({ title: title(point.date), rows: [{ tone: "actual", value: format(point.actual), label: t("actual") }], deltas: toAverage(point.actual) })),
+    ...data.series.map((point): TooltipView => ({
+      title: title(point.date),
+      rows: [{ tone: "predicted", value: format(point.predicted), label: t("predicted") }, { tone: "band", value: `${format(point.low)} – ${format(point.high)}`, label: t("band") }],
+      deltas: toAverage(point.predicted),
+    })),
+  ];
+}
+
+/** Actual sales as a solid line, then the forecast as a dashed line inside its 10–90% band, read with one cursor. */
+export function ForecastChart({ data, title, description, format, formatTick, locale }: { readonly data: SalesForecastDto; readonly title: string; readonly description: string; readonly format: (value: number) => string; readonly formatTick: (value: number) => string; readonly locale: AppLocale }) {
+  const t = useTranslations("forecast");
   const id = useId();
   const days = [...data.history.map((point) => point.date), ...data.series.map((point) => point.date)];
-  const max = Math.max(0, ...data.history.map((point) => point.actual), ...data.series.map((point) => point.high));
-  const scale = niceScale(max);
+  const values = [...data.history.map((point) => point.actual), ...data.series.map((point) => point.predicted)];
+  const tips = forecastTips(t, locale, data, format);
+  const scale = niceScale(Math.max(0, ...data.history.map((point) => point.actual), ...data.series.map((point) => point.high)));
+  const left = Math.ceil(Math.max(0, ...scale.ticks.map((tick) => textWidth(formatTick(tick))))) + 12;
+
+  const box = useRef<HTMLDivElement>(null);
+  const width = useElementWidth(box, 720);
+  const height = width < phoneWidth ? 240 : 280;
+  const baseline = height - bottom;
   const slot = (width - left - right) / Math.max(days.length, 1);
+  const cursor = useChartCursor(box, days.length, (event) => markAt(event.clientX - event.currentTarget.getBoundingClientRect().left, left, slot, days.length));
   const x = (index: number) => left + slot * (index + 0.5);
-  const y = (value: number) => top + (height - top - bottom) * (1 - value / scale.top);
+  const y = (value: number) => baseline - (value / scale.top) * (baseline - top);
+  const path = (points: readonly number[], start: number) => points.map((value, index) => `${index ? "L" : "M"}${x(start + index).toFixed(1)},${y(value).toFixed(1)}`).join("");
+
   const offset = data.history.length;
-  const path = (values: readonly number[], start: number) => values.map((value, index) => `${index ? "L" : "M"}${x(start + index).toFixed(1)},${y(value).toFixed(1)}`).join("");
-  // The forecast line starts at the last actual day so the two read as one series.
-  const lastActual = data.history.at(-1)?.actual ?? 0;
-  const forecastLine = path([lastActual, ...data.series.map((point) => point.predicted)], offset - 1);
-  const band = data.series.length
-    ? `${path(data.series.map((point) => point.high), offset)}${[...data.series].reverse().map((point, index) => `L${x(offset + data.series.length - 1 - index).toFixed(1)},${y(point.low).toFixed(1)}`).join("")}Z`
-    : "";
-  const labelEvery = Math.max(1, Math.ceil(days.length / 8));
-  return <svg className="sales-chart sales-chart--line" viewBox={`0 0 ${width} ${height}`} role="img" aria-labelledby={`${id}-title ${id}-desc`}>
-    <title id={`${id}-title`}>{title}</title>
-    <desc id={`${id}-desc`}>{description}</desc>
-    {scale.ticks.map((tick) => <g key={tick}>
-      <line x1={left} x2={width - right} y1={y(tick)} y2={y(tick)} style={{ stroke: ink.grid, strokeWidth: 1, strokeDasharray: tick === 0 ? undefined : "2 4" }} />
-      <text x={left - 8} y={y(tick)} dy="0.32em" textAnchor="end" style={{ fill: ink.muted, fontSize: 11 }}>{formatTick(tick)}</text>
-    </g>)}
-    {days.map((day, index) => (days.length - 1 - index) % labelEvery === 0
-      ? <text key={day} x={x(index)} y={height - 10} textAnchor="middle" style={{ fill: ink.muted, fontSize: 11 }}>{formatShortDay(locale, day)}</text>
-      : null)}
-    <line x1={x(offset - 0.5)} x2={x(offset - 0.5)} y1={top} y2={height - bottom} style={{ stroke: ink.muted, strokeWidth: 1, strokeDasharray: "3 3", opacity: 0.6 }} aria-hidden="true" />
-    {band ? <path d={band} style={{ fill: ink.forecast, opacity: 0.14 }} /> : null}
-    <path d={path(data.history.map((point) => point.actual), 0)} style={{ fill: "none", stroke: ink.actual, strokeWidth: 2, strokeLinejoin: "round" }} />
-    <path d={forecastLine} style={{ fill: "none", stroke: ink.forecast, strokeWidth: 2, strokeDasharray: "6 4", strokeLinejoin: "round" }} />
-    {data.series.map((point, index) => <circle key={point.date} cx={x(offset + index)} cy={y(point.predicted)} r="3" style={{ fill: ink.forecast }}>
-      <title>{`${formatLongDay(locale, point.date)}: ${formatTick(point.predicted)} (${formatTick(point.low)}–${formatTick(point.high)})`}</title>
-    </circle>)}
-  </svg>;
+  const actualLine = path(data.history.map((point) => point.actual), 0);
+  // The forecast starts at the last actual day so the two read as one series; its range opens from the same point.
+  const lastActual = data.history.at(-1)?.actual;
+  const join = lastActual === undefined ? [] : [lastActual];
+  const start = offset - join.length;
+  const lower = [...join, ...data.series.map((point) => point.low)];
+  const band = data.series.length ? `${path([...join, ...data.series.map((point) => point.high)], start)}${lower.map((value, index) => `L${x(start + index).toFixed(1)},${y(value).toFixed(1)}`).reverse().join("")}Z` : "";
+  const labels = days.map((day) => formatShortDay(locale, day));
+  const labelled = labelledMarks(labels, slot, [1, 2, 3, 5, 7, 10, 14, 21, 28], days.length - 1);
+
+  const active = cursor.active;
+  const predicted = active === null ? undefined : data.series[active - offset];
+
+  return <div ref={box} className="chart-plot" style={{ height }} tabIndex={0} role="group" aria-label={title} aria-describedby={`${id}-hint`} {...cursor.handlers}>
+    <span id={`${id}-hint`} className="sr-only">{t("hint")}</span>
+    <svg className="chart-svg" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={description}>
+      {scale.ticks.map((tick) => <g key={tick}>
+        <line className={tick === 0 ? "chart-baseline" : "chart-grid"} x1={left} x2={width - right} y1={y(tick)} y2={y(tick)} />
+        <text className="chart-tick" x={left - 8} y={y(tick)} dy="0.32em" textAnchor="end">{formatTick(tick)}</text>
+      </g>)}
+      {labels.map((label, index) => labelled.has(index) ? <text key={days[index]} className="chart-tick" x={Math.min(x(index), width - textWidth(label) / 2)} y={height - 8} textAnchor="middle">{label}</text> : null)}
+      {offset > 0 ? <path className="chart-area" d={`${actualLine}L${x(offset - 1).toFixed(1)},${baseline}L${x(0).toFixed(1)},${baseline}Z`} /> : null}
+      {band ? <path className="chart-band-range" d={band} /> : null}
+      {offset > 0 && data.series.length ? <line className="chart-baseline" x1={x(offset - 1)} x2={x(offset - 1)} y1={top} y2={baseline} /> : null}
+      <path className="chart-line" d={actualLine} />
+      <path className="chart-line chart-line--predicted" d={path([...join, ...data.series.map((point) => point.predicted)], start)} />
+      {active === null ? null : <>
+        <line className="chart-crosshair" x1={x(active)} x2={x(active)} y1={top} y2={baseline} />
+        {predicted ? <line className="chart-range" x1={x(active)} x2={x(active)} y1={y(predicted.high)} y2={y(predicted.low)} /> : null}
+        <circle className={`chart-dot${predicted ? " chart-dot--predicted" : ""}`} cx={x(active)} cy={y(values[active]!)} r={5} />
+      </>}
+    </svg>
+    {active === null ? null : <ChartTooltip view={tips[active]!} place={placeAtMark(x(active), top - 4)} />}
+    <ChartAnnouncer view={cursor.announced && active !== null ? tips[active]! : null} />
+  </div>;
 }
 
 /** The forecast block on Reports: reads GET /api/analytics/forecast and lets the owner switch pairs/revenue and 7/14 days. */
@@ -70,11 +101,15 @@ export function ForecastPanel() {
   const locale = useLocale() as AppLocale;
   const [target, setTarget] = useState<Target>("CONFIRMED_ORDER_UNITS");
   const [horizon, setHorizon] = useState<Horizon>(14);
-  const [load, setLoad] = useState<Load>({ state: "loading" });
+  const wanted = `${target}/${horizon}`;
+  const [answer, setAnswer] = useState<{ readonly wanted: string; readonly load: Load } | null>(null);
+  // While another choice loads, the previous chart stays on screen, dimmed: no jump, no flash.
+  const refreshing = answer?.wanted !== wanted;
+  const load: Load = answer && (!refreshing || answer.load.state === "done") ? answer.load : { state: "loading" };
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoad({ state: "loading" });
+    const setLoad = (next: Load) => setAnswer({ wanted, load: next });
     fetch(`/api/analytics/forecast?${new URLSearchParams({ horizon: String(horizon), target })}`, { signal: controller.signal, cache: "no-store" })
       .then(async (response) => {
         if (!response.ok) {
@@ -86,9 +121,10 @@ export function ForecastPanel() {
       })
       .catch((error: unknown) => { if (!(error instanceof DOMException && error.name === "AbortError")) setLoad({ state: "failed", notReady: false }); });
     return () => controller.abort();
-  }, [target, horizon]);
+  }, [target, horizon, wanted]);
 
-  const money = target === "CONFIRMED_ORDER_VALUE";
+  // What is on screen decides the format: during a refresh it is still the previous answer.
+  const money = load.state === "done" && load.data.target_definition === "CONFIRMED_ORDER_VALUE";
   const unit = load.state === "done" ? load.data.unit : "KZT";
   const full = (value: number) => (money ? formatMoney(locale, value, unit) : formatCount(locale, Math.round(value)));
   const tick = (value: number) => (money ? formatMoneyShort(locale, value, unit) : formatCount(locale, Math.round(value)));
@@ -100,30 +136,35 @@ export function ForecastPanel() {
     <CardContent>
       <p className="forecast-panel__subtitle">{t("subtitle")}</p>
       <div className="sales-toolbar">
-        <nav className="filter-chips" aria-label={t("targetLabel")}>
-          {(["CONFIRMED_ORDER_UNITS", "CONFIRMED_ORDER_VALUE"] as const).map((option) => <button key={option} type="button" className={`filter-chip${option === target ? " filter-chip--active" : ""}`} aria-pressed={option === target} onClick={() => setTarget(option)}>
-            {option === "CONFIRMED_ORDER_UNITS" ? t("units") : t("value")}
-          </button>)}
-        </nav>
-        <nav className="filter-chips" aria-label={t("horizonLabel")}>
-          {([7, 14] as const).map((option) => <button key={option} type="button" className={`filter-chip${option === horizon ? " filter-chip--active" : ""}`} aria-pressed={option === horizon} onClick={() => setHorizon(option)}>
-            {t("days", { count: String(option) })}
-          </button>)}
-        </nav>
+        <ChartSwitch label={t("targetLabel")} value={target} onChange={setTarget} options={[{ value: "CONFIRMED_ORDER_UNITS", label: t("units") }, { value: "CONFIRMED_ORDER_VALUE", label: t("value") }]} />
+        <ChartSwitch label={t("horizonLabel")} value={String(horizon)} onChange={(value) => setHorizon(value === "7" ? 7 : 14)} options={["7", "14"].map((count) => ({ value: count, label: t("days", { count }) }))} />
       </div>
       {load.state === "loading" ? <p className="forecast-panel__status" role="status">{t("loading")}</p> : null}
       {load.state === "failed" ? <StateNotice state="known-failure" title={load.notReady ? t("notReady") : t("error")} /> : null}
-      {load.state === "done" ? <>
+      {load.state === "done" ? <div className={`forecast-panel__result${refreshing ? " forecast-panel__result--refreshing" : ""}`} aria-busy={refreshing}>
         <p className="forecast-panel__total">
-          <strong>{t("total", { count: String(horizon), value: full(load.data.total.predicted) })}</strong>{" "}
+          <strong>{t("total", { count: String(load.data.series.length), value: full(load.data.total.predicted) })}</strong>{" "}
           <span>{t("range", { low: full(load.data.total.low), high: full(load.data.total.high) })}</span>
         </p>
-        <ForecastChart data={load.data} title={t("title")} description={t("chart")} formatTick={tick} locale={locale} />
-        <ul className="forecast-panel__legend" aria-hidden="true">
-          <li><span className="forecast-panel__swatch forecast-panel__swatch--actual" />{t("actual")}</li>
-          <li><span className="forecast-panel__swatch forecast-panel__swatch--forecast" />{t("predicted")}</li>
-          <li><span className="forecast-panel__swatch forecast-panel__swatch--band" />{t("band")}</li>
+        <ul className="chart-legend">
+          <li><span className="chart-key chart-key--actual" aria-hidden="true" />{t("actual")}</li>
+          <li><span className="chart-key chart-key--predicted" aria-hidden="true" />{t("predicted")}</li>
+          <li><span className="chart-key chart-key--band" aria-hidden="true" />{t("band")}</li>
         </ul>
+        <ForecastChart data={load.data} title={t("title")} description={t("chart")} format={full} formatTick={tick} locale={locale} />
+        <details className="sales-details">
+          <summary>{t("table.show")}</summary>
+          <Table scrollLabel={t("table.show")} className="responsive-table sales-table">
+            <TableCaption className="sr-only">{t("table.show")}</TableCaption>
+            <TableHeader><TableRow><TableHead>{t("table.day")}</TableHead><TableHead className="cell-number">{t("predicted")}</TableHead><TableHead className="cell-number">{t("table.low")}</TableHead><TableHead className="cell-number">{t("table.high")}</TableHead></TableRow></TableHeader>
+            <TableBody>{load.data.series.map((point) => <TableRow key={point.date}>
+              <TableCell data-label={t("table.day")}>{formatLongDay(locale, point.date)}</TableCell>
+              <TableCell data-label={t("predicted")} className="cell-number">{full(point.predicted)}</TableCell>
+              <TableCell data-label={t("table.low")} className="cell-number">{full(point.low)}</TableCell>
+              <TableCell data-label={t("table.high")} className="cell-number">{full(point.high)}</TableCell>
+            </TableRow>)}</TableBody>
+          </Table>
+        </details>
         <p className="rule-note">{t("from", { day: formatLongDay(locale, load.data.history_through) })}</p>
         <dl className="forecast-panel__model">
           <dt>{t("model.algorithm")}</dt><dd>{load.data.model.algorithm}</dd>
@@ -132,7 +173,7 @@ export function ForecastPanel() {
           <dt>{t("model.mase")}</dt>
           <dd>{t("model.maseHint", { model: load.data.model.backtest_mase.toFixed(3), baseline: load.data.model.baseline_mase.toFixed(3) })}</dd>
         </dl>
-      </> : null}
+      </div> : null}
     </CardContent>
   </Card>;
 }

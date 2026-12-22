@@ -20,6 +20,9 @@ export const forecast = defineMessages({
     actual: "Actual",
     predicted: "Forecast",
     band: "Likely range",
+    toAverage: "vs the average of the days shown",
+    hint: "Point at a day, tap it or use the arrow keys to see the figures.",
+    table: { show: "Show the forecast by day", day: "Day", low: "At least", high: "At most" },
     model: {
       title: "About the model",
       algorithm: "Algorithm",
@@ -47,6 +50,9 @@ export const forecast = defineMessages({
     actual: "Факт",
     predicted: "Прогноз",
     band: "Вероятный диапазон",
+    toAverage: "к среднему за показанные дни",
+    hint: "Наведите на день, коснитесь его или листайте стрелками, чтобы увидеть цифры.",
+    table: { show: "Показать прогноз по дням", day: "День", low: "Не меньше", high: "Не больше" },
     model: {
       title: "О модели",
       algorithm: "Алгоритм",
@@ -74,6 +80,9 @@ export const forecast = defineMessages({
     actual: "Нақты",
     predicted: "Болжам",
     band: "Ықтимал аралық",
+    toAverage: "көрсетілген күндердің орташасымен салыстырғанда",
+    hint: "Сандарды көру үшін күнге меңзерді апарыңыз, оны түртіңіз немесе көрсеткі пернелерін басыңыз.",
+    table: { show: "Болжамды күн бойынша көрсету", day: "Күн", low: "Кемінде", high: "Көп дегенде" },
     model: {
       title: "Модель туралы",
       algorithm: "Алгоритм",
