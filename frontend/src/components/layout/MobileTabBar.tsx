@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { useAssistant } from "@/components/assistant/AssistantProvider";
 import { Icon } from "@/components/ui/Icon";
 import { flatNavigation, isRouteActive, mobileTabs } from "@/lib/navigation";
 import type { AuthenticatedSession } from "@/types/auth";
@@ -16,11 +17,13 @@ export function MobileTabBar({ session }: { readonly session?: AuthenticatedSess
   const t = useTranslations("shell");
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
+  const { setOpen: setAssistantOpen } = useAssistant();
   const tabActive = mobileTabs.some((tab) => isRouteActive(pathname, tab.href));
 
-  /** The sheet covers the screen on a phone, so choosing a screen closes it. */
+  /** The sheet and the owner's chat cover the screen on a phone, so choosing one uncovers it. */
   function showScreen() {
     setMoreOpen(false);
+    setAssistantOpen(false);
   }
 
   return (

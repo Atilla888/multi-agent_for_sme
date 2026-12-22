@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { AssistantRecord } from "@/components/assistant/AssistantProvider";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { initials } from "@/components/layout/sessionDisplay";
 import { Avatar, Button, ChannelBadge, ChannelIcon, EmptyState, StateNotice, StatusBadge, Textarea, channelNames } from "@/components/ui";
@@ -328,6 +329,7 @@ export function RealConversationsScreen({ model }: { readonly model: Conversatio
   });
 
   return <div className="feature-page">
+    {selected ? <AssistantRecord path={`/conversations/${selected.conversation.id}`} /> : null}
     <PageHeader title={t("titles.Inbox")} source="live" />
     <div className="conversation-layout">
       <aside className="conversation-list" aria-labelledby="conversation-list-title">

@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
 
+from platform_backend.api.assistant import router as assistant_router
 from platform_backend.api.channels import router as channels_router
 from platform_backend.api.configuration import HttpServices, trusted_url
 from platform_backend.api.reads import router
@@ -101,6 +102,7 @@ def create_app(http_services: HttpServices | None = None) -> FastAPI:
         )
 
     application.include_router(router)
+    application.include_router(assistant_router)
     application.include_router(uploads_router)
     application.include_router(channel_router)
     application.include_router(onec_router)

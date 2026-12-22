@@ -53,6 +53,8 @@ An agent is defined by its role, responsibility, goal, allowed tools, access con
 
 The adaptive policy may consider intent, available facts, conversation and execution state, tool availability, task complexity, permissions, and confidence. It may continue the current agent, clarify, call an authorized tool, hand off, escalate, or finish. Confidence semantics and thresholds must be specified before writes or evaluation; they are not invented here. A human handoff carries verified facts, sources, outstanding questions, attempted actions, and the reason for escalation. The precise adaptive decision algorithm is a **RESEARCH TARGET**.
 
+**The owner's assistant** (`application/shop_assistant.py`, `POST /assistant/ask`) is a separate, read-only path, not a fourth agent. For each question the server reads a snapshot of the shop (sales, orders, stock, customer counts) and the data of the open screen, and passes them to the model as data. The model may look up more with four of the ten tools (`find_product`, `check_inventory`, `get_sales_report`, `forecast_sales`) through the same executor; it is never offered a write. A customer's name and messages are sent only while their own record is open; phone numbers, e-mail addresses and messenger IDs are removed. Each question is recorded as an agent run in the owner's own conversation, which the customer inbox does not list.
+
 ## 6. Business Brain
 
 | Context type | Intended source and access |

@@ -28,6 +28,7 @@ if TYPE_CHECKING:
     from platform_backend.application.store_import import StoreImporter
     from platform_backend.integrations.onec.repository import OneCRepository
     from platform_backend.knowledge.repository import KnowledgeRepository
+    from platform_backend.repositories.shop_facts import ShopFacts
 
 
 # Catalog names spell colours in English ("New Balance 530 White EU 42"), while customers
@@ -123,6 +124,12 @@ class PostgresRepository:
         return OneCRepository(self._connection, self.business_id)
 
     @property
+    def facts(self) -> ShopFacts:
+        """Shop-wide figures for the owner's assistant, in this tenant-bound transaction."""
+        from platform_backend.repositories.shop_facts import ShopFacts
+
+        return ShopFacts(self._connection, self.business_id)
+
     @property
     def store_importer(self) -> StoreImporter:
         """Owner CSV uploads share this authorized, tenant-bound transaction."""

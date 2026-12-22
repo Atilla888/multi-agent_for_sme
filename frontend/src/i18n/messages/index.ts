@@ -1,7 +1,7 @@
 import type { AppLocale } from "../locales";
 import { administration } from "./administration";
 import { analytics } from "./analytics";
-import { askAnalyst } from "./askAnalyst";
+import { assistant } from "./assistant";
 import { auth } from "./auth";
 import { business } from "./business";
 import { common } from "./common";
@@ -22,7 +22,7 @@ import { webchat } from "./webchat";
 export const catalog = {
   common, states, shell, auth, business,
   overview, conversations, escalations, orders, customers, products,
-  documents, analytics, askAnalyst, forecast, administration, integration, webchat,
+  documents, analytics, assistant, forecast, administration, integration, webchat,
 } as const;
 
 export type Messages = { readonly [Area in keyof typeof catalog]: (typeof catalog)[Area]["en"] };

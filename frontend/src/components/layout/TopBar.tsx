@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { AssistantLauncher } from "@/components/assistant/AssistantLauncher";
 import { avatarHue } from "@/components/ui/Avatar";
 import { Icon } from "@/components/ui/Icon";
 import { findNavigationTrailKeys } from "@/lib/navigation";
@@ -29,6 +30,7 @@ export function TopBar({ session }: { readonly session?: AuthenticatedSession })
         <p className="topbar__business">{businessLabel(session, t("account.noActiveBusiness"))}</p>
       </div>
       <div className="topbar__actions">
+        <AssistantLauncher />
         <Link className="icon-button icon-button--ghost" href="/escalations" aria-label={t("needsReviewLink")} title={t("nav.needsReview")}>
           <Icon name="bell" size={16} />
         </Link>

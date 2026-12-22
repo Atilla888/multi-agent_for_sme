@@ -46,7 +46,9 @@ To use the **real backend without Keycloak**, set the same random `DEV_AUTH_TOKE
 | Administration | `/integrations`, `/settings`, `/audit`, `/agent-runs` |
 | Separate surfaces | `/login`, `/chat` |
 
-**Live data:** sign-in, products, inventory, customer and order details, sales analytics and the inbox. **Sample data:** everything else, clearly tagged on screen. Append `?mode=fixture` to any staff page to see its sample version.
+**AI chat:** "Ask AI" in the top bar opens the owner's chat on every staff screen (`src/components/assistant`). It sends the question and the page address to the backend, never figures. A screen that shows a record its address does not name places `<AssistantRecord path="…" />`.
+
+**Live data:** sign-in, products, inventory, customer and order details, sales analytics, the inbox and the AI chat. **Sample data:** everything else, clearly tagged on screen. Append `?mode=fixture` to any staff page to see its sample version.
 
 ## Configuration
 

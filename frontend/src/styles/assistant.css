@@ -1,0 +1,77 @@
+/* ------------------------------------------------------------------------------------------
+   The owner's chat. On a wide screen it is a third column of the shell, so it takes room beside
+   the open screen instead of covering it. Up to 900px it fills the screen above the tab bar.
+   Loaded by AssistantPanel after globals.css; only tokens from there.
+   ------------------------------------------------------------------------------------------ */
+.assistant-panel { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--surface); outline: none; }
+.assistant-panel__header { min-height: var(--topbar-height); display: flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-3) 0 var(--space-4); border-bottom: 1px solid var(--border); }
+.assistant-panel__header > div { min-width: 0; flex: 1 1 auto; }
+.assistant-panel__header h2 { font-size: var(--type-section-size); font-weight: 600; line-height: var(--type-section-line); }
+.assistant-panel__header p { overflow: hidden; color: var(--foreground-muted); font-size: var(--type-caption-size); line-height: var(--type-caption-line); text-overflow: ellipsis; white-space: nowrap; }
+.assistant-panel__header .button { min-height: var(--control-height-compact); padding: 0 var(--space-2); white-space: nowrap; }
+
+.assistant-panel__thread { position: relative; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-4); }
+.assistant-panel__thread > ol { display: grid; gap: var(--space-5); padding: 0; margin: 0; list-style: none; }
+.assistant-panel__intro { color: var(--foreground-muted); }
+.assistant-panel__examples { display: grid; gap: var(--space-2); padding: 0; margin: var(--space-4) 0 0; list-style: none; }
+.assistant-panel__examples button { width: 100%; min-height: var(--control-height); padding: var(--space-2) var(--space-3); color: var(--foreground); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); font: inherit; text-align: left; cursor: pointer; transition: background-color var(--motion-fast); }
+.assistant-panel__examples button:hover { background: var(--surface-hover); }
+
+.assistant-turn { display: grid; gap: var(--space-3); min-width: 0; }
+.assistant-turn__screen { color: var(--foreground-muted); font-size: var(--type-caption-size); line-height: var(--type-caption-line); }
+.assistant-turn__question { width: fit-content; max-width: 88%; margin-left: auto; padding: var(--space-2) var(--space-3); background: var(--surface-selected); border-radius: var(--radius-md); overflow-wrap: anywhere; white-space: pre-wrap; }
+.assistant-turn__answer { display: grid; gap: var(--space-3); }
+.assistant-turn__answer > p:first-child { overflow-wrap: anywhere; white-space: pre-wrap; line-height: 20px; }
+.assistant-turn__links { display: grid; gap: var(--space-2); padding: 0; margin: 0; list-style: none; }
+.assistant-turn__failure { display: grid; justify-items: start; gap: var(--space-3); }
+.assistant-turn__thinking { color: var(--foreground-muted); }
+
+.assistant-panel__form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border); }
+.assistant-panel__form textarea { min-height: 52px; max-height: 160px; padding: var(--space-2) var(--space-3); color: var(--foreground); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-md); font: inherit; resize: vertical; }
+.assistant-panel__form > p { grid-column: 1 / -1; color: var(--foreground-muted); font-size: var(--type-caption-size); line-height: var(--type-caption-line); }
+
+@media (min-width: 901px) {
+  .app-shell:has(> .assistant-panel) { grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--assistant-width); }
+  .app-shell:has(> .sidebar--collapsed):has(> .assistant-panel) { grid-template-columns: var(--rail-width) minmax(0, 1fr) var(--assistant-width); }
+  .assistant-panel { position: sticky; top: 0; height: 100vh; height: 100dvh; border-left: 1px solid var(--border); }
+
+  /* The screens fold by window width; beside the chat they fold by the width they really have. */
+  .app-shell:has(> .assistant-panel) > .app-shell__workspace { container: workspace / inline-size; }
+}
+@media (min-width: 901px) and (max-width: 1100px) {
+  .app-shell:has(> .assistant-panel), .app-shell:has(> .sidebar--collapsed):has(> .assistant-panel) { grid-template-columns: var(--rail-width) minmax(0, 1fr) var(--assistant-width); }
+}
+
+@container workspace (max-width: 1000px) {
+  .main-content { padding-inline: var(--space-5); }
+  .responsive-table .col-secondary { display: none; }
+  .entity-master-detail, .entity-detail-grid, .detail-layout, .sales-pair, .document-controls { grid-template-columns: minmax(0, 1fr); }
+  .entity-side-detail { position: static; }
+  .sales-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sales-kpi:nth-child(3) { border-left: 0; }
+  .sales-kpi:nth-child(n + 3) { border-top: 1px solid var(--border); }
+  .conversation-layout { grid-template-columns: minmax(220px, 280px) minmax(0, 1fr); }
+  .conversation-context { grid-column: 1 / -1; border-top: 1px solid var(--border); }
+  .conversation-context.details-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .conversation-workspace { border-right: 0; }
+  .channel-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@container workspace (max-width: 660px) {
+  .conversation-layout, .escalations-layout { grid-template-columns: minmax(0, 1fr); overflow: visible; }
+  .conversation-workspace, .decision-context { grid-row: 1; }
+  .conversation-list, .escalation-queue { grid-row: 2; border-top: 1px solid var(--border); border-right: 0; }
+  .conversation-context.details-panel { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Under the phone's "More" sheet (28–29) and tab bar (30), above everything else. */
+@media (max-width: 900px) {
+  .assistant-panel { position: fixed; inset: 0; z-index: 25; }
+  .assistant-panel__examples button { min-height: var(--touch-target); }
+  .assistant-panel__form textarea { font-size: 16px; } /* Smaller text makes iOS zoom in. */
+  .assistant-panel__form .button { min-height: var(--touch-target); }
+}
+@media (max-width: 640px) {
+  .assistant-panel { bottom: calc(var(--mobile-tabbar-height) + env(safe-area-inset-bottom)); }
+  .assistant-panel__header { min-height: var(--mobile-topbar-height); }
+  .assistant-turn__links .context-link { min-height: 32px; display: inline-flex; align-items: center; }
+}

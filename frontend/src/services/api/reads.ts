@@ -75,7 +75,10 @@ export interface SalesForecastDto {
   model: { version: string; algorithm: string; trained_through: string; backtest_mase: number; baseline_mase: number };
 }
 /** Where an answer may send the owner; a record's own link also carries its ID. */
-export interface AnalystAnswerDto { answer: string; status: string; tools: string[]; data_through: string; latency_ms: number; }
+export const assistantTargets = ["home", "conversations", "needs_attention", "products", "products_low", "products_out", "orders", "orders_waiting", "customers", "documents", "channels", "reports", "settings", "order", "customer", "conversation"] as const;
+export interface AssistantLinkDto { target: (typeof assistantTargets)[number]; id: string | null; label: string | null; }
+export interface AssistantAnswerDto { answer: string; thread_id: string; links: AssistantLinkDto[]; }
+export interface AssistantQuestionDto { question: string; path: string; locale: string; thread_id?: string; }
 export interface SalesBreakdownDto { orders: number; value: string; average_check: string | null; top_models: { name: string; units: string; value: string }[]; }
 export interface SalesDto { series: { period: string; currency: string; value: string }[]; target_definition: "CONFIRMED_ORDER_UNITS" | "CONFIRMED_ORDER_VALUE"; included_statuses: ["CONFIRMED"]; event_timestamp: "orders.created_at"; cutoff: string; as_of: string; granularity: "DAY" | "WEEK" | "MONTH"; currency_scope: "PER_CURRENCY"; product_id: string | null; }
 
@@ -224,9 +227,12 @@ export function parseSalesForecast(value: unknown): SalesForecastDto {
     model: { version: string(model.version), algorithm: string(model.algorithm), trained_through: isoDay(model.trained_through), backtest_mase: finite(model.backtest_mase), baseline_mase: finite(model.baseline_mase) },
   };
 }
-export function parseAnalystAnswer(value: unknown): AnalystAnswerDto {
+export function parseAssistantAnswer(value: unknown): AssistantAnswerDto {
   const v = object(value);
-  return { answer: string(v.answer), status: string(v.status), tools: list(v.tools, 20).map(string), data_through: isoDay(v.data_through), latency_ms: finite(v.latency_ms) };
+  return {
+    answer: string(v.answer), thread_id: uuid(v.thread_id),
+    links: list(v.links, 5).map((item) => { const link = object(item); return { target: literal(link.target, assistantTargets), id: link.id === null ? null : uuid(link.id), label: nullable(link.label) }; }),
+  };
 }
 export function parseSalesBreakdown(value: unknown): SalesBreakdownDto {
   const v = object(value);
@@ -430,8 +436,8 @@ export function readApi(client: ApiClient) {
     sales: async (query: URLSearchParams) => parseSales(await client.request(`/analytics/sales?${query}`)),
     salesBreakdown: async (query: URLSearchParams) => parseSalesBreakdown(await client.request(`/analytics/breakdown?${query}`)),
     /** Slow on purpose: the backend may look several things up before it answers. */
-    askAnalyst: async (question: string, fresh = false) =>
-      parseAnalystAnswer(await client.request("/analytics/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question, fresh }), signal: AbortSignal.timeout(120_000) })),
+    askAssistant: async (payload: AssistantQuestionDto) =>
+      parseAssistantAnswer(await client.request("/assistant/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload), signal: AbortSignal.timeout(115_000) })),
     salesForecast: async (query: URLSearchParams) => parseSalesForecast(await client.request(`/analytics/forecast?${query}`, { signal: AbortSignal.timeout(30_000) })),
     conversations: async (status?: string) => parseConversations(await client.request(status ? `/conversations?${new URLSearchParams({ status })}` : "/conversations")),
     conversation: async (id: string) => parseConversationDetail(await client.request(`/conversations/${encodeURIComponent(id)}`)),

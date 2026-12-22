@@ -68,6 +68,7 @@ All variables are listed in [`.env.example`](.env.example).
 - `GET /attention` — how many conversations and orders wait for a person
 - `POST /orders/{id}/confirm`, `POST /orders/{id}/cancel` — settle an order; the body carries the version on screen (`{"version": 1}`), and a stale version, a shortage or an already settled order gives 409 with a `code`
 - `POST /customers/{id}/conversation` — open the customer's conversation (sends nothing)
+- `POST /assistant/ask` — the owner's AI chat, owner only: `{"question", "path", "locale": "en|ru|kk", "thread_id"?}`. `path` is the open screen's address with its filters; the server works out the screen from a fixed list and reads every figure itself. Returns `answer`, `thread_id`, `screen`, `links`, `tools`, `data_through`, `latency_ms`; 503 when the AI service does not answer
 - `POST /webhooks/whatsapp` — WhatsApp Cloud API webhook (signature-checked)
 - `/integrations/1c/…` — 1C import (CommerceML upload, OData sync), sync runs, connection settings and order export; owner only. See [docs/integrations/1C.md](../docs/integrations/1C.md)
 
