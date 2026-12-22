@@ -1,0 +1,10 @@
+/* Only Tailwind lives here. Its Turbopack loader keeps one edit behind in `next dev`, so the app's own
+   styles stay in files without Tailwind directives (@import, @theme, @apply), which it passes through. */
+@import "tailwindcss";
+
+@theme inline {
+  --color-page: var(--background);
+  --color-card: var(--surface);
+  --color-primary: var(--primary);
+  --font-sans: var(--font-sans);
+}

@@ -1,5 +1,3 @@
-@import "tailwindcss";
-
 /* ------------------------------------------------------------------------------------------
    Design tokens
    Light mode is warm and human (folk), dark mode is graphite and precise (Linear). The chrome is
@@ -241,13 +239,6 @@
   --shadow-floating: 0 12px 32px rgb(0 0 0 / 0.55), 0 1px 2px rgb(0 0 0 / 0.4);
 }
 
-@theme inline {
-  --color-page: var(--background);
-  --color-card: var(--surface);
-  --color-primary: var(--primary);
-  --font-sans: var(--font-sans);
-}
-
 /* ------------------------------------------------------------------------------------------
    Base
    ------------------------------------------------------------------------------------------ */
@@ -390,7 +381,8 @@ small { font-size: var(--type-caption-size); line-height: var(--type-caption-lin
 }
 .avatar-initials--soft { color: var(--tag-fg); background: var(--tag-bg); }
 
-.sidebar__search { display: grid; gap: var(--space-1); margin-bottom: var(--space-1); }
+/* The column may shrink below the input's own width, which differs between browsers. */
+.sidebar__search { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); margin-bottom: var(--space-1); }
 .sidebar__search-status { margin: 0; padding: 0 var(--space-3); color: var(--foreground-muted); font-size: var(--type-caption-size); line-height: var(--type-caption-line); overflow-wrap: anywhere; }
 .header-search {
   min-height: 34px;
@@ -405,7 +397,7 @@ small { font-size: var(--type-caption-size); line-height: var(--type-caption-lin
   transition: border-color var(--motion-fast);
 }
 .header-search:focus-within { border-color: var(--border-interactive); }
-.header-search input { min-width: 0; flex: 1 1 auto; padding: 0; color: var(--foreground); background: transparent; border: 0; outline: 0; font-size: var(--type-body-size); }
+.header-search input { width: 100%; min-width: 0; flex: 1 1 auto; padding: 0; color: var(--foreground); background: transparent; border: 0; outline: 0; font-size: var(--type-body-size); }
 .header-search input::placeholder { color: var(--foreground-muted); }
 
 /* Daily screens at the top, setup screens pushed to the bottom; only this part scrolls. */

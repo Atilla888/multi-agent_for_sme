@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { ThemeProvider } from "@/components/layout/ThemeProvider";
 import { resolveTheme, themeAttribute, themeCookie } from "@/i18n/theme";
 import { brand } from "@/lib/brand";
+import "@/styles/tailwind.css";
 import "@/styles/globals.css";
 import "@/styles/settings.css";
 
