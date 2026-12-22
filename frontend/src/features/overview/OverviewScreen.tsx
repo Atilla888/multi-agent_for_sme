@@ -5,7 +5,9 @@ import { Badge } from "@/components/ui/Badge";
 import { ChannelIcon } from "@/components/ui/ChannelIcon";
 import { Icon } from "@/components/ui/Icon";
 import { formatCount, formatLongDay, formatMoney } from "@/features/analytics/format";
+import { formatDay } from "@/features/integration/format";
 import { intlLocale, type AppLocale } from "@/i18n/locales";
+import "@/styles/orders.css";
 import { setupDone, type HomeModel } from "./overview";
 
 /** Home: first the setup steps (until all are done), then what needs the owner, sales, and the latest orders. */
@@ -13,7 +15,8 @@ export function OverviewScreen({ model }: { readonly model: HomeModel }) {
   const t = useTranslations("overview");
   const locale = useLocale() as AppLocale;
   const when = (value: string) => new Intl.DateTimeFormat(intlLocale(locale), { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
-  const { setup } = model;
+  const { setup, attention } = model;
+  const waiting = attention.conversationCount + attention.orderCount;
   const steps = [
     { key: "products", done: setup.products > 0, href: "/documents", text: setup.products > 0 ? t("setup.products.done", { products: formatCount(locale, setup.products), inStock: formatCount(locale, setup.inStock) }) : null },
     { key: "rules", done: setup.answered >= setup.questions, href: "/documents#rules", text: t("setup.rules.done", { answered: String(setup.answered), questions: String(setup.questions) }) },
@@ -43,25 +46,48 @@ export function OverviewScreen({ model }: { readonly model: HomeModel }) {
 
       <section className="card overview-panel" aria-labelledby="overview-attention-title">
         <header className="overview-panel__header">
-          <h2 className="type-card-title" id="overview-attention-title">{t("attention.title")} {model.attention.length ? <span className="overview-count">{model.attention.length}</span> : null}</h2>
-          <Link className="context-link" href="/escalations">{t("attention.openAll")}</Link>
+          <h2 className="type-card-title" id="overview-attention-title">{t("attention.title")} {waiting ? <span className="overview-count">{formatCount(locale, waiting)}</span> : null}</h2>
+          <Link className="context-link" href="/escalations">{t("attention.open")}</Link>
         </header>
-        {model.attention.length ? (
-          <ul className="overview-attention">
-            {model.attention.map((item) => (
-              <li key={item.id}>
-                <Link className="overview-attention__row" href={`/conversations/${item.id}`}>
-                  {item.channel ? <ChannelIcon channel={item.channel} size={14} /> : null}
-                  <span className="overview-attention__text">
-                    <strong>{item.customer ?? t("attention.customer")}</strong>
-                    <span>{[item.lastMessage ?? t("attention.noText"), item.at ? when(item.at) : null].filter(Boolean).join(" · ")}</span>
-                  </span>
-                  <Icon name="chevronRight" size={14} />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : <p className="overview-empty">{t("attention.empty")}</p>}
+        {waiting ? <>
+          {attention.conversations.length ? <div className="attention-group">
+            <div className="attention-group__header"><h3>{t("attention.conversations")} <span className="overview-count">{formatCount(locale, attention.conversationCount)}</span></h3></div>
+            <ul className="overview-attention">
+              {attention.conversations.map((item) => (
+                <li key={item.id}>
+                  <Link className="overview-attention__row" href={`/conversations/${item.id}`}>
+                    {item.channel ? <ChannelIcon channel={item.channel} size={14} /> : null}
+                    <span className="overview-attention__text">
+                      <strong>{item.customer ?? t("attention.customer")}</strong>
+                      <span>{[item.lastMessage ?? t("attention.noText"), item.at ? when(item.at) : null].filter(Boolean).join(" · ")}</span>
+                    </span>
+                    <Icon name="chevronRight" size={14} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div> : null}
+          {attention.orders.length ? <div className="attention-group">
+            <div className="attention-group__header">
+              <h3>{t("attention.orders")} <span className="overview-count">{formatCount(locale, attention.orderCount)}</span></h3>
+              {attention.orderCount > attention.orders.length ? <Link className="context-link" href="/orders?status=NEEDS_ATTENTION">{t("attention.allOrders", { count: attention.orderCount })}</Link> : null}
+            </div>
+            <ul className="overview-attention">
+              {attention.orders.map((order) => (
+                <li key={order.id}>
+                  <Link className="overview-attention__row" href={`/orders/${order.id}`}>
+                    <Icon name="package" size={14} />
+                    <span className="overview-attention__text">
+                      <strong>{order.customer ?? t("orders.noCustomer")} · {formatMoney(locale, order.total, order.currency)}</strong>
+                      <span>{[order.number ? t("attention.number", { number: order.number }) : null, formatDay(locale, order.at)].filter(Boolean).join(" · ")}</span>
+                    </span>
+                    <Icon name="chevronRight" size={14} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div> : null}
+        </> : <p className="overview-empty">{t("attention.empty")}</p>}
       </section>
 
       <section className="card overview-panel" aria-labelledby="overview-sales-title">

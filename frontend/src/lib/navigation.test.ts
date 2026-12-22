@@ -7,6 +7,7 @@ import {
   flatNavigation,
   isRouteActive,
   mobileTabs,
+  sidebarGroups,
   staffNavigation,
 } from "./navigation";
 import { matchNavigation } from "@/components/layout/NavigationSearch";
@@ -22,7 +23,7 @@ describe("staff navigation", () => {
     expect(staffNavigation.map((area) => [area.label, area.children?.map((item) => [item.label, item.href]) ?? []])).toEqual([
       ["Home", []],
       ["Conversations", [["Inbox", "/conversations"], ["Needs review", "/escalations"]]],
-      ["Shop", [["Products", "/products"], ["Stock", "/inventory"], ["Orders", "/orders"], ["Customers", "/customers"]]],
+      ["Shop", [["Products and stock", "/products"], ["Orders", "/orders"], ["Customers", "/customers"]]],
       ["Assistant", [["What it knows", "/documents"], ["Channels", "/integrations"]]],
       ["Reports", []],
       ["Settings", []],
@@ -82,6 +83,13 @@ describe("shell navigation", () => {
     expect(flatNavigation().map((item) => item.label)).not.toContain("Shop");
   });
 
+  it("puts every screen in one sidebar group: daily work, then setup", () => {
+    const [daily, setup] = sidebarGroups().map((group) => group.map((item) => item.label));
+    expect(daily).toEqual(["Home", "Inbox", "Needs review", "Products and stock", "Orders", "Customers", "Reports"]);
+    expect(setup).toEqual(["What it knows", "Channels", "Settings"]);
+    expect([...daily, ...setup].sort()).toEqual(flatNavigation().map((item) => item.label).sort());
+  });
+
   it("matches header search by exact label, then prefix, then substring", () => {
     expect(matchNavigation("orders")?.href).toBe("/orders");
     expect(matchNavigation("needs")?.href).toBe("/escalations");
@@ -114,7 +122,7 @@ describe("translated navigation", () => {
   it("matches header search against translated labels", () => {
     const russian = (item: { readonly key: keyof typeof shell.ru.nav }) => shell.ru.nav[item.key];
     expect(matchNavigation("заказ", flatNavigation(), russian)?.href).toBe("/orders");
-    expect(matchNavigation("склад", flatNavigation(), russian)?.href).toBe("/inventory");
+    expect(matchNavigation("склад", flatNavigation(), russian)?.href).toBe("/products");
   });
 });
 

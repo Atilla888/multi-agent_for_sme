@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { parseConversations } from "@/services/api/reads";
+import { parseConversations, parseOrders } from "@/services/api/reads";
 import { withLocale } from "@/test/intl";
 import { getEscalationsFixtureScreen } from "./adapters/fixtureAdapter";
 import { loadEscalations, unavailableEscalations, type EscalationsReadApi } from "./adapters/liveAdapter";
@@ -21,7 +21,13 @@ const conversations = parseConversations({ items: [
   conversation(third, { customer_name: "Ерлан", channel: "WHATSAPP", last_at: "2026-11-28T13:05:00+05:00", last_message: "Где мой заказ?" }),
 ] });
 
-function apiMock(items = conversations): EscalationsReadApi { return { conversations: vi.fn().mockResolvedValue(items) }; }
+const orderId = "00000000-0000-4000-8000-0000000000b1";
+const waitingOrders = parseOrders({ items: [{ id: orderId, customer_id: first, customer_name: "Нурлан А.", channel: "TELEGRAM", external_user_id: null, status: "NEEDS_ATTENTION", currency: "KZT", total_amount: "125000.0000", total_quantity: "2.0000", reserved_quantity: "0.0000", item_summary: "Nike Dunk Low × 1", version: 1, created_at: "2026-03-20T10:14:00Z", updated_at: "2026-03-20T10:14:00Z", delivery_reference: "KAZPOST-OTHER-319962" }] });
+const noOrders = parseOrders({ items: [] });
+
+function apiMock(items = conversations, orders = noOrders, orderCount = orders.items.length): EscalationsReadApi {
+  return { conversations: vi.fn().mockResolvedValue(items), orders: vi.fn().mockResolvedValue(orders), attention: vi.fn().mockResolvedValue({ conversations: items.length, orders: orderCount, total: items.length + orderCount }) };
+}
 async function liveMarkup(locale: "en" | "ru" | "kk" = "ru", items = conversations) {
   const model = await loadEscalations(apiMock(items), now);
   return withLocale(locale, () => renderToStaticMarkup(<EscalationsScreen model={model} />));
@@ -66,8 +72,27 @@ describe("Needs attention (live)", () => {
   it("says plainly when nothing is waiting", async () => {
     const markup = await liveMarkup("ru", []);
     expect(markup).toContain("Пока ничего не требует вашего внимания");
-    expect(markup).toContain("Сюда попадают диалоги, где ассистенту нужна помощь человека.");
+    expect(markup).toContain("Сюда попадают диалоги, где ассистенту нужна помощь человека, и заказы, которые нужно подтвердить или отменить.");
     expect(markup).not.toContain("Ответить клиенту");
+  });
+
+  it("lists orders that need a person next to the conversations, whatever their date", async () => {
+    const api = apiMock(conversations, waitingOrders, 760);
+    const model = await loadEscalations(api, now);
+    const query = vi.mocked(api.orders).mock.calls[0][0];
+    expect(query?.get("status")).toBe("NEEDS_ATTENTION");
+    expect([...(query?.keys() ?? [])].sort()).toEqual(["limit", "status"]);
+    const markup = withLocale("ru", () => renderToStaticMarkup(<EscalationsScreen model={model} />));
+    expect(markup).toContain("Заказ № KAZPOST-OTHER-319962"); expect(markup).toContain("Нурлан А."); expect(markup).toContain("Nike Dunk Low × 1");
+    expect(markup).toMatch(/125\s000\s₸/); expect(markup).toContain("20 марта, 15:14");
+    expect(markup).toContain(`href="/orders/${orderId}"`); expect(markup).toContain(">Открыть заказ<");
+    expect(markup).toContain('href="/orders?status=NEEDS_ATTENTION"'); expect(markup).toContain("Все 760 заказов");
+  });
+
+  it("is not empty when only orders are waiting", async () => {
+    const model = await loadEscalations(apiMock([], waitingOrders), now);
+    const markup = withLocale("ru", () => renderToStaticMarkup(<EscalationsScreen model={model} />));
+    expect(markup).not.toContain("Пока ничего не требует вашего внимания");
   });
 
   it("keeps a failed read apart from an empty list", () => {

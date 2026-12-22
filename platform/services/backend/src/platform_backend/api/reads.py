@@ -5,6 +5,7 @@ import logging
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
+from unicodedata import category
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Header, Request
@@ -15,12 +16,17 @@ from pydantic import BaseModel, Field
 
 from platform_backend.api.configuration import HttpServices, configured_services
 from platform_backend.api.schemas import (
+    AttentionDto,
     BusinessProfileDto,
     BusinessRenameDto,
+    CatalogCountsDto,
+    CatalogItemDto,
+    CatalogPageDto,
     ConversationClearResponse,
     ConversationDetailDto,
     ConversationEditMessageRequest,
     ConversationMessageDto,
+    ConversationOpenedDto,
     ConversationPageDto,
     ConversationReplyRequest,
     ConversationRunDto,
@@ -34,23 +40,34 @@ from platform_backend.api.schemas import (
     OrderItemDto,
     OrderPageDto,
     OrderSummaryDto,
+    OrderVersionRequest,
     PrincipalDto,
     ProductDto,
     ProductPageDto,
+    ProfileNameDto,
+    ProfileRenameDto,
     SalesReportDto,
     StaffCreateOrderRequest,
 )
+from platform_backend.application.staff_conversations import open_customer_conversation
+from platform_backend.application.staff_orders import StaffOrderService
 from platform_backend.channels.base import ChannelSendError
 from platform_backend.channels.events import conversation_events
 from platform_backend.channels.wiring import BUILTIN, sender_for_channel, slug_for_channel
 from platform_backend.domain.context import PrincipalContext, StaffRole
 from platform_backend.domain.errors import DomainFailure, ErrorCode
 from platform_backend.domain.models import OrderStatus, Product, decimal_4
-from platform_backend.security.policy import require_business_access, require_customer_access
+from platform_backend.repositories.postgres import LOW_STOCK_MAX
+from platform_backend.security.policy import (
+    operator_scope,
+    require_business_access,
+    require_customer_access,
+)
 
 router = APIRouter()
 bearer = HTTPBearer(auto_error=False)
 log = logging.getLogger("platform_backend.api.reads")
+PROFILE_NAME_MAX = 80
 
 def _wired(state: Any, channel: str) -> bool:
     """True when an endpoint for this channel is wired into app.state (tests, env adapters)."""
@@ -76,6 +93,14 @@ def _channel_sender(request: Request, channel: str | None, business_id: UUID | N
         if account is not None:
             return sender_for(account)
     return sender_for_channel(request.app.state, channel)
+
+
+def _channel_connected(request: Request, channel: str | None, business_id: UUID) -> bool:
+    """Whether a message to this channel can be sent now, by the same lookup sending uses."""
+    try:
+        return _channel_sender(request, channel, business_id) is not None
+    except (ValueError, OSError):
+        return False
 
 
 def services(request: Request) -> HttpServices:
@@ -127,18 +152,41 @@ def me(request: Request, scope: Principal, http: Services) -> PrincipalDto:
     credentials = request.headers["authorization"].split(" ", 1)[1]
     claims = http.verifier.verify_access_token(credentials)
     business_name: str | None = None
+    display_name: str | None = None
     if scope.staff_role in {StaffRole.OWNER, StaffRole.OPERATOR}:
         with http.database.transaction(scope.business_id) as repository:
             require_business_access(scope, repository)
             business_name = repository.get_business_name()
+            display_name = repository.get_staff_display_name(scope.subject_id)
     return PrincipalDto(
         subject=scope.subject_id,
         kind="USER",
         role=scope.staff_role,  # type: ignore[arg-type]
         business_id=scope.business_id,
         business_name=business_name,
+        display_name=display_name,
         expires_at=datetime.fromtimestamp(claims["exp"], UTC),
     )
+
+
+@router.patch("/me", response_model=ProfileNameDto)
+def rename_me(
+    request: Request, scope: Principal, http: Services, body: ProfileRenameDto
+) -> ProfileNameDto:
+    """Staff change their own profile name; whose it is comes from the token, never the body."""
+    name = " ".join(body.display_name.split())
+    if not 1 <= len(name) <= PROFILE_NAME_MAX or any(category(char) == "Cc" for char in name):
+        raise DomainFailure(
+            ErrorCode.VALIDATION_ERROR, f"Profile name must be 1-{PROFILE_NAME_MAX} characters"
+        )
+    with http.database.transaction(scope.business_id) as repository:
+        require_business_access(scope, repository)
+        saved = repository.set_staff_display_name(
+            scope.subject_id, name, scope.actor_scope, UUID(request.state.request_id)
+        )
+    if saved is None:
+        raise DomainFailure(ErrorCode.FORBIDDEN, "Business is not accessible")
+    return ProfileNameDto(display_name=saved)
 
 
 @router.get("/business", response_model=BusinessProfileDto)
@@ -220,6 +268,44 @@ def inventory(
     )
 
 
+@router.get("/catalog", response_model=CatalogPageDto)
+def catalog(
+    scope: Principal,
+    http: Services,
+    q: Annotated[str | None, HttpQuery(max_length=120)] = None,
+    stock: Annotated[Literal["low", "out"] | None, HttpQuery()] = None,
+    product_id: UUID | None = None,
+    limit: Annotated[int, HttpQuery(ge=1, le=100)] = 50,
+    offset: Annotated[int, HttpQuery(ge=0, le=1_000_000)] = 0,
+) -> CatalogPageDto:
+    """Every product with its price and stock, for the staff products screen."""
+    with http.database.transaction(scope.business_id) as repository:
+        require_business_access(scope, repository)
+        rows = repository.catalog(limit, offset, q, stock.upper() if stock else None, product_id)
+        counts = repository.catalog_counts(q, product_id)
+    return CatalogPageDto(
+        items=[
+            CatalogItemDto(
+                id=row["id"],
+                name=row["name"],
+                unit_price=str(row["unit_price"]),
+                currency=row["currency"],
+                active=row["active"],
+                available_quantity=_text(row["available_qty"]),
+                reserved_quantity=_text(row["reserved_qty"]),
+                observed_at=row["observed_at"],
+            )
+            for row in rows
+        ],
+        counts=CatalogCountsDto(**counts),
+        low_stock_max=LOW_STOCK_MAX,
+    )
+
+
+def _text(value: Any) -> str | None:
+    return None if value is None else str(value)
+
+
 def _order_summary(row: dict[str, Any]) -> OrderSummaryDto:
     return OrderSummaryDto(
         id=row["id"],
@@ -295,20 +381,39 @@ def customer(customer_id: UUID, scope: Principal, http: Services) -> CustomerDto
     )
 
 
+@router.post("/customers/{customer_id}/conversation", response_model=ConversationOpenedDto)
+def open_conversation(
+    customer_id: UUID, request: Request, scope: Principal, http: Services
+) -> ConversationOpenedDto:
+    """The chat where staff write to this customer first; opening it sends nothing."""
+    row = open_customer_conversation(
+        http.database, scope, customer_id, UUID(request.state.request_id)
+    )
+    return ConversationOpenedDto(
+        id=row["id"],
+        customer_id=row["customer_id"],
+        channel=row["channel"],
+        status=row["status"],
+        created=row["created"],
+    )
+
+
 @router.get("/orders", response_model=OrderPageDto)
 def orders(
     scope: Principal,
     http: Services,
     q: Annotated[str | None, HttpQuery(max_length=120)] = None,
     status: Annotated[
-        Literal["CREATED", "CONFIRMED", "NEEDS_ATTENTION"] | None, HttpQuery()
+        Literal["CREATED", "CONFIRMED", "NEEDS_ATTENTION", "CANCELLED"] | None, HttpQuery()
     ] = None,
     limit: Annotated[int, HttpQuery(ge=1, le=100)] = 50,
     offset: Annotated[int, HttpQuery(ge=0, le=1_000_000)] = 0,
 ) -> OrderPageDto:
     with http.database.transaction(scope.business_id) as repository:
         require_business_access(scope, repository)
-        rows = repository.list_orders(limit, status, q, offset=offset)
+        rows = repository.list_orders(
+            limit, status, q, offset=offset, operator_id=operator_scope(scope)
+        )
         visible = []
         for row in rows:
             try:
@@ -322,7 +427,7 @@ def orders(
 
 @router.post("/orders", response_model=OrderDto)
 def create_order_staff(
-    payload: StaffCreateOrderRequest, scope: Principal, http: Services
+    payload: StaffCreateOrderRequest, request: Request, scope: Principal, http: Services
 ) -> OrderDto:
     if len({line.product_id for line in payload.items}) != len(payload.items):
         raise DomainFailure(ErrorCode.VALIDATION_ERROR, "Duplicate products are not allowed")
@@ -381,39 +486,24 @@ def create_order_staff(
             order_id,
             {"customer_id": str(payload.customer_id), "item_count": len(line_records)},
         )
-        created = repository.get_order(order_id)
-        if created is None:
-            raise DomainFailure(ErrorCode.NOT_FOUND, "Order not found")
-    return OrderDto(
-        id=created.id,
-        customer_id=created.customer_id,
-        status=created.status,
-        currency=created.currency,
-        version=created.version,
-        created_at=created.created_at,
-        delivery_reference=created.delivery_reference,
-        items=[
-            OrderItemDto(
-                id=line.id,
-                product_id=line.product_id,
-                quantity=str(line.quantity),
-                reserved_quantity=str(line.reserved_qty),
-                unit_price=str(line.price.amount),
-                version=line.version,
-            )
-            for line in created.items
-        ],
-    )
+    return _order_dto(request, http, scope, order_id)
 
 
-@router.get("/orders/{order_id}", response_model=OrderDto)
-def order(order_id: UUID, scope: Principal, http: Services) -> OrderDto:
+def _order_dto(
+    request: Request, http: HttpServices, scope: PrincipalContext, order_id: UUID
+) -> OrderDto:
+    """An order as its page shows it: names for people, stock per line, and the way to the
+    customer. IDs stay for links and older clients."""
     item = http.queries.get_order(scope, order_id)
-    # Names for people: who ordered and what. IDs stay for links and older clients.
+    product_ids = [line.product_id for line in item.items]
     with http.database.transaction(scope.business_id) as repository:
         require_business_access(scope, repository)
         customer_row = repository.get_customer(item.customer_id)
-        names = repository.product_names([line.product_id for line in item.items])
+        identity = repository.get_customer_primary_identity(item.customer_id)
+        conversation_id = repository.find_open_customer_conversation(item.customer_id)
+        names = repository.product_names(product_ids)
+        available = repository.available_quantities(product_ids)
+    channel = identity["channel"] if identity else None
     return OrderDto(
         id=item.id,
         customer_id=item.customer_id,
@@ -432,10 +522,49 @@ def order(order_id: UUID, scope: Principal, http: Services) -> OrderDto:
                 reserved_quantity=str(line.reserved_qty),
                 unit_price=str(line.price.amount),
                 version=line.version,
+                available_quantity=str(available[line.product_id])
+                if line.product_id in available
+                else None,
             )
             for line in item.items
         ],
+        channel=channel,
+        channel_connected=_channel_connected(request, channel, scope.business_id),
+        conversation_id=conversation_id,
     )
+
+
+@router.get("/orders/{order_id}", response_model=OrderDto)
+def order(order_id: UUID, request: Request, scope: Principal, http: Services) -> OrderDto:
+    return _order_dto(request, http, scope, order_id)
+
+
+@router.post("/orders/{order_id}/confirm", response_model=OrderDto)
+def confirm_order(
+    order_id: UUID, body: OrderVersionRequest, request: Request, scope: Principal, http: Services
+) -> OrderDto:
+    """Reserve the stock and confirm; 409 INSUFFICIENT_INVENTORY when something is short."""
+    StaffOrderService(http.database).confirm(
+        scope, order_id, body.version, UUID(request.state.request_id)
+    )
+    return _order_dto(request, http, scope, order_id)
+
+
+@router.post("/orders/{order_id}/cancel", response_model=OrderDto)
+def cancel_order(
+    order_id: UUID, body: OrderVersionRequest, request: Request, scope: Principal, http: Services
+) -> OrderDto:
+    """Close an order that will not be fulfilled and put its reserved stock back on sale."""
+    StaffOrderService(http.database).cancel(
+        scope, order_id, body.version, UUID(request.state.request_id)
+    )
+    return _order_dto(request, http, scope, order_id)
+
+
+@router.get("/attention", response_model=AttentionDto)
+def attention(scope: Principal, http: Services) -> AttentionDto:
+    """How much waits for a person: escalated conversations and orders to settle."""
+    return AttentionDto(**http.queries.attention(scope))
 
 
 @router.get("/analytics/sales", response_model=SalesReportDto)
@@ -546,7 +675,7 @@ def conversations(
     """Customer conversations the staff member may see; operators only see assigned customers."""
     with http.database.transaction(scope.business_id) as repository:
         require_business_access(scope, repository)
-        rows = repository.list_conversations(limit, status)
+        rows = repository.list_conversations(limit, status, operator_scope(scope))
         visible = []
         for row in rows:
             try:
@@ -589,7 +718,9 @@ async def stream_conversations(
 
 
 @router.get("/conversations/{conversation_id}", response_model=ConversationDetailDto)
-def conversation(conversation_id: UUID, scope: Principal, http: Services) -> ConversationDetailDto:
+def conversation(
+    conversation_id: UUID, request: Request, scope: Principal, http: Services
+) -> ConversationDetailDto:
     with http.database.transaction(scope.business_id) as repository:
         require_business_access(scope, repository)
         row = repository.get_conversation_detail(conversation_id)
@@ -611,6 +742,7 @@ def conversation(conversation_id: UUID, scope: Principal, http: Services) -> Con
             }
         )
     return ConversationDetailDto(
+        channel_connected=_channel_connected(request, row.get("channel"), scope.business_id),
         conversation=summary,
         messages=[
             ConversationMessageDto(

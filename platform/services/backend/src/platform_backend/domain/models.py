@@ -13,6 +13,7 @@ class OrderStatus(StrEnum):
     CREATED = "CREATED"
     CONFIRMED = "CONFIRMED"
     NEEDS_ATTENTION = "NEEDS_ATTENTION"
+    CANCELLED = "CANCELLED"
 
 
 def decimal_4(value: Decimal | str, *, positive: bool = False) -> Decimal:

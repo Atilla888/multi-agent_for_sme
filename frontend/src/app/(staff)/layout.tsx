@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/layout/AppShell";
+import { isSidebarCollapsed, sidebarCookie } from "@/components/layout/sidebarState";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { serverAuthAdapter } from "@/services/auth/server";
@@ -14,5 +16,6 @@ export default async function StaffLayout({ children }: { readonly children: Rea
     return <main className="standalone-page"><StateNotice state={error instanceof ApiError && error.status === 403 ? "permission-denied" : "dependency-unavailable"} title={t("title")} description={t("description")} /></main>;
   }
   if (!session) redirect("/login?state=session-expired");
-  return <AppShell session={session}>{children}</AppShell>;
+  const collapsed = isSidebarCollapsed((await cookies()).get(sidebarCookie)?.value);
+  return <AppShell session={session} sidebarCollapsed={collapsed}>{children}</AppShell>;
 }

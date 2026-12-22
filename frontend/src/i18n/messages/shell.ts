@@ -5,7 +5,7 @@ export const shell = defineMessages({
   en: {
     nav: {
       overview: "Home", conversations: "Conversations", inbox: "Inbox", needsReview: "Needs review",
-      business: "Shop", customers: "Customers", orders: "Orders", products: "Products", inventory: "Stock",
+      business: "Shop", customers: "Customers", orders: "Orders", products: "Products and stock",
       insights: "Insights", reports: "Reports", assistant: "Assistant", documents: "What it knows",
       administration: "Administration", channels: "Channels", settings: "Settings", activityLog: "Activity log", aiActivity: "AI activity",
       home: "Home", workspace: "Workspace",
@@ -15,11 +15,15 @@ export const shell = defineMessages({
     allScreens: "All screens",
     closeMenu: "Close menu",
     more: "More",
+    moreHint: "Language and theme",
+    collapseMenu: "Collapse menu",
+    expandMenu: "Expand menu",
+    waiting: "Waiting for you: {count, number}",
     youAreHere: "You are here",
     needsReviewLink: "Conversations that need you",
     needsExtraPermission: "Needs extra permission",
     withExtraPermission: "{label} · needs extra permission",
-    search: { label: "Go to a screen", placeholder: "Find a screen…", noMatch: "No screen matches “{query}”." },
+    search: { label: "Go to a screen", placeholder: "Search", noMatch: "No screen matches “{query}”." },
     account: {
       notSignedIn: "Not signed in",
       noActiveBusiness: "No active business",
@@ -31,7 +35,7 @@ export const shell = defineMessages({
   ru: {
     nav: {
       overview: "Главная", conversations: "Переписка", inbox: "Входящие", needsReview: "Требует внимания",
-      business: "Магазин", customers: "Клиенты", orders: "Заказы", products: "Товары", inventory: "Склад",
+      business: "Магазин", customers: "Клиенты", orders: "Заказы", products: "Товары и склад",
       insights: "Аналитика", reports: "Отчёты", assistant: "Ассистент", documents: "Что знает ассистент",
       administration: "Управление", channels: "Каналы", settings: "Настройки", activityLog: "Журнал действий", aiActivity: "Действия ИИ",
       home: "Главная", workspace: "Рабочее пространство",
@@ -41,11 +45,15 @@ export const shell = defineMessages({
     allScreens: "Все экраны",
     closeMenu: "Закрыть меню",
     more: "Ещё",
+    moreHint: "Язык и тема",
+    collapseMenu: "Свернуть меню",
+    expandMenu: "Развернуть меню",
+    waiting: "Ждут вас: {count, number}",
     youAreHere: "Вы здесь",
     needsReviewLink: "Диалоги, требующие внимания",
     needsExtraPermission: "Нужны дополнительные права",
     withExtraPermission: "{label} · нужны дополнительные права",
-    search: { label: "Перейти к разделу", placeholder: "Найти раздел…", noMatch: "Экран «{query}» не найден." },
+    search: { label: "Перейти к разделу", placeholder: "Поиск", noMatch: "Экран «{query}» не найден." },
     account: {
       notSignedIn: "Вход не выполнен",
       noActiveBusiness: "Нет активного бизнеса",
@@ -57,7 +65,7 @@ export const shell = defineMessages({
   kk: {
     nav: {
       overview: "Басты бет", conversations: "Хат алмасу", inbox: "Кіріс хабарлар", needsReview: "Қарау керек",
-      business: "Дүкен", customers: "Клиенттер", orders: "Тапсырыстар", products: "Тауарлар", inventory: "Қойма",
+      business: "Дүкен", customers: "Клиенттер", orders: "Тапсырыстар", products: "Тауарлар мен қойма",
       insights: "Талдау", reports: "Есептер", assistant: "Көмекші", documents: "Көмекші не біледі",
       administration: "Басқару", channels: "Арналар", settings: "Баптаулар", activityLog: "Әрекеттер журналы", aiActivity: "ЖИ әрекеттері",
       home: "Басты бет", workspace: "Жұмыс кеңістігі",
@@ -67,11 +75,15 @@ export const shell = defineMessages({
     allScreens: "Барлық экрандар",
     closeMenu: "Мәзірді жабу",
     more: "Тағы",
+    moreHint: "Тіл және тақырып",
+    collapseMenu: "Мәзірді жию",
+    expandMenu: "Мәзірді ашу",
+    waiting: "Сізді күтуде: {count, number}",
     youAreHere: "Сіз осындасыз",
     needsReviewLink: "Назар аударуды қажет ететін диалогтар",
     needsExtraPermission: "Қосымша рұқсат қажет",
     withExtraPermission: "{label} · қосымша рұқсат қажет",
-    search: { label: "Бөлімге өту", placeholder: "Бөлімді табу…", noMatch: "«{query}» экраны табылмады." },
+    search: { label: "Бөлімге өту", placeholder: "Іздеу", noMatch: "«{query}» экраны табылмады." },
     account: {
       notSignedIn: "Жүйеге кірмеген",
       noActiveBusiness: "Белсенді бизнес жоқ",

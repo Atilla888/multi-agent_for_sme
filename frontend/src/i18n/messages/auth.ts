@@ -3,7 +3,6 @@ import { defineMessages } from "../define";
 /** Sign-in page, staff loading and the staff-context error. */
 export const auth = defineMessages({
   en: {
-    productName: "Shop Assistant",
     metaDescription: "An AI assistant that answers your shop’s customers, with your orders, stock and sales in one place.",
     signIn: "Sign in",
     useCompanyAccount: "Sign in with the account you were given.",
@@ -15,7 +14,6 @@ export const auth = defineMessages({
     loading: { section: "Loading authorized staff data", label: "Loading the authorized business view" },
   },
   ru: {
-    productName: "Ассистент магазина",
     metaDescription: "ИИ-ассистент отвечает покупателям вашего магазина, а заказы, остатки и продажи — в одном месте.",
     signIn: "Войти",
     useCompanyAccount: "Войдите с аккаунтом, который вам выдали.",
@@ -27,7 +25,6 @@ export const auth = defineMessages({
     loading: { section: "Загрузка рабочих данных", label: "Загружаем данные вашего бизнеса" },
   },
   kk: {
-    productName: "Дүкен көмекшісі",
     metaDescription: "ЖИ-көмекші дүкеніңіздің сатып алушыларына жауап береді, ал тапсырыстар, қалдықтар мен сатылымдар — бір жерде.",
     signIn: "Кіру",
     useCompanyAccount: "Сізге берілген аккаунтпен кіріңіз.",

@@ -13,6 +13,7 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from platform_backend.domain.catalog import product_model
 from platform_backend.domain.models import (
     Customer,
     Inventory,
@@ -67,6 +68,22 @@ def search_words(query: str | None) -> list[str]:
     return [_catalog_word(word) for word in query.lower().split() if word][:8]
 
 
+# "Running low" in the catalog: this many units or fewer left, but not zero.
+LOW_STOCK_MAX = 2
+
+# Limits a list to the customers an operator is assigned to (the same rule as
+# operator_assigned_to_customer); a NULL operator means no limit. Filtering here and not only
+# after the page is read keeps other people's rows from filling an operator's page.
+_ASSIGNED = (
+    "(%s::uuid IS NULL OR {customer} IN (SELECT ac.customer_id FROM escalations ae "
+    "JOIN agent_runs ar ON ar.business_id=ae.business_id AND ar.id=ae.run_id "
+    "JOIN messages am ON am.business_id=ar.business_id AND am.id=ar.message_id "
+    "JOIN conversations ac ON ac.business_id=am.business_id AND ac.id=am.conversation_id "
+    "WHERE ae.business_id=%s AND ae.assigned_user_id=%s AND ae.status IN ('OPEN','CLAIMED') "
+    "AND ac.customer_id IS NOT NULL))"
+)
+
+
 class PostgresDatabase:
     def __init__(self, runtime_url: str) -> None:
         self._runtime_url = runtime_url
@@ -105,6 +122,7 @@ class PostgresRepository:
 
         return OneCRepository(self._connection, self.business_id)
 
+    @property
     @property
     def store_importer(self) -> StoreImporter:
         """Owner CSV uploads share this authorized, tenant-bound transaction."""
@@ -233,6 +251,29 @@ class PostgresRepository:
         ).fetchone()
         return row is not None
 
+    def attention_counts(self, operator_id: UUID | None) -> dict[str, int]:
+        """Escalated conversations and orders waiting for a person. With an operator, only
+        those of the customers assigned to them (the rule in security/policy.py)."""
+        row = self._connection.execute(
+            "SELECT (SELECT count(*) FROM conversations c WHERE c.business_id=%s "  # noqa: S608 - only a constant
+            "AND c.status='ESCALATED' AND c.customer_id IS NOT NULL "
+            f"AND {_ASSIGNED.format(customer='c.customer_id')}) AS conversations,"
+            "(SELECT count(*) FROM orders o WHERE o.business_id=%s "
+            "AND o.status='NEEDS_ATTENTION' "
+            f"AND {_ASSIGNED.format(customer='o.customer_id')}) AS orders",
+            (
+                self.business_id,
+                *self._assigned(operator_id),
+                self.business_id,
+                *self._assigned(operator_id),
+            ),
+        ).fetchone()
+        return {"conversations": row["conversations"], "orders": row["orders"]} if row else {}
+
+    def _assigned(self, operator_id: UUID | None) -> tuple[Any, ...]:
+        """Parameters of _ASSIGNED."""
+        return (operator_id, self.business_id, operator_id)
+
     def get_membership_role(self, user_id: UUID) -> str | None:
         row = self._connection.execute(
             "SELECT role FROM business_memberships WHERE business_id=%s AND user_id=%s",
@@ -245,6 +286,30 @@ class PostgresRepository:
             "SELECT public.lookup_app_user_id(%s,%s) AS id", (issuer, subject)
         ).fetchone()
         return row["id"] if row else None
+
+    def get_staff_display_name(self, user_id: UUID) -> str | None:
+        """The profile name a member of this business chose; None when it is not set."""
+        row = self._connection.execute(
+            "SELECT public.get_staff_display_name(%s) AS name", (user_id,)
+        ).fetchone()
+        return row["name"] if row else None
+
+    def set_staff_display_name(
+        self, user_id: UUID, name: str, actor_scope: str, correlation_id: UUID
+    ) -> str | None:
+        """Save a member's profile name; audited. None when they are not a member here."""
+        row = self._connection.execute(
+            "SELECT public.set_staff_display_name(%s,%s) AS name", (user_id, name)
+        ).fetchone()
+        if row is None or row["name"] is None:
+            return None
+        self._connection.execute(
+            "INSERT INTO audit_logs(business_id,id,correlation_id,actor_scope,event_type,"
+            "resource_type,resource_id,detail) "
+            "VALUES (%s,gen_random_uuid(),%s,%s,'STAFF_PROFILE_RENAMED','APP_USER',%s,%s)",
+            (self.business_id, correlation_id, actor_scope, user_id, Jsonb({})),
+        )
+        return str(row["name"])
 
     def get_customer_identity(self, channel: str, external_user_id: str) -> dict[str, Any] | None:
         return self._connection.execute(
@@ -309,6 +374,26 @@ class PostgresRepository:
             "UPDATE order_items SET reserved_qty=reserved_qty+%s, version=version+1, "
             "updated_at=now() WHERE business_id=%s AND id=%s AND reserved_qty=0",
             (quantity, self.business_id, item_id),
+        )
+        return cursor.rowcount == 1
+
+    def release_inventory(self, product_id: UUID, quantity: Decimal) -> bool:
+        """Put reserved stock back on sale; False when less than that is reserved."""
+        cursor = self._connection.execute(
+            "UPDATE inventory SET available_qty=available_qty+%s, reserved_qty=reserved_qty-%s, "
+            "version=version+1, updated_at=now() WHERE business_id=%s AND product_id=%s "
+            "AND reserved_qty >= %s",
+            (quantity, quantity, self.business_id, product_id, quantity),
+        )
+        return cursor.rowcount == 1
+
+    def set_order_item_reserved(
+        self, item_id: UUID, expected_version: int, reserved: Decimal
+    ) -> bool:
+        cursor = self._connection.execute(
+            "UPDATE order_items SET reserved_qty=%s, version=version+1, updated_at=now() "
+            "WHERE business_id=%s AND id=%s AND version=%s",
+            (reserved, self.business_id, item_id, expected_version),
         )
         return cursor.rowcount == 1
 
@@ -670,6 +755,15 @@ class PostgresRepository:
         ).fetchone()
         return row["id"] if row else None
 
+    def find_open_customer_conversation(self, customer_id: UUID) -> UUID | None:
+        """The customer's latest open conversation in any messenger."""
+        row = self._connection.execute(
+            "SELECT id FROM conversations WHERE business_id=%s AND customer_id=%s "
+            "AND status IN ('OPEN','ESCALATED') ORDER BY updated_at DESC,id DESC LIMIT 1",
+            (self.business_id, customer_id),
+        ).fetchone()
+        return row["id"] if row else None
+
     def insert_conversation(
         self, conversation_id: UUID, customer_id: UUID, identity_id: UUID
     ) -> None:
@@ -843,10 +937,12 @@ class PostgresRepository:
             (self.business_id, conversation_id),
         ).fetchone()
 
-    def list_conversations(self, limit: int, status: str | None = None) -> list[dict[str, Any]]:
+    def list_conversations(
+        self, limit: int, status: str | None = None, operator_id: UUID | None = None
+    ) -> list[dict[str, Any]]:
         """Staff inbox rows: newest first, with the last message and the latest run."""
         return self._connection.execute(
-            "SELECT c.id,c.customer_id,c.identity_id,c.status,c.version,c.created_at,c.updated_at,"
+            "SELECT c.id,c.customer_id,c.identity_id,c.status,c.version,c.created_at,c.updated_at,"  # noqa: S608 - only a constant
             "cu.display_name AS customer_name,ci.channel,"
             "lm.body AS last_body,lm.direction AS last_direction,lm.created_at AS last_at,"
             "r.status AS run_status,r.active_agent,r.reason_code "
@@ -870,8 +966,9 @@ class PostgresRepository:
             "ORDER BY ar.created_at DESC LIMIT 1) r ON true "
             "WHERE c.business_id=%s AND c.customer_id IS NOT NULL "
             "AND (%s::text IS NULL OR c.status=%s) "
+            f"AND {_ASSIGNED.format(customer='c.customer_id')} "
             "ORDER BY COALESCE(lm.created_at,c.updated_at) DESC,c.id DESC LIMIT %s",
-            (self.business_id, status, status, limit),
+            (self.business_id, status, status, *self._assigned(operator_id), limit),
         ).fetchall()
 
     def get_conversation_detail(self, conversation_id: UUID) -> dict[str, Any] | None:
@@ -885,6 +982,71 @@ class PostgresRepository:
             "WHERE c.business_id=%s AND c.id=%s",
             (self.business_id, conversation_id),
         ).fetchone()
+
+    def catalog(
+        self,
+        limit: int,
+        offset: int = 0,
+        query: str | None = None,
+        stock: str | None = None,
+        product_id: UUID | None = None,
+        low_stock_max: int = LOW_STOCK_MAX,
+    ) -> list[dict[str, Any]]:
+        """Products with their stock, by name. ``stock`` keeps products on sale that ran
+        OUT or are running LOW; a product without a stock record is neither."""
+        where, params = self._catalog_filter(query, product_id)
+        level = {
+            None: "true",
+            "OUT": "p.active AND i.available_qty=0",
+            "LOW": "p.active AND i.available_qty>0 AND i.available_qty<=%s",
+        }[stock]
+        return self._connection.execute(
+            "SELECT p.id,p.sku,p.name,p.unit_price,p.currency,p.active,p.version,"
+            "i.available_qty,i.reserved_qty,i.updated_at AS observed_at "
+            f"{where} AND {level} ORDER BY p.name,p.id LIMIT %s OFFSET %s",
+            (*params, *((low_stock_max,) if stock == "LOW" else ()), limit, offset),
+        ).fetchall()
+
+    def catalog_counts(
+        self,
+        query: str | None = None,
+        product_id: UUID | None = None,
+        low_stock_max: int = LOW_STOCK_MAX,
+    ) -> dict[str, int]:
+        where, params = self._catalog_filter(query, product_id)
+        row = self._connection.execute(
+            'SELECT count(*) AS "all",'
+            "count(*) FILTER (WHERE p.active AND i.available_qty>0 AND i.available_qty<=%s) AS low,"
+            f'count(*) FILTER (WHERE p.active AND i.available_qty=0) AS "out" {where}',
+            (low_stock_max, *params),
+        ).fetchone()
+        return dict(row) if row else {"all": 0, "low": 0, "out": 0}
+
+    def _catalog_filter(
+        self, query: str | None, product_id: UUID | None
+    ) -> tuple[str, tuple[Any, ...]]:
+        """FROM and WHERE of the catalog; words match as in search_products."""
+        q = query.strip() if query and query.strip() else None
+        return (
+            "FROM products p LEFT JOIN inventory i ON i.business_id=p.business_id "
+            "AND i.product_id=p.id WHERE p.business_id=%s "
+            "AND (%s::uuid IS NULL OR p.id=%s::uuid) "
+            "AND (%s::text IS NULL OR strpos(lower(p.sku),lower(%s))>0 "
+            "  OR NOT EXISTS (SELECT 1 FROM unnest(%s::text[]) AS w(word) "
+            "    WHERE strpos(lower(p.name),w.word)=0))",
+            (self.business_id, product_id, product_id, q, q, search_words(q)),
+        )
+
+    def available_quantities(self, product_ids: Sequence[UUID]) -> dict[UUID, Decimal]:
+        """Free stock of the given products; one without a stock record is left out."""
+        if not product_ids:
+            return {}
+        rows = self._connection.execute(
+            "SELECT product_id,available_qty FROM inventory "
+            "WHERE business_id=%s AND product_id = ANY(%s::uuid[])",
+            (self.business_id, list(product_ids)),
+        ).fetchall()
+        return {row["product_id"]: row["available_qty"] for row in rows}
 
     def list_active_products(self, limit: int = 50) -> list[Product]:
         rows = self._connection.execute(
@@ -964,13 +1126,14 @@ class PostgresRepository:
         query: str | None = None,
         customer_id: UUID | None = None,
         offset: int = 0,
+        operator_id: UUID | None = None,
     ) -> list[dict[str, Any]]:
         q = query.strip() if query and query.strip() else None
         words = search_words(q)
         return self._connection.execute(
             # The page of orders is picked first; totals and item names are then summed for
             # those rows only, not for every order of the shop (seconds on a long history).
-            "SELECT o.id,o.customer_id,o.status,o.currency,o.version,o.created_at,o.updated_at,"
+            "SELECT o.id,o.customer_id,o.status,o.currency,o.version,o.created_at,o.updated_at,"  # noqa: S608 - only a constant
             "o.delivery_reference,o.customer_name,o.channel,o.external_user_id,"
             "COALESCE(agg.total_amount, 0::numeric(18,4)) AS total_amount,"
             "COALESCE(agg.total_qty, 0::numeric(18,4)) AS total_qty,"
@@ -989,6 +1152,7 @@ class PostgresRepository:
             "WHERE o.business_id=%s "
             "AND (%s::text IS NULL OR o.status=%s) "
             "AND (%s::uuid IS NULL OR o.customer_id=%s::uuid) "
+            f"AND {_ASSIGNED.format(customer='o.customer_id')} "
             "AND (%s::text IS NULL OR strpos(lower(o.id::text),lower(%s))>0 "
             "  OR lower(coalesce(o.delivery_reference,''))=lower(%s) "
             "  OR strpos(lower(coalesce(cu.display_name,'')),lower(%s))>0 "
@@ -1018,6 +1182,7 @@ class PostgresRepository:
                 status,
                 customer_id,
                 customer_id,
+                *self._assigned(operator_id),
                 q,
                 q,
                 q,
@@ -1149,26 +1314,39 @@ class PostgresRepository:
         ).fetchall()
 
     def sales_breakdown(self, start: datetime, end: datetime, limit: int) -> dict[str, Any]:
-        """Order count and best-selling models (product name without colour/size) for a period."""
+        """Order count, items sold and the best-selling models for a period. Every size and
+        colour is its own product, so the products are added up by model here."""
         totals = self._connection.execute(
-            "SELECT count(DISTINCT o.id) AS orders, round(COALESCE(SUM(i.quantity*i.unit_price),0),4) AS value "
+            "SELECT count(DISTINCT o.id) AS orders, round(COALESCE(SUM(i.quantity),0),4) AS units, "
+            "round(COALESCE(SUM(i.quantity*i.unit_price),0),4) AS value "
             "FROM orders o JOIN order_items i ON i.business_id=o.business_id AND i.order_id=o.id "
-            "WHERE o.business_id=%s AND o.status='CONFIRMED' AND o.created_at >= %s AND o.created_at < %s",
+            "WHERE o.business_id=%s AND o.status='CONFIRMED' "
+            "AND o.created_at >= %s AND o.created_at < %s",
             (self.business_id, start, end),
         ).fetchone()
-        top = self._connection.execute(
-            "SELECT split_part(p.name, ', ', 1) AS model, round(SUM(i.quantity),4) AS units, "
+        products = self._connection.execute(
+            "SELECT p.name, round(SUM(i.quantity),4) AS units, "
             "round(SUM(i.quantity*i.unit_price),4) AS value "
             "FROM orders o JOIN order_items i ON i.business_id=o.business_id AND i.order_id=o.id "
             "JOIN products p ON p.business_id=i.business_id AND p.id=i.product_id "
-            "WHERE o.business_id=%s AND o.status='CONFIRMED' AND o.created_at >= %s AND o.created_at < %s "
-            "GROUP BY model ORDER BY value DESC LIMIT %s",
-            (self.business_id, start, end, limit),
+            "WHERE o.business_id=%s AND o.status='CONFIRMED' "
+            "AND o.created_at >= %s AND o.created_at < %s GROUP BY p.name",
+            (self.business_id, start, end),
         ).fetchall()
+        models: dict[str, dict[str, Any]] = {}
+        for row in products:
+            name = product_model(row["name"])
+            model = models.setdefault(
+                name, {"model": name, "units": Decimal(0), "value": Decimal(0)}
+            )
+            model["units"] += row["units"]
+            model["value"] += row["value"]
+        ranked = sorted(models.values(), key=lambda model: (-model["value"], model["model"]))
         return {
             "orders": totals["orders"] if totals else 0,
+            "units": totals["units"] if totals else 0,
             "value": totals["value"] if totals else 0,
-            "top_models": [dict(row) for row in top],
+            "top_models": ranked[:limit],
         }
 
     @staticmethod

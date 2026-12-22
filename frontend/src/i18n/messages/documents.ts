@@ -150,8 +150,7 @@ export const documents = defineMessages({
         example: "Download an example table",
         exampleCaption: "One row is one size and colour. The article code is optional.",
         loaded: "Loaded: {count} items, {inStock} in stock. To change them, upload a new table.",
-        viewProducts: "Open products",
-        viewStock: "Open stock",
+        viewProducts: "Open products and stock",
         result: "Done: {imported, plural, one {# product} other {# products}} uploaded out of {rows, number}.",
       },
       sales: {
@@ -416,8 +415,7 @@ export const documents = defineMessages({
         example: "Скачать пример таблицы",
         exampleCaption: "Одна строка — один размер и цвет. Артикул можно не указывать.",
         loaded: "Загружено: {count} товаров, {inStock} в наличии. Чтобы что-то изменить, загрузите новую таблицу.",
-        viewProducts: "Посмотреть товары",
-        viewStock: "Посмотреть склад",
+        viewProducts: "Посмотреть товары и склад",
         result: "Готово: загружено {imported, plural, one {# товар} few {# товара} many {# товаров} other {# товара}} из {rows, number}.",
       },
       sales: {
@@ -682,8 +680,7 @@ export const documents = defineMessages({
         example: "Кесте үлгісін жүктеп алу",
         exampleCaption: "Бір жол — бір өлшем мен бір түс. Артикулды көрсетпесе де болады.",
         loaded: "Жүктелді: {count} тауар, {inStock} қоймада бар. Өзгерту үшін жаңа кестені жүктеңіз.",
-        viewProducts: "Тауарларды ашу",
-        viewStock: "Қойманы ашу",
+        viewProducts: "Тауарлар мен қойманы ашу",
         result: "Дайын: {rows, number} ішінен {imported, plural, other {# тауар}} жүктелді.",
       },
       sales: {

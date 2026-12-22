@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, createApiClient } from "./client";
-import { parseInventory, parsePrincipal, parseProducts, parseSales } from "./reads";
+import { parseInventory, parsePrincipal, parseProducts, parseSales, writeApi } from "./reads";
 
 afterEach(() => { vi.unstubAllGlobals(); });
 describe("real HTTP client and transport DTOs", () => {
@@ -33,6 +33,20 @@ describe("real HTTP client and transport DTOs", () => {
     const fetchMock = vi.fn(); vi.stubGlobal("fetch", fetchMock);
     await expect(createApiClient({ baseUrl: "http://127.0.0.1:8105" }).request("//foreign.example.invalid")).rejects.toThrow();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it("sends only the new name when a person renames themselves", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ display_name: "Дана" }), { status: 200, headers: { "Content-Type": "application/json" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(writeApi(createApiClient({ baseUrl: "http://127.0.0.1:8105" })).renameProfile("Дана")).resolves.toBe("Дана");
+    const [url, init] = fetchMock.mock.calls[0] as [URL | string, RequestInit];
+    expect(String(url)).toBe("http://127.0.0.1:8105/me");
+    expect(init.method).toBe("PATCH");
+    expect(JSON.parse(String(init.body))).toEqual({ display_name: "Дана" });
+  });
+  it("reads the profile name as null until it is set", () => {
+    const me = { subject: "00000000-0000-4000-8000-000000000001", kind: "USER", role: "OWNER", business_id: "00000000-0000-4000-8000-000000000002", business_name: "North Shop", expires_at: "2026-12-22T10:00:00Z" };
+    expect(parsePrincipal({ ...me, display_name: null }).display_name).toBeNull();
+    expect(parsePrincipal({ ...me, display_name: "Дана" }).display_name).toBe("Дана");
   });
   it("rejects malformed DTOs instead of casting or substituting fixtures", () => {
     expect(() => parsePrincipal({ role: "OWNER" })).toThrow();

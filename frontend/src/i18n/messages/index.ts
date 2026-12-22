@@ -11,7 +11,6 @@ import { documents } from "./documents";
 import { escalations } from "./escalations";
 import { forecast } from "./forecast";
 import { integration } from "./integration";
-import { inventory } from "./inventory";
 import { orders } from "./orders";
 import { overview } from "./overview";
 import { products } from "./products";
@@ -22,7 +21,7 @@ import { webchat } from "./webchat";
 /** Every area's text in every language; the key is the namespace passed to useTranslations(). */
 export const catalog = {
   common, states, shell, auth, business,
-  overview, conversations, escalations, orders, customers, products, inventory,
+  overview, conversations, escalations, orders, customers, products,
   documents, analytics, askAnalyst, forecast, administration, integration, webchat,
 } as const;
 

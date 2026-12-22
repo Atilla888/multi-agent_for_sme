@@ -92,13 +92,14 @@ export const administration = defineMessages({
       },
     },
     settings: {
+      person: { title: "Your profile", description: "This name is shown at the bottom of the side menu. Until you set it, you see “{fallback}”.", name: "Your name", save: "Save your name", saved: "Your name is saved", savedHint: "The side menu already shows it.", preview: "Demo mode: sign in to change your name.", errors: { invalid: "Enter a name from 1 to 80 characters.", forbidden: "You no longer have access to this shop.", failed: "Your name couldn't be saved. Try again later." } },
       profile: { title: "Business profile", description: "The name your staff see in the workspace and customers see in chats.", name: "Business name", save: "Save name", saved: "Name saved", ownerOnly: "Only the owner can change the business name.", preview: "Demo mode: sign in to change the name.", errors: { stale: "Someone changed the name meanwhile. The latest name is shown; try again.", invalid: "Enter a name from 1 to 120 characters.", forbidden: "Only the owner can change the business name.", failed: "The name couldn't be saved. Try again later." } },
       region: {
         title: "Time and language",
         timeZone: "Time zone",
         timeZones: { almaty: "Almaty (UTC+5)" },
         language: "Interface language",
-        languageHint: "You can change it at the bottom of the side menu.",
+        languageHint: "You can change it under “More” at the bottom of the side menu.",
       },
     },
   },
@@ -188,13 +189,14 @@ export const administration = defineMessages({
       },
     },
     settings: {
+      person: { title: "Ваш профиль", description: "Это имя видно внизу бокового меню. Пока вы его не указали, там написано «{fallback}».", name: "Ваше имя", save: "Сохранить имя", saved: "Имя сохранено", savedHint: "Оно уже видно в боковом меню.", preview: "Демо-режим: войдите, чтобы изменить имя.", errors: { invalid: "Введите имя длиной от 1 до 80 символов.", forbidden: "У вас больше нет доступа к этому магазину.", failed: "Не удалось сохранить имя. Попробуйте позже." } },
       profile: { title: "Профиль бизнеса", description: "Название, которое сотрудники видят в рабочем пространстве, а клиенты — в чатах.", name: "Название бизнеса", save: "Сохранить название", saved: "Название сохранено", ownerOnly: "Менять название бизнеса может только владелец.", preview: "Демо-режим: войдите, чтобы изменить название.", errors: { stale: "Кто-то уже изменил название. Показано актуальное, попробуйте ещё раз.", invalid: "Введите название длиной от 1 до 120 символов.", forbidden: "Менять название бизнеса может только владелец.", failed: "Не удалось сохранить название. Попробуйте позже." } },
       region: {
         title: "Время и язык",
         timeZone: "Часовой пояс",
         timeZones: { almaty: "Алматы (UTC+5)" },
         language: "Язык интерфейса",
-        languageHint: "Сменить язык можно внизу бокового меню.",
+        languageHint: "Сменить язык можно внизу бокового меню, кнопка «Ещё».",
       },
     },
   },
@@ -284,13 +286,14 @@ export const administration = defineMessages({
       },
     },
     settings: {
+      person: { title: "Сіздің профиліңіз", description: "Бұл есім бүйірлік мәзірдің төменгі жағында көрінеді. Оны көрсеткенше, ол жерде «{fallback}» деп тұрады.", name: "Есіміңіз", save: "Есімді сақтау", saved: "Есім сақталды", savedHint: "Ол бүйірлік мәзірде көрініп тұр.", preview: "Демо режим: есімді өзгерту үшін кіріңіз.", errors: { invalid: "Ұзындығы 1-ден 80 таңбаға дейінгі есім енгізіңіз.", forbidden: "Бұл дүкенге қолжетімділігіңіз жоқ.", failed: "Есімді сақтау мүмкін болмады. Кейінірек қайталап көріңіз." } },
       profile: { title: "Бизнес профилі", description: "Қызметкерлер жұмыс кеңістігінде, ал клиенттер чаттарда көретін атау.", name: "Бизнес атауы", save: "Атауын сақтау", saved: "Атауы сақталды", ownerOnly: "Бизнес атауын тек иесі өзгерте алады.", preview: "Демо режим: атауын өзгерту үшін кіріңіз.", errors: { stale: "Атауды біреу өзгертіп қойды. Соңғы атауы көрсетілген, қайта көріңіз.", invalid: "1-ден 120 таңбаға дейінгі атау енгізіңіз.", forbidden: "Бизнес атауын тек иесі өзгерте алады.", failed: "Атауын сақтау мүмкін болмады. Кейінірек қайталаңыз." } },
       region: {
         title: "Уақыт және тіл",
         timeZone: "Уақыт белдеуі",
         timeZones: { almaty: "Алматы (UTC+5)" },
         language: "Интерфейс тілі",
-        languageHint: "Тілді бүйірлік мәзірдің төменгі жағынан өзгертуге болады.",
+        languageHint: "Тілді бүйірлік мәзірдің төменгі жағындағы «Тағы» батырмасынан өзгертуге болады.",
       },
     },
   },

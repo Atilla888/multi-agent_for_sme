@@ -119,7 +119,7 @@ function CatalogLoaded({ products, inStock }: { products: number; inStock: numbe
   const n = new Intl.NumberFormat(intlLocale(useLocale() as AppLocale));
   return <div className="knowledge-loaded">
     <p>{t("catalog.loaded", { count: n.format(products), inStock: n.format(inStock) })}</p>
-    <p><a className="context-link" href="/products">{t("catalog.viewProducts")}</a> · <a className="context-link" href="/inventory">{t("catalog.viewStock")}</a></p>
+    <p><a className="context-link" href="/products">{t("catalog.viewProducts")}</a></p>
   </div>;
 }
 

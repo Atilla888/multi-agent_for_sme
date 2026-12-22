@@ -1,3 +1,4 @@
+import { brand } from "@/lib/brand";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -217,7 +218,7 @@ describe("design tokens", () => {
     expect(css).toContain("--background: #ffffff");
     expect(css).toContain("--sidebar-bg: #f7f6f3");
     expect(css).toContain("--foreground: #1c1b19");
-    expect(css).toContain("--workspace-mark: #d9773a");
+    expect(css).toContain(`--workspace-mark: ${brand.color}`);
     expect(css).not.toMatch(/#0071e3|backdrop-filter|linear-gradient|radial-gradient/i);
     for (const hex of css.match(/#[0-9a-f]{6}\b/gi) ?? []) expect(isVioletHue(hex), hex).toBe(false);
   });

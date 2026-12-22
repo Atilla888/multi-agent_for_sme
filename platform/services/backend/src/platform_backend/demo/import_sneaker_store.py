@@ -188,10 +188,10 @@ def make_object_store(mode: str) -> tuple[PrivateObjectStore, str]:
 def ensure_demo_owner(cursor: psycopg.Cursor[tuple[object, ...]]) -> UUID:
     """A local-only owner user so a fresh database can publish RAG documents."""
     cursor.execute(
-        "INSERT INTO app_users (id, issuer, subject, display_name, updated_at) "
-        "VALUES (%s, %s, %s, %s, now()) "
+        "INSERT INTO app_users (id, issuer, subject, updated_at) "
+        "VALUES (%s, %s, %s, now()) "
         "ON CONFLICT (issuer, subject) DO UPDATE SET updated_at = now() RETURNING id",
-        (uuid4(), DEMO_OWNER_ISSUER, DEMO_OWNER_SUBJECT, "Demo sneaker store owner"),
+        (uuid4(), DEMO_OWNER_ISSUER, DEMO_OWNER_SUBJECT),
     )
     row = cursor.fetchone()
     if row is None:

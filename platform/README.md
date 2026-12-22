@@ -62,7 +62,12 @@ All variables are listed in [`.env.example`](.env.example).
 ## API
 
 - `GET /health/live`, `GET /health/ready`
-- `GET /me`, `/products`, `/products/{id}`, `/inventory`, `/customers/{id}`, `/orders/{id}`, `/analytics/sales`, `/conversations`, `/conversations/{id}` — require a staff token
+- `GET /me` (with the person's own `display_name`, null until set), `/products`, `/products/{id}`, `/inventory`, `/customers/{id}`, `/orders/{id}`, `/analytics/sales`, `/conversations`, `/conversations/{id}` — require a staff token
+- `PATCH /me` — change your own profile name (`{"display_name": "Дана"}`, 1–80 characters); nobody can change another person's
+- `GET /catalog` — products with price and stock together (`q`, `stock=low|out`, `product_id`, `limit`, `offset`), with counts of each group
+- `GET /attention` — how many conversations and orders wait for a person
+- `POST /orders/{id}/confirm`, `POST /orders/{id}/cancel` — settle an order; the body carries the version on screen (`{"version": 1}`), and a stale version, a shortage or an already settled order gives 409 with a `code`
+- `POST /customers/{id}/conversation` — open the customer's conversation (sends nothing)
 - `POST /webhooks/whatsapp` — WhatsApp Cloud API webhook (signature-checked)
 - `/integrations/1c/…` — 1C import (CommerceML upload, OData sync), sync runs, connection settings and order export; owner only. See [docs/integrations/1C.md](../docs/integrations/1C.md)
 

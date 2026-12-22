@@ -6,7 +6,7 @@ import { Icon } from "@/components/ui/Icon";
 import type { BusinessValidationState } from "../types";
 
 /** Which record family a list or record shows; picks whole translated sentences for its states. */
-export type BusinessFamily = "customers" | "customer" | "orders" | "order" | "products" | "inventory";
+export type BusinessFamily = "customers" | "customer" | "orders" | "order" | "products";
 
 interface BusinessBoundaryProps {
   readonly state: BusinessValidationState;

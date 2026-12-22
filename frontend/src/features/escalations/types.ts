@@ -29,12 +29,27 @@ export interface EscalationItem {
   readonly lastAt: string | null;
 }
 
+/** An order nobody has confirmed or cancelled yet. */
+export interface EscalationOrder {
+  readonly id: string;
+  /** The shop's own order number, when the order has one. */
+  readonly number: string | null;
+  readonly customer: string | null;
+  readonly items: string;
+  readonly total: number;
+  readonly currency: string;
+  readonly at: string;
+}
+
 export interface EscalationsScreenModel {
   /** "sample" only in local preview mode; the normal screen reads the store's conversations. */
   readonly mode: "live" | "sample";
   /** "unavailable" when the list could not be read; never shown as an empty list. */
   readonly state: "ready" | "unavailable";
   readonly items: readonly EscalationItem[];
+  /** The newest orders that need a person; `orderCount` is how many there are in all. */
+  readonly orders: readonly EscalationOrder[];
+  readonly orderCount: number;
   /** ISO 8601 "now", so "today" and "yesterday" are decided the same way on every render. */
   readonly now: string;
 }

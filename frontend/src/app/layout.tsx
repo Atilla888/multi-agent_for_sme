@@ -6,6 +6,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { ThemeProvider } from "@/components/layout/ThemeProvider";
 import { resolveTheme, themeAttribute, themeCookie } from "@/i18n/theme";
+import { brand } from "@/lib/brand";
 import "@/styles/globals.css";
 
 const geist = Geist({ subsets: ["latin", "latin-ext", "cyrillic"], variable: "--font-geist", display: "swap" });
@@ -13,7 +14,7 @@ const geistMono = Geist_Mono({ subsets: ["latin", "latin-ext", "cyrillic"], vari
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("auth");
-  return { title: { default: t("productName"), template: `%s · ${t("productName")}` }, description: t("metaDescription") };
+  return { title: { default: brand.name, template: `%s · ${brand.name}` }, description: t("metaDescription") };
 }
 
 /** Language comes from next-intl (cookie or browser); a saved light/dark choice is applied here so there is no flash. */

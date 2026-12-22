@@ -7,11 +7,12 @@ import { avatarHue } from "@/components/ui/Avatar";
 import { Icon } from "@/components/ui/Icon";
 import { findNavigationTrailKeys } from "@/lib/navigation";
 import type { AuthenticatedSession } from "@/types/auth";
-import { businessLabel, initials } from "./sessionDisplay";
+import { businessLabel, initials, profileName } from "./sessionDisplay";
 
 export function TopBar({ session }: { readonly session?: AuthenticatedSession }) {
   const t = useTranslations("shell");
   const pathname = usePathname();
+  const person = session ? profileName(session) : "?";
   const trail = findNavigationTrailKeys(pathname).map((key) => t(`nav.${key}`));
 
   return (
@@ -31,7 +32,7 @@ export function TopBar({ session }: { readonly session?: AuthenticatedSession })
         <Link className="icon-button icon-button--ghost" href="/escalations" aria-label={t("needsReviewLink")} title={t("nav.needsReview")}>
           <Icon name="bell" size={16} />
         </Link>
-        <span className={`avatar avatar--hue-${avatarHue(session?.displayName ?? "?")} topbar__avatar`} aria-hidden="true">{session ? initials(session.displayName) : "?"}</span>
+        <span className={`avatar avatar--hue-${avatarHue(person)} topbar__avatar`} aria-hidden="true">{initials(person)}</span>
       </div>
     </header>
   );
