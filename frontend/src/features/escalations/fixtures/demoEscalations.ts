@@ -1,5 +1,5 @@
 import { escalations } from "@/i18n/messages/escalations";
-import type { EscalationItem, EscalationSummary } from "../types";
+import type { EscalationItem, EscalationOrder, EscalationSummary } from "../types";
 
 /** A sample case with its reason worded in English too, for screens that do not translate it yet. */
 function summary(item: Omit<EscalationSummary, "reason">): EscalationSummary {
@@ -18,4 +18,8 @@ export const demoEscalationItems: readonly EscalationItem[] = [
   { conversationId: "c-42", customer: "Amina S.", channel: "INSTAGRAM", lastMessage: "Can I still get the white ones in size 39?", lastAt: "2026-10-14T10:42:00+05:00" },
   { conversationId: "c-43", customer: "Mira K.", channel: "TELEGRAM", lastMessage: "I'd like to change the delivery address.", lastAt: "2026-10-14T09:18:00+05:00" },
   { conversationId: "c-44", customer: null, channel: "WEB", lastMessage: null, lastAt: "2026-10-13T18:05:00+05:00" },
+];
+
+export const demoEscalationOrders: readonly EscalationOrder[] = [
+  { id: "ORD-1044", number: "1044", customer: "Mira K.", items: "Work Chair × 1", total: 64_900, currency: "KZT", at: "2026-10-13T16:20:00+05:00" },
 ];

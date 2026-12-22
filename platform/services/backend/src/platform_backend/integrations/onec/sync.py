@@ -26,6 +26,7 @@ import psycopg
 
 from platform_backend.domain.context import PrincipalContext
 from platform_backend.domain.errors import DomainFailure, ErrorCode
+from platform_backend.domain.models import OrderStatus
 from platform_backend.integrations.onec.commerceml import write_orders
 from platform_backend.integrations.onec.config import ConnectionSettings
 from platform_backend.integrations.onec.mapping import (
@@ -457,7 +458,7 @@ class OneCSyncService:
             digest = item.content_hash
             label = item.number or item.key
             if ref is not None and ref["origin"] == "PLATFORM":
-                self._platform_order_status(store, ref, item, counts)
+                self._platform_order_status(store, ref, item, report)
                 continue
             if ref is not None and ref["content_hash"] == digest:
                 counts.unchanged += 1
@@ -543,11 +544,18 @@ class OneCSyncService:
         store: OneCRepository,
         ref: dict[str, Any],
         item: PlannedOrder,
-        counts: Any,
+        report: SyncReport,
     ) -> None:
         """An order the platform exported to 1C came back: take only its status from 1C,
         never its lines (they may hold platform reservations)."""
+        counts = report.orders
         row = store.order(ref["entity_id"])
+        if row is not None and row["status"] == OrderStatus.CANCELLED.value:
+            # Staff cancelled it here and its stock is back on sale, so 1C cannot revive it.
+            counts.unchanged += 1
+            if item.status is OrderStatus.CONFIRMED:
+                report.warn(f"Order {item.number or item.key}: cancelled on the platform")
+            return
         if row is None or row["status"] == item.status.value:
             counts.unchanged += 1
             return

@@ -61,6 +61,8 @@ def create_app(http_services: HttpServices | None = None) -> FastAPI:
             ErrorCode.VALIDATION_ERROR: 422,
             ErrorCode.CONFLICT: 409,
             ErrorCode.STALE_STATE: 409,
+            ErrorCode.POLICY_REJECTED: 409,
+            ErrorCode.INSUFFICIENT_INVENTORY: 409,
             ErrorCode.DEPENDENCY_UNAVAILABLE: 503,
         }
         headers = (

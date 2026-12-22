@@ -1,6 +1,7 @@
 import { getSettingsScreen, SettingsScreen } from "@/features/administration";
 import { BusinessProfileCard } from "@/features/administration/profile/BusinessProfileCard";
-import { profileMessage, type BusinessProfileModel } from "@/features/administration/profile/model";
+import { ProfileNameCard } from "@/features/administration/profile/ProfileNameCard";
+import { profileMessage, type BusinessProfileModel, type ProfileNameModel } from "@/features/administration/profile/model";
 import { fixtureReview } from "@/features/integration/serverScreens";
 import { ApiError } from "@/services/api/client";
 import { authenticatedReadApi, currentServerSession } from "@/services/auth/server";
@@ -20,7 +21,16 @@ async function loadProfile(query: Query): Promise<BusinessProfileModel> {
   }
 }
 
+/** The signed-in person's own name. Demo mode shows the form but cannot save. */
+async function loadPerson(query: Query): Promise<ProfileNameModel> {
+  const message = profileMessage(query.me);
+  const session = fixtureReview(query) ? null : await currentServerSession();
+  const member = session?.identity.roles.some((role) => role === "OWNER" || role === "OPERATOR") ?? false;
+  return { name: session?.identity.displayName ?? null, canEdit: member, message };
+}
+
 export default async function SettingsPage({ searchParams }: { readonly searchParams: Promise<Query> }) {
   const query = await searchParams;
-  return <SettingsScreen model={getSettingsScreen()} profile={<BusinessProfileCard model={await loadProfile(query)} />} />;
+  const [person, business] = await Promise.all([loadPerson(query), loadProfile(query)]);
+  return <SettingsScreen model={getSettingsScreen()} profile={<><ProfileNameCard model={person} /><BusinessProfileCard model={business} /></>} />;
 }

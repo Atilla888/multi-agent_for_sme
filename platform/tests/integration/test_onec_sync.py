@@ -419,6 +419,17 @@ def test_confirmed_platform_orders_export_and_status_comes_back(case, admin_conn
         (tenant.business_id, created["order_id"]),
     ).fetchone()
     assert (status, reserved) == ("NEEDS_ATTENTION", Decimal("2.0000"))  # lines untouched
+
+    # Staff then cancel it here. The next exchange must not bring the case back.
+    admin_connection.execute(
+        "UPDATE orders SET status='CANCELLED',version=version+1 WHERE business_id=%s AND id=%s",
+        (tenant.business_id, created["order_id"]),
+    )
+    _import(service, owner, [("orders.xml", cancelled.encode())])
+    assert admin_connection.execute(
+        "SELECT status FROM orders WHERE business_id=%s AND id=%s",
+        (tenant.business_id, created["order_id"]),
+    ).fetchone() == ("CANCELLED",)
     product = admin_connection.execute(
         "SELECT name,active FROM products WHERE business_id=%s AND id=%s",
         (tenant.business_id, tenant.product_id),

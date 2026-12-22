@@ -2,7 +2,7 @@ import type { ApiClient } from "./client";
 import { ApiError } from "./client";
 import { uuidPattern } from "@/services/auth/configuration";
 
-export interface PrincipalDto { subject: string; kind: "USER"; role: "OWNER" | "OPERATOR" | "PLATFORM_ADMIN"; business_id: string; business_name: string | null; expires_at: string; }
+export interface PrincipalDto { subject: string; kind: "USER"; role: "OWNER" | "OPERATOR" | "PLATFORM_ADMIN"; business_id: string; business_name: string | null; display_name: string | null; expires_at: string; }
 export interface BusinessProfileDto { id: string; name: string; timezone: string; version: number; }
 export interface ProductDto { id: string; sku: string; name: string; unit_price: string; currency: string; active: boolean; version: number; }
 export interface ProductPageDto { items: ProductDto[]; next_name: string | null; next_id: string | null; }
@@ -28,17 +28,19 @@ export interface CustomerSummaryDto {
   created_at: string;
   updated_at: string;
 }
-/** One order line. `product_name` is filled by GET /orders/{id}; older responses leave it null. */
-export interface OrderItemDto { id: string; product_id: string; product_name: string | null; quantity: string; reserved_quantity: string; unit_price: string; version: number; }
-/** An order. `customer_name` is filled by GET /orders/{id}; older responses leave it null. */
-export interface OrderDto { id: string; customer_id: string; customer_name: string | null; status: "CREATED" | "CONFIRMED" | "NEEDS_ATTENTION"; currency: string; version: number; created_at: string; delivery_reference: string | null; items: OrderItemDto[]; }
+export const orderStatuses = ["CREATED", "CONFIRMED", "NEEDS_ATTENTION", "CANCELLED"] as const;
+export type OrderStatus = (typeof orderStatuses)[number];
+/** One order line. `available_quantity` is the free stock of the product now; null when stock is not recorded. */
+export interface OrderItemDto { id: string; product_id: string; product_name: string | null; quantity: string; reserved_quantity: string; unit_price: string; version: number; available_quantity: string | null; }
+/** An order. `channel_connected` says whether a message can reach the customer; null when the response does not say. */
+export interface OrderDto { id: string; customer_id: string; customer_name: string | null; status: OrderStatus; currency: string; version: number; created_at: string; delivery_reference: string | null; channel: "TELEGRAM" | "WHATSAPP" | "INSTAGRAM" | "WEB" | null; channel_connected: boolean | null; conversation_id: string | null; items: OrderItemDto[]; }
 export interface OrderSummaryDto {
   id: string;
   customer_id: string;
   customer_name: string | null;
   channel: "TELEGRAM" | "WHATSAPP" | "INSTAGRAM" | "WEB" | null;
   external_user_id: string | null;
-  status: "CREATED" | "CONFIRMED" | "NEEDS_ATTENTION";
+  status: OrderStatus;
   currency: string;
   total_amount: string;
   total_quantity: string;
@@ -50,10 +52,17 @@ export interface OrderSummaryDto {
   delivery_reference: string | null;
 }
 export interface OrderPageDto { items: OrderSummaryDto[]; products: ProductDto[]; }
+/** What waits for a person: escalated conversations and orders with status NEEDS_ATTENTION. */
+export interface AttentionDto { conversations: number; orders: number; total: number; }
+/** A product with its price and stock; the stock fields are null together when stock was never recorded. */
+export interface CatalogItemDto { id: string; name: string; unit_price: string; currency: string; active: boolean; available_quantity: string | null; reserved_quantity: string | null; observed_at: string | null; }
+/** `low` counts products with 1 to `low_stock_max` left, `out` those with none; both only products on sale. */
+export interface CatalogDto { items: CatalogItemDto[]; counts: { all: number; low: number; out: number }; low_stock_max: number; }
+export interface OpenedConversationDto { id: string; customer_id: string; created: boolean; }
 export interface ConversationSummaryDto { id: string; customer_id: string; customer_name: string | null; channel: "TELEGRAM" | "WHATSAPP" | "INSTAGRAM" | "WEB" | null; status: "OPEN" | "ESCALATED" | "CLOSED"; last_message: string | null; last_direction: "INBOUND" | "OUTBOUND" | null; last_at: string | null; run_status: "RUNNING" | "WAITING_HUMAN" | "SUCCEEDED" | "FAILED" | null; active_agent: "Consultant" | "Support" | "Analytics" | null; outcome: string | null; version: number; updated_at: string; }
 export interface ConversationMessageDto { id: string; direction: "INBOUND" | "OUTBOUND"; body: string; status: string; created_at: string; edited?: boolean; }
 export interface ConversationRunDto { id: string; status: "RUNNING" | "WAITING_HUMAN" | "SUCCEEDED" | "FAILED"; active_agent: "Consultant" | "Support" | "Analytics" | null; agents: readonly ("Consultant" | "Support" | "Analytics")[]; outcome: string | null; handoff_count: number; mode: "SINGLE" | "STATIC_MULTI" | "ADAPTIVE_MULTI"; routing_confidence: "HIGH" | "MEDIUM" | "LOW" | "UNKNOWN"; created_at: string; }
-export interface ConversationDetailDto { conversation: ConversationSummaryDto; messages: ConversationMessageDto[]; runs: ConversationRunDto[]; }
+export interface ConversationDetailDto { conversation: ConversationSummaryDto; messages: ConversationMessageDto[]; runs: ConversationRunDto[]; channel_connected: boolean | null; }
 /** GET /analytics/breakdown: confirmed orders in [start, end), their revenue and the best-selling models by revenue. */
 export interface ForecastPointDto { date: string; predicted: number; low: number; high: number; }
 export interface SalesForecastDto {
@@ -65,6 +74,7 @@ export interface SalesForecastDto {
   total: { predicted: number; low: number; high: number };
   model: { version: string; algorithm: string; trained_through: string; backtest_mase: number; baseline_mase: number };
 }
+/** Where an answer may send the owner; a record's own link also carries its ID. */
 export interface AnalystAnswerDto { answer: string; status: string; tools: string[]; data_through: string; latency_ms: number; }
 export interface SalesBreakdownDto { orders: number; value: string; average_check: string | null; top_models: { name: string; units: string; value: string }[]; }
 export interface SalesDto { series: { period: string; currency: string; value: string }[]; target_definition: "CONFIRMED_ORDER_UNITS" | "CONFIRMED_ORDER_VALUE"; included_statuses: ["CONFIRMED"]; event_timestamp: "orders.created_at"; cutoff: string; as_of: string; granularity: "DAY" | "WEEK" | "MONTH"; currency_scope: "PER_CURRENCY"; product_id: string | null; }
@@ -83,7 +93,10 @@ function literal<T extends string>(value: unknown, allowed: readonly T[]): T { r
 
 export function parsePrincipal(value: unknown): PrincipalDto {
   const v = object(value);
-  return { subject: uuid(v.subject), kind: literal(v.kind, ["USER"]), role: literal(v.role, ["OWNER", "OPERATOR", "PLATFORM_ADMIN"]), business_id: uuid(v.business_id), business_name: nullable(v.business_name), expires_at: date(v.expires_at) };
+  return { subject: uuid(v.subject), kind: literal(v.kind, ["USER"]), role: literal(v.role, ["OWNER", "OPERATOR", "PLATFORM_ADMIN"]), business_id: uuid(v.business_id), business_name: nullable(v.business_name), display_name: nullable(v.display_name), expires_at: date(v.expires_at) };
+}
+export function parseProfileName(value: unknown): string {
+  return string(object(value).display_name);
 }
 export function parseBusinessProfile(value: unknown): BusinessProfileDto {
   const v = object(value);
@@ -144,7 +157,7 @@ export function parseOrderSummary(value: unknown): OrderSummaryDto {
     customer_name: optional(v.customer_name, string),
     channel: optional(v.channel, (c) => literal(c, channels)),
     external_user_id: optional(v.external_user_id, string),
-    status: literal(v.status, ["CREATED", "CONFIRMED", "NEEDS_ATTENTION"]),
+    status: literal(v.status, orderStatuses),
     currency: currency(v.currency),
     total_amount: decimal(v.total_amount),
     total_quantity: decimal(v.total_quantity),
@@ -165,7 +178,30 @@ export function parseOrders(value: unknown): OrderPageDto {
 }
 export function parseOrder(value: unknown): OrderDto {
   const v = object(value);
-  return { id: uuid(v.id), customer_id: uuid(v.customer_id), customer_name: optional(v.customer_name, string), status: literal(v.status, ["CREATED", "CONFIRMED", "NEEDS_ATTENTION"]), currency: currency(v.currency), version: number(v.version), created_at: date(v.created_at), delivery_reference: nullable(v.delivery_reference), items: list(v.items, 1000).map(item => { const line = object(item); return { id: uuid(line.id), product_id: uuid(line.product_id), product_name: optional(line.product_name, string), quantity: decimal(line.quantity), reserved_quantity: decimal(line.reserved_quantity), unit_price: decimal(line.unit_price), version: number(line.version) }; }) };
+  return { id: uuid(v.id), customer_id: uuid(v.customer_id), customer_name: optional(v.customer_name, string), status: literal(v.status, orderStatuses), currency: currency(v.currency), version: number(v.version), created_at: date(v.created_at), delivery_reference: nullable(v.delivery_reference), channel: optional(v.channel, (c) => literal(c, channels)), channel_connected: optional(v.channel_connected, bool), conversation_id: optional(v.conversation_id, uuid), items: list(v.items, 1000).map(item => { const line = object(item); return { id: uuid(line.id), product_id: uuid(line.product_id), product_name: optional(line.product_name, string), quantity: decimal(line.quantity), reserved_quantity: decimal(line.reserved_quantity), unit_price: decimal(line.unit_price), version: number(line.version), available_quantity: optional(line.available_quantity, decimal) }; }) };
+}
+export function parseAttention(value: unknown): AttentionDto {
+  const v = object(value);
+  return { conversations: count(v.conversations), orders: count(v.orders), total: count(v.total) };
+}
+export function parseCatalog(value: unknown): CatalogDto {
+  const v = object(value);
+  const counts = object(v.counts);
+  return {
+    items: list(v.items, 100).map((item) => {
+      const row = object(item);
+      return {
+        id: uuid(row.id), name: string(row.name), unit_price: decimal(row.unit_price), currency: currency(row.currency), active: bool(row.active),
+        available_quantity: optional(row.available_quantity, decimal), reserved_quantity: optional(row.reserved_quantity, decimal), observed_at: optional(row.observed_at, date),
+      };
+    }),
+    counts: { all: count(counts.all), low: count(counts.low), out: count(counts.out) },
+    low_stock_max: count(v.low_stock_max),
+  };
+}
+export function parseOpenedConversation(value: unknown): OpenedConversationDto {
+  const v = object(value);
+  return { id: uuid(v.id), customer_id: uuid(v.customer_id), created: bool(v.created) };
 }
 function finite(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) ? value : invalid();
@@ -228,6 +264,7 @@ export function parseConversationDetail(value: unknown): ConversationDetailDto {
     conversation: parseConversationSummary(v.conversation),
     messages: list(v.messages, 200).map(parseConversationMessage),
     runs: list(v.runs, 50).map(item => { const r = object(item); return { id: uuid(r.id), status: literal(r.status, runStatuses), active_agent: optional(r.active_agent, (a) => literal(a, agents)), agents: Array.isArray(r.agents) ? r.agents.slice(0, 3).map((a) => literal(a, agents)) : [], outcome: nullable(r.outcome), handoff_count: count(r.handoff_count), mode: literal(r.mode, ["SINGLE", "STATIC_MULTI", "ADAPTIVE_MULTI"]), routing_confidence: literal(r.routing_confidence, ["HIGH", "MEDIUM", "LOW", "UNKNOWN"]), created_at: date(r.created_at) }; }),
+    channel_connected: optional(v.channel_connected, bool),
   };
 }
 
@@ -379,10 +416,20 @@ export function readApi(client: ApiClient) {
     customer: async (id: string) => parseCustomer(await client.request(`/customers/${encodeURIComponent(id)}`)),
     orders: async (query?: URLSearchParams) => parseOrders(await client.request(query && query.toString() ? `/orders?${query}` : "/orders")),
     order: async (id: string) => parseOrder(await client.request(`/orders/${encodeURIComponent(id)}`)),
+    attention: async () => parseAttention(await client.request("/attention")),
+    catalog: async (query: URLSearchParams) => parseCatalog(await client.request(`/catalog?${query}`)),
+    /** Both send the version on screen, so a decision never lands on an order someone else has changed. */
+    confirmOrder: async (id: string, version: number) =>
+      parseOrder(await client.request(`/orders/${encodeURIComponent(id)}/confirm`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ version }) })),
+    cancelOrder: async (id: string, version: number) =>
+      parseOrder(await client.request(`/orders/${encodeURIComponent(id)}/cancel`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ version }) })),
+    /** The customer's open conversation, or a new one; nothing is sent to the customer. */
+    openConversation: async (customerId: string) => parseOpenedConversation(await client.request(`/customers/${encodeURIComponent(customerId)}/conversation`, { method: "POST" })),
     createOrder: async (payload: { customer_id: string; items: { product_id: string; quantity: string }[]; reserve_inventory: boolean }) =>
       parseOrder(await client.request("/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) })),
     sales: async (query: URLSearchParams) => parseSales(await client.request(`/analytics/sales?${query}`)),
     salesBreakdown: async (query: URLSearchParams) => parseSalesBreakdown(await client.request(`/analytics/breakdown?${query}`)),
+    /** Slow on purpose: the backend may look several things up before it answers. */
     askAnalyst: async (question: string, fresh = false) =>
       parseAnalystAnswer(await client.request("/analytics/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question, fresh }), signal: AbortSignal.timeout(120_000) })),
     salesForecast: async (query: URLSearchParams) => parseSalesForecast(await client.request(`/analytics/forecast?${query}`, { signal: AbortSignal.timeout(30_000) })),
@@ -426,6 +473,8 @@ export function readApi(client: ApiClient) {
 /** The few staff writes the backend allows; each is version-checked there. */
 export function writeApi(client: ApiClient) {
   return {
+    /** Changes the signed-in person's own name; the backend takes the person from the token. */
+    renameProfile: async (name: string) => parseProfileName(await client.request("/me", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ display_name: name }) })),
     renameBusiness: async (name: string, version: number) => parseBusinessProfile(await client.request("/business", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, version }) })),
   };
 }

@@ -45,7 +45,7 @@ export async function finishOidcLogin(currentUrl: URL, transactionId: string | u
   if (me.business_id !== env.businessId) throw new Error("Unexpected resolved business scope.");
   const lifetime = Math.min(tokens.expires_in ?? 0, 600, Math.floor((Date.parse(me.expires_at) - Date.now()) / 1000));
   if (lifetime <= 0) throw new Error("Session expired.");
-  const identity = { subject: me.subject, displayName: typeof claims.name === "string" ? claims.name : "Authenticated staff", roles: [me.role], activeBusinessId: me.business_id, businessName: me.business_name, expiresAt: new Date(Date.now() + lifetime * 1000).toISOString() };
+  const identity = { subject: me.subject, displayName: me.display_name, roles: [me.role], activeBusinessId: me.business_id, businessName: me.business_name, expiresAt: new Date(Date.now() + lifetime * 1000).toISOString() };
   const sessionId = sessions.put({ accessToken: tokens.access_token, idToken: tokens.id_token, identity }, lifetime * 1000);
   return { sessionId, returnTo: transaction.returnTo, lifetime, env };
 }

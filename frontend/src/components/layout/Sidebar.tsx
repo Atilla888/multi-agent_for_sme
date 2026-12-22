@@ -1,54 +1,71 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { avatarHue } from "@/components/ui/Avatar";
+import { useState } from "react";
+import { BrandMark } from "@/components/ui/BrandMark";
 import { Icon } from "@/components/ui/Icon";
-import { staffNavigation } from "@/lib/navigation";
-import { NavigationSearch } from "./NavigationSearch";
-import { Preferences } from "./Preferences";
-import { SidebarSection } from "./SidebarSection";
-import { businessLabel, initials } from "./sessionDisplay";
+import { brand } from "@/lib/brand";
+import { sidebarGroups } from "@/lib/navigation";
 import type { AuthenticatedSession } from "@/types/auth";
+import { NavigationSearch } from "./NavigationSearch";
+import { savePreference } from "./Preferences";
+import { ProfileLink } from "./ProfileLink";
+import { SidebarLink } from "./SidebarLink";
+import { SidebarMore } from "./SidebarMore";
+import { sidebarCookie, sidebarCookieValue } from "./sidebarState";
 
-export function Sidebar({ session }: { readonly session?: AuthenticatedSession }) {
+/**
+ * Staff sidebar: the platform's name, search, daily screens, then setup screens, “More” and the
+ * signed-in person at the bottom. It can be folded to an icon rail; tablets always show the rail.
+ */
+export function Sidebar({ session, initialCollapsed = false }: { readonly session?: AuthenticatedSession; readonly initialCollapsed?: boolean }) {
   const t = useTranslations("shell");
   const pathname = usePathname();
-  const business = businessLabel(session, t("account.noActiveBusiness"));
-  const roles = session ? session.roles.map((role) => t(`account.roles.${role}`)).join(" / ") : t("account.notSignedIn");
+  const [collapsed, setCollapsed] = useState(initialCollapsed);
+  const toggleLabel = t(collapsed ? "expandMenu" : "collapseMenu");
+
+  function toggle() {
+    savePreference(sidebarCookie, sidebarCookieValue(!collapsed));
+    setCollapsed(!collapsed);
+  }
 
   return (
-    <aside className="sidebar">
-      <div className="sidebar__brand">
-        <span className="workspace-mark" aria-hidden="true">{business.charAt(0).toUpperCase()}</span>
-        <strong className="sidebar__brand-text">{business}</strong>
-      </div>
+    <aside className={`sidebar ${collapsed ? "sidebar--collapsed" : ""}`.trim()}>
+      <div className="sidebar__inner">
+        <div className="sidebar__brand">
+          <Link className="sidebar__brand-link" href="/overview" title={brand.name}>
+            <BrandMark />
+            <strong className="sidebar__brand-text">{brand.name}</strong>
+          </Link>
+          <button className="sidebar__icon-button sidebar__toggle" type="button" aria-label={toggleLabel} aria-expanded={!collapsed} title={toggleLabel} onClick={toggle}>
+            <Icon name="panel" size={17} />
+          </button>
+        </div>
 
-      <NavigationSearch />
+        <NavigationSearch />
 
-      <nav aria-label={t("mainNav")}>
-        <ul className="nav-list">
-          {staffNavigation.map((area) => (
-            <SidebarSection area={area} pathname={pathname} key={area.key} />
+        <nav className="sidebar__nav" aria-label={t("mainNav")}>
+          {sidebarGroups().map((group) => (
+            <ul className="nav-list" key={group[0].href}>
+              {group.map((item) => <li key={item.href}><SidebarLink item={item} pathname={pathname} /></li>)}
+            </ul>
           ))}
-        </ul>
-      </nav>
+        </nav>
 
-      <Preferences className="preferences--sidebar" />
+        <SidebarMore />
 
-      <div className="account-boundary">
-        <span className={`avatar avatar--hue-${avatarHue(session?.displayName ?? "?")}`} aria-hidden="true">{session ? initials(session.displayName) : "?"}</span>
-        <span className="account-boundary__text">
-          <strong>{session?.displayName ?? t("account.notSignedIn")}</strong>
-          <span>{roles}</span>
-        </span>
-        {session ? (
-          <form action="/api/auth/logout" method="post">
-            <button className="sidebar__signout" type="submit" aria-label={t("account.signOut")} title={t("account.signOut")}>
-              <Icon name="logout" size={15} />
-            </button>
-          </form>
-        ) : null}
+        <div className="sidebar__profile">
+          <ProfileLink session={session} />
+          {session ? (
+            <form action="/api/auth/logout" method="post">
+              <button className="sidebar__icon-button" type="submit" aria-label={t("account.signOut")} title={t("account.signOut")}>
+                <Icon name="logout" size={16} />
+              </button>
+            </form>
+          ) : null}
+        </div>
       </div>
     </aside>
   );

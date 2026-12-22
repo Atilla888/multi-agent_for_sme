@@ -22,7 +22,7 @@ export function matchNavigation(
   );
 }
 
-/** Header search: type a screen name and press Enter to jump there. Record search lives on each screen. */
+/** Sidebar search: type a screen name and press Enter to jump there. Record search lives on each screen. */
 export function NavigationSearch() {
   const t = useTranslations("shell");
   const router = useRouter();
@@ -42,6 +42,7 @@ export function NavigationSearch() {
   }
 
   return (
+    <div className="sidebar__search">
     <form className="header-search" role="search" onSubmit={submit}>
       <label className="sr-only" htmlFor={`${id}-input`}>{t("search.label")}</label>
       <Icon name="search" size={16} />
@@ -57,7 +58,8 @@ export function NavigationSearch() {
       <datalist id={`${id}-screens`}>
         {flatNavigation().map((item) => <option key={item.href} value={labelOf(item)} />)}
       </datalist>
-      {notFound ? <span className="sr-only" id={`${id}-status`} role="status">{t("search.noMatch", { query })}</span> : null}
     </form>
+    {notFound ? <p className="sidebar__search-status" id={`${id}-status`} role="status">{t("search.noMatch", { query })}</p> : null}
+    </div>
   );
 }

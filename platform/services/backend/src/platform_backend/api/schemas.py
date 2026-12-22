@@ -23,7 +23,17 @@ class PrincipalDto(ReadDto):
     role: Literal["OWNER", "OPERATOR", "PLATFORM_ADMIN"]
     business_id: UUID
     business_name: str | None
+    # The name this person chose for their own profile; null until they set one.
+    display_name: str | None
     expires_at: datetime
+
+
+class ProfileNameDto(ReadDto):
+    display_name: str
+
+
+class ProfileRenameDto(ReadDto):
+    display_name: str
 
 
 class BusinessProfileDto(ReadDto):
@@ -75,6 +85,8 @@ class OrderItemDto(ReadDto):
     reserved_quantity: str
     unit_price: str
     version: int
+    # Free stock now, next to what is already reserved; None when stock is not recorded.
+    available_quantity: str | None = None
 
 
 class OrderDto(ReadDto):
@@ -87,6 +99,15 @@ class OrderDto(ReadDto):
     created_at: datetime
     delivery_reference: str | None
     items: list[OrderItemDto]
+    # How to reach the customer: their messenger, whether the shop can send there now, and
+    # the open conversation if there is one.
+    channel: ChannelName | None = None
+    channel_connected: bool = False
+    conversation_id: UUID | None = None
+
+
+class OrderVersionRequest(ReadDto):
+    version: int = Field(ge=1)
 
 
 class OrderSummaryDto(ReadDto):
@@ -110,6 +131,35 @@ class OrderSummaryDto(ReadDto):
 class OrderPageDto(ReadDto):
     items: list[OrderSummaryDto]
     products: list[ProductDto] = []
+
+
+class AttentionDto(ReadDto):
+    conversations: int
+    orders: int
+    total: int
+
+
+class CatalogItemDto(ReadDto):
+    id: UUID
+    name: str
+    unit_price: str
+    currency: str
+    active: bool
+    available_quantity: str | None
+    reserved_quantity: str | None
+    observed_at: datetime | None
+
+
+class CatalogCountsDto(ReadDto):
+    all: int
+    low: int
+    out: int
+
+
+class CatalogPageDto(ReadDto):
+    items: list[CatalogItemDto]
+    counts: CatalogCountsDto
+    low_stock_max: int
 
 
 class SalesPointDto(ReadDto):
@@ -173,6 +223,14 @@ class CustomerPageDto(ReadDto):
     items: list[CustomerSummaryDto]
 
 
+class ConversationOpenedDto(ReadDto):
+    id: UUID
+    customer_id: UUID
+    channel: ChannelName | None
+    status: Literal["OPEN", "ESCALATED", "CLOSED"]
+    created: bool
+
+
 class ConversationReplyRequest(ReadDto):
     body: str = Field(min_length=1, max_length=2000)
 
@@ -227,3 +285,5 @@ class ConversationDetailDto(ReadDto):
     conversation: ConversationSummaryDto
     messages: list[ConversationMessageDto]
     runs: list[ConversationRunDto]
+    # False when the shop cannot send to this messenger now: a reply is saved, not delivered.
+    channel_connected: bool = False

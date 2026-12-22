@@ -15,7 +15,7 @@ export function preferenceCookie(name: string, value: string): string {
   return `${name}=${encodeURIComponent(value)}; Path=/; Max-Age=31536000; SameSite=Lax`;
 }
 
-function savePreference(name: string, value: string): void {
+export function savePreference(name: string, value: string): void {
   document.cookie = preferenceCookie(name, value);
 }
 

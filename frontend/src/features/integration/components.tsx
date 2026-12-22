@@ -5,13 +5,11 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import type { AppLocale } from "@/i18n/locales";
 import { formatCount, formatMoney } from "@/features/analytics/format";
 import {
-  Button,
   Card,
   CardContent,
   CardHeader,
   CardTitle,
   EmptyState,
-  Input,
   StateNotice,
   StatusBadge,
   StatusIcon,
@@ -25,30 +23,34 @@ import {
 } from "@/components/ui";
 import { BusinessFactList, EntityToolbar } from "@/features/business";
 import { ApiError } from "@/services/api/client";
+import { orderStatuses, type CatalogItemDto, type OrderItemDto, type OrderStatus } from "@/services/api/reads";
 import { statePresentation, type ProductState } from "@/types/states";
-import type {
-  CustomerRead,
-  CustomersRead,
-  InventoryRead,
-  OrderRead,
-  OrdersRead,
-  ProductsRead,
+import {
+  stockLevels,
+  type CatalogRead,
+  type CustomerRead,
+  type CustomersRead,
+  type OrderRead,
+  type OrdersRead,
 } from "./adapters";
 import { CreateOrderForm } from "./CreateOrderForm";
 import { conversationState } from "./conversationState";
 import { formatDay, formatDayTime, formatShortDayTime } from "./format";
+import { OrderActions } from "./OrderActions";
+import { awaitsDecision, lineStock } from "./orderStock";
+import "@/styles/orders.css";
 
 export { RealConversationsScreen } from "./RealConversationsScreen";
 
 /** Which live screen is shown; picks its translated title ("Analytics" is titled Reports). */
-export type ReadScreen = "Products" | "Inventory" | "Customer" | "Customers" | "Order" | "Orders" | "Analytics" | "Inbox" | "Documents";
+export type ReadScreen = "Products" | "Customer" | "Customers" | "Order" | "Orders" | "Analytics" | "Inbox" | "Documents";
 
 const channelLabels = { WHATSAPP: "WhatsApp", TELEGRAM: "Telegram", INSTAGRAM: "Instagram", WEB: "Web Chat" } as const;
-type OrderStatus = "CREATED" | "CONFIRMED" | "NEEDS_ATTENTION";
 const orderStateMap: Record<OrderStatus, ProductState> = {
   CONFIRMED: "confirmed",
   CREATED: "pending",
   NEEDS_ATTENTION: "waiting-human",
+  CANCELLED: "not-available",
 };
 
 /** The order's status as a coloured mark with the same word the status filter uses. */
@@ -93,45 +95,57 @@ function ReadErrorNotice({ title, error }: { readonly title: ReadScreen; readonl
   return <RealReadFrame title={title}><StateNotice state={state} title={heading} description={missing ? t("error.notFoundDescription") : t("error.retryDescription")} />{error.requestId ? <p className="muted-copy">{t("error.reference", { id: error.requestId })}</p> : null}</RealReadFrame>;
 }
 
-function Search({ action, query }: { readonly action: string; readonly query: string }) {
-  const t = useTranslations("integration");
-  return <form className="integration-read-search" action={action} method="get"><Input id="real-read-query" label={t("search.label")} name="q" defaultValue={query} required maxLength={120} placeholder={t("search.placeholder")} /><Button type="submit">{t("search.submit")}</Button></form>;
-}
-
-/** "20" in stock, or a muted "Out of stock" when nothing is left. */
-function StockCount({ value }: { readonly value: string }) {
+/** "20", "2" with "Running low", "Out of stock", or "Not recorded" when nobody has entered a stock. */
+function StockCell({ item, lowStockMax }: { readonly item: CatalogItemDto; readonly lowStockMax: number }) {
   const t = useTranslations("integration");
   const locale = useLocale() as AppLocale;
-  const amount = Number(value);
-  return amount > 0 ? <>{formatCount(locale, amount)}</> : <span className="muted-copy">{t("inventory.outOfStock")}</span>;
+  if (item.available_quantity === null) return <span className="muted-copy">{t("catalog.notRecorded")}</span>;
+  const amount = Number(item.available_quantity);
+  if (amount <= 0) return <span className="stock-out">{t("catalog.outOfStock")}</span>;
+  return <><span>{formatCount(locale, amount)}</span>{item.active && amount <= lowStockMax ? <span className="table-cell-note stock-low">{t("catalog.low")}</span> : null}</>;
 }
 
-export function RealProductsScreen({ model }: { readonly model: ProductsRead }) {
+/** Products and stock: what the shop sells, for how much, and how many are left. */
+export function RealCatalogScreen({ model }: { readonly model: CatalogRead }) {
   const t = useTranslations("integration");
-  const common = useTranslations("common");
   const locale = useLocale() as AppLocale;
-  const price = (value: string, currency: string) => formatMoney(locale, Number(value), currency);
-  const selected = model.selected;
-  const stock = model.stock ?? null;
-  const cursor = model.products.next_id && model.products.next_name ? new URLSearchParams({ q: model.query, after_id: model.products.next_id, after_name: model.products.next_name }) : null;
-  const stockFact = stock ? [{ label: t("columns.inStock"), value: Number(stock.available_quantity) > 0 ? t("products.pairs", { count: formatCount(locale, Number(stock.available_quantity)) }) : t("inventory.outOfStock") }] : [];
-  return <RealReadFrame title="Products"><Search action="/products" query={model.query} />
-    {selected ? <Card><CardHeader><CardTitle><span id="product">{selected.name}</span></CardTitle></CardHeader><CardContent><BusinessFactList facts={[{ label: t("columns.price"), value: price(selected.unit_price, selected.currency) }, ...stockFact]} /><div className="related-actions"><Link className="context-link" href={`/inventory?product=${selected.id}`}>{t("products.checkStock")}</Link>{model.query ? <Link className="context-link" href={`/products?${new URLSearchParams({ q: model.query })}`}>{t("products.close")}</Link> : null}</div></CardContent></Card> : null}
-    {!model.products.items.length ? (selected ? null : <StateNotice state="valid-empty" title={model.query ? t("products.noMatch") : t("products.start")} description={model.query ? t("products.noMatchDescription") : t("products.startDescription")} />) : <Table scrollLabel={t("titles.Products")} className="responsive-table"><TableCaption className="sr-only">{t("products.caption")}</TableCaption><TableHeader><TableRow><TableHead>{t("columns.product")}</TableHead><TableHead className="cell-number">{t("columns.price")}</TableHead><TableHead>{t("columns.status")}</TableHead><TableHead><span className="sr-only">{common("open")}</span></TableHead></TableRow></TableHeader><TableBody>{model.products.items.map(product => <TableRow key={product.id}><TableCell data-label={t("columns.product")}><strong>{product.name}</strong></TableCell><TableCell data-label={t("columns.price")} className="cell-number">{price(product.unit_price, product.currency)}</TableCell><TableCell data-label={t("columns.status")}>{product.active ? t("products.active") : t("products.inactive")}</TableCell><TableCell data-label=""><Link className="context-link" href={`/products?${new URLSearchParams({ q: model.query, product: product.id })}#product`}>{common("view")}</Link></TableCell></TableRow>)}</TableBody></Table>}
-    {cursor ? <Link className="context-link" href={`/products?${cursor}`}>{common("pagination.next")}</Link> : null}
-  </RealReadFrame>;
-}
-
-export function RealInventoryScreen({ model }: { readonly model: InventoryRead }) {
-  const t = useTranslations("integration");
-  const common = useTranslations("common");
-  const locale = useLocale() as AppLocale;
-  const count = (value: string) => formatCount(locale, Number(value));
-  const next = model.next ? new URLSearchParams({ q: model.query, after_id: model.next.id, after_name: model.next.name }) : null;
-  return <RealReadFrame title="Inventory"><Search action="/inventory" query={model.query} />
-    {!model.items.length ? <StateNotice state="valid-empty" title={model.query ? t("products.noMatch") : t("inventory.start")} description={model.query ? t("products.noMatchDescription") : t("inventory.startDescription")} /> : <><Table scrollLabel={t("titles.Inventory")} className="responsive-table"><TableCaption className="sr-only">{t("inventory.caption")}</TableCaption><TableHeader><TableRow><TableHead>{t("columns.product")}</TableHead><TableHead>{t("columns.inStock")}</TableHead><TableHead className="cell-number">{t("columns.reserved")}</TableHead><TableHead>{t("inventory.lastRecorded")}</TableHead><TableHead><span className="sr-only">{common("open")}</span></TableHead></TableRow></TableHeader><TableBody>{model.items.map(item => <TableRow key={item.id}><TableCell data-label={t("columns.product")}><strong>{model.products.find(product => product.id === item.product_id)?.name}</strong></TableCell><TableCell data-label={t("columns.inStock")} className="quantity-cell"><StockCount value={item.available_quantity} /></TableCell><TableCell data-label={t("columns.reserved")} className="cell-number">{count(item.reserved_quantity)}</TableCell><TableCell data-label={t("inventory.lastRecorded")}>{formatDayTime(locale, item.observed_at)}</TableCell><TableCell data-label=""><Link className="context-link" href={`/products?product=${item.product_id}#product`}>{t("inventory.openProduct")}</Link></TableCell></TableRow>)}</TableBody></Table>
-      {next ? <Link className="context-link" href={`/inventory?${next}`}>{t("inventory.more")}</Link> : null}
-      <p className="rule-note">{t("inventory.rule")}</p></>}
+  const narrowed = Boolean(model.query || model.product || model.status !== "all");
+  return <RealReadFrame title="Products">
+    <section className="card list-card" aria-label={t("catalog.listLabel")}>
+      {model.product ? <p className="catalog-single"><Link className="context-link" href="/products">{t("catalog.showAll")}</Link></p> : <EntityToolbar
+        action="/products"
+        query={model.query}
+        searchLabel={t("catalog.searchLabel")}
+        searchPlaceholder={t("catalog.searchPlaceholder")}
+        status={model.status}
+        statusLabel={t("catalog.filterLabel")}
+        options={stockLevels.map((level) => ({ value: level, label: t(`catalog.filters.${level}`) }))}
+        counts={model.counts}
+      />}
+      {model.items.length ? <Table scrollLabel={t("catalog.listLabel")} className="responsive-table">
+        <TableCaption className="sr-only">{t("catalog.caption")}</TableCaption>
+        <TableHeader><TableRow>
+          <TableHead>{t("columns.product")}</TableHead>
+          <TableHead className="cell-number">{t("columns.price")}</TableHead>
+          <TableHead className="cell-number">{t("columns.inStock")}</TableHead>
+          <TableHead className="cell-number">{t("columns.reserved")}</TableHead>
+          <TableHead>{t("catalog.updated")}</TableHead>
+        </TableRow></TableHeader>
+        <TableBody>{model.items.map((item) => <TableRow key={item.id}>
+          <TableCell data-label={t("columns.product")}><strong>{item.name}</strong>{item.active ? null : <span className="table-cell-note">{t("catalog.inactive")}</span>}</TableCell>
+          <TableCell data-label={t("columns.price")} className="cell-number">{formatMoney(locale, Number(item.unit_price), item.currency)}</TableCell>
+          <TableCell data-label={t("columns.inStock")} className="cell-number quantity-cell"><StockCell item={item} lowStockMax={model.lowStockMax} /></TableCell>
+          <TableCell data-label={t("columns.reserved")} className="cell-number">{item.reserved_quantity === null ? "—" : formatCount(locale, Number(item.reserved_quantity))}</TableCell>
+          <TableCell data-label={t("catalog.updated")}>{item.observed_at ? formatDayTime(locale, item.observed_at) : "—"}</TableCell>
+        </TableRow>)}</TableBody>
+      </Table> : <EmptyState
+        title={narrowed ? t("catalog.noMatch") : t("catalog.empty")}
+        description={narrowed ? t("catalog.noMatchDescription") : t("catalog.emptyDescription")}
+        action={narrowed ? undefined : <Link className="button button--primary" href="/documents">{t("catalog.upload")}</Link>}
+      />}
+      <PageLinks action="/products" params={{ q: model.query, status: model.status === "all" ? "" : model.status }} page={model.page} hasMore={model.hasMore} />
+    </section>
+    {model.items.length ? <p className="rule-note">{t("catalog.rule", { max: String(model.lowStockMax) })}</p> : null}
   </RealReadFrame>;
 }
 
@@ -292,12 +306,7 @@ export function RealCustomerScreen({ model }: { readonly model: CustomerRead }) 
 export function RealOrdersScreen({ model }: { readonly model: OrdersRead }) {
   const t = useTranslations("integration");
   const locale = useLocale() as AppLocale;
-  const orderFilterOptions = [
-    { value: "all", label: t("orders.filters.all") },
-    { value: "CONFIRMED", label: t("orders.filters.CONFIRMED") },
-    { value: "CREATED", label: t("orders.filters.CREATED") },
-    { value: "NEEDS_ATTENTION", label: t("orders.filters.NEEDS_ATTENTION") },
-  ] as const;
+  const orderFilterOptions = (["all", "NEEDS_ATTENTION", ...orderStatuses.filter((status) => status !== "NEEDS_ATTENTION")] as const).map((value) => ({ value, label: t(`orders.filters.${value}`) }));
   return (
     <RealReadFrame title="Orders">
       <section className="card list-card" aria-label={t("orders.listLabel")}>
@@ -365,11 +374,28 @@ export function RealOrdersScreen({ model }: { readonly model: OrdersRead }) {
   );
 }
 
+/** One order line: product, quantity and price, and while the order waits, whether there is enough of it. */
+function OrderLine({ item, currency, waiting }: { readonly item: OrderItemDto; readonly currency: string; readonly waiting: boolean }) {
+  const t = useTranslations("integration");
+  const locale = useLocale() as AppLocale;
+  const count = (value: number) => formatCount(locale, value);
+  const stock = lineStock(item);
+  const enough = stock.kind === "enough" || stock.kind === "reserved";
+  return <li className="order-line">
+    <span className="order-line__product">
+      <Link className="row-link" href={`/products?product=${item.product_id}`}>{item.product_name ?? t("order.unknownProduct")}</Link>
+      <span>{t("order.quantity", { count: count(Number(item.quantity)) })} · {formatMoney(locale, Number(item.unit_price), currency)}</span>
+    </span>
+    {waiting ? <span className={enough ? "order-line__stock" : "order-line__stock order-line__stock--short"}>
+      <StatusIcon state={enough ? "confirmed" : stock.kind === "unknown" ? "outcome-unknown" : "known-failure"} />{t(`order.stock.${stock.kind}`, { count: count(stock.available), needed: count(stock.needed) })}
+    </span> : null}
+  </li>;
+}
+
 export function RealOrderScreen({ model }: { readonly model: OrderRead }) {
   const t = useTranslations("integration");
   const locale = useLocale() as AppLocale;
   const order = model.order;
-  const money = (value: number) => formatMoney(locale, value, order.currency);
   const total = order.items.reduce((sum, item) => sum + Number(item.quantity) * Number(item.unit_price), 0);
   const title = order.delivery_reference ? t("order.titleNumber", { number: order.delivery_reference }) : t("order.titleDate", { date: formatDay(locale, order.created_at) });
   return <RealReadFrame title="Order">
@@ -380,11 +406,12 @@ export function RealOrderScreen({ model }: { readonly model: OrderRead }) {
         <div><dt>{t("order.customer")}</dt><dd><Link className="row-link" href={`/customers/${order.customer_id}`}>{order.customer_name ?? t("openCustomer")}</Link></dd></div>
       </dl>
     </CardContent></Card>
+    <OrderActions order={order} />
     <Card><CardHeader><CardTitle>{t("order.items")}</CardTitle></CardHeader><CardContent>
-      <ul className="page-stack" aria-label={t("order.itemsCaption")}>
-        {order.items.map(item => <li key={item.id}><strong>{item.product_name ?? t("order.unknownProduct")}</strong> · {t("order.quantity", { count: formatCount(locale, Number(item.quantity)) })} · {money(Number(item.unit_price))}</li>)}
+      <ul className="order-lines" aria-label={t("order.itemsCaption")}>
+        {order.items.map((item) => <OrderLine key={item.id} item={item} currency={order.currency} waiting={awaitsDecision(order)} />)}
       </ul>
-      <BusinessFactList facts={[{ label: t("order.total"), value: money(total) }]} />
+      <BusinessFactList facts={[{ label: t("order.total"), value: formatMoney(locale, total, order.currency) }]} />
     </CardContent></Card>
     <div className="related-actions"><Link className="context-link" href="/orders">{t("order.back")}</Link></div>
   </RealReadFrame>;

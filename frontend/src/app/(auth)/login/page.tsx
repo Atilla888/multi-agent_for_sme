@@ -1,6 +1,8 @@
 import { getTranslations } from "next-intl/server";
 import { Preferences } from "@/components/layout/Preferences";
 import { StateNotice } from "@/components/ui";
+import { BrandMark } from "@/components/ui/BrandMark";
+import { brand } from "@/lib/brand";
 import { oidcEnvironment } from "@/services/auth/configuration";
 
 /** Sign in: one quiet column. Passwords never touch this app. */
@@ -12,7 +14,7 @@ export default async function LoginPage({ searchParams }: { readonly searchParam
   return <main className="signin">
     <Preferences className="preferences--corner" />
     <div className="signin__column">
-      <p className="signin__product"><span className="workspace-mark" aria-hidden="true">{t("productName").charAt(0)}</span>{t("productName")}</p>
+      <p className="signin__product"><BrandMark />{brand.name}</p>
       <div className="signin__heading">
         <h1 id="login-heading">{t("signIn")}</h1>
         <p className="muted-copy">{t("useCompanyAccount")}</p>

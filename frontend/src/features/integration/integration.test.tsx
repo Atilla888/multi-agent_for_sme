@@ -1,64 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {}, refresh() {} }) }));
+
 import { ApiError } from "@/services/api/client";
-import { parseCustomer, parseCustomers, parseInventory, parseOrder, parseOrders, parseProducts } from "@/services/api/reads";
+import { parseCustomer, parseCustomers, parseOrder, parseOrders } from "@/services/api/reads";
 import { withLocale } from "@/test/intl";
-import { loadCustomers, loadInventory, loadOrders, loadProducts, type RealReadApi } from "./adapters";
-import { ReadError, RealCustomerScreen, RealCustomersScreen, RealInventoryScreen, RealOrderScreen, RealOrdersScreen, RealProductsScreen } from "./components";
+import { loadCustomers, loadOrders, type RealReadApi } from "./adapters";
+import { ReadError, RealCustomerScreen, RealCustomersScreen, RealOrderScreen, RealOrdersScreen } from "./components";
 
 const id = "00000000-0000-4000-8000-000000000001";
-const products = parseProducts({ items: [{ id, sku: "LOCAL-1", name: "Long authorized product name for an integration engineering sample", unit_price: "12.3400", currency: "USD", active: true, version: 1 }], next_id: null, next_name: null });
-const inventory = parseInventory({ items: [{ id, product_id: id, available_quantity: "0.0000", reserved_quantity: "2.0000", version: 1, observed_at: "2026-10-14T12:00:00Z" }] });
-function apiMock() { return { products: vi.fn().mockResolvedValue(products), product: vi.fn().mockResolvedValue(products.items[0]), inventory: vi.fn().mockResolvedValue(inventory) } as unknown as RealReadApi; }
 
 describe("live reads", () => {
-  it("does not fabricate an unrestricted catalog list when the query is absent", async () => {
-    const api = apiMock();
-    const model = await loadProducts(api, {});
-    expect(model.mode).toBe("REAL");
-    expect(model.products.items).toEqual([]);
-    expect(api.products).not.toHaveBeenCalled();
-  });
-  it("shows live product results without a data-source tag", async () => {
-    const model = await loadProducts(apiMock(), { q: "authorized", product: id });
-    const markup = renderToStaticMarkup(<RealProductsScreen model={model} />);
-    expect(markup).not.toContain("Live data");
-    expect(markup).toContain("Out of stock");
-    // The opened product's card comes before the result table, with an anchor to jump to.
-    expect(markup.indexOf('id="product"')).toBeLessThan(markup.indexOf("<table"));
-    expect(markup).toContain("#product");
-    expect(markup).toMatch(/12\s\$/);
-    for (const technical of ["SKU", "LOCAL-1", "Version 1", "Catalog version", "12.3400"]) expect(markup).not.toContain(technical);
-    expect(markup).not.toContain("Sample data");
-  });
-  it("marks zero stock in words and shows reserved units independently", async () => {
-    const model = await loadInventory(apiMock(), { product: id });
-    const markup = renderToStaticMarkup(<RealInventoryScreen model={model} />);
-    expect(markup).toContain("Out of stock"); expect(markup).toContain(">2<"); expect(markup).not.toContain(`>${id}<`);
-    expect(markup.split("Stock as of the last update").length).toBe(2);
-    expect(markup).not.toContain('>Pending<');
-  });
-  it("searches inventory across two catalog pages so every size is reached", async () => {
-    const api = apiMock();
-    const second = "00000000-0000-4000-8000-000000000002";
-    vi.mocked(api.products)
-      .mockResolvedValueOnce({ items: products.items, next_id: id, next_name: products.items[0].name })
-      .mockResolvedValueOnce({ items: [{ ...products.items[0], id: second }], next_id: null, next_name: null });
-    vi.mocked(api.inventory).mockResolvedValue([...inventory, { ...inventory[0], id: second, product_id: second }]);
-    const model = await loadInventory(api, { q: "air force" });
-    expect(api.products).toHaveBeenCalledTimes(2);
-    expect(vi.mocked(api.products).mock.calls[0][0].get("limit")).toBe("50");
-    expect(model.items).toHaveLength(2);
-    expect(model.next).toBeNull();
-  });
-  it("tells a search with no match apart from the start state", () => {
-    const markup = withLocale("ru", () => renderToStaticMarkup(<RealInventoryScreen model={{ mode: "REAL", query: "zzz", products: [], items: [] }} />));
-    expect(markup).toContain("Подходящих товаров нет"); expect(markup).not.toContain("когда вы выберете товар");
-  });
-  it("rejects incomplete inventory instead of inventing zero", async () => {
-    const api = apiMock(); vi.mocked(api.inventory).mockResolvedValue([]);
-    await expect(loadInventory(api, { product: id })).rejects.toBeInstanceOf(ApiError);
-  });
   it("preserves Next.js redirect errors and maps an unavailable backend distinctly", () => {
     expect(() => ReadError({ title: "Products", error: new Error("NEXT_REDIRECT") })).toThrow();
     const markup = renderToStaticMarkup(<ReadError title="Products" error={new ApiError("unavailable", 503, "request-1")} />);
@@ -69,32 +21,6 @@ describe("live reads", () => {
 
 describe("live reads in Russian and Kazakh", () => {
   const order = parseOrder({ id, customer_id: id, customer_name: "Дамир Ш.", status: "CONFIRMED", currency: "KZT", version: 2, created_at: "2025-12-30T17:54:00Z", delivery_reference: null, items: [{ id, product_id: id, product_name: "Nike Air Force 1 '07, белый, размер 42", quantity: "1.0000", reserved_quantity: "0.0000", unit_price: "67400.0000", version: 1 }] });
-
-  it("translates live products but keeps the record as it is", async () => {
-    const model = await loadProducts(apiMock(), { q: "authorized", product: id });
-    const ru = withLocale("ru", () => renderToStaticMarkup(<RealProductsScreen model={model} />));
-    const kk = withLocale("kk", () => renderToStaticMarkup(<RealProductsScreen model={model} />));
-    expect(ru).toContain("Товары"); expect(ru).toContain("Поиск по названию товара"); expect(ru).not.toContain("Версия каталога"); expect(ru).toContain("Проверить остаток"); expect(ru).toContain("В продаже");
-    expect(kk).toContain("Тауарлар"); expect(kk).toContain("Тауар атауы бойынша іздеу"); expect(kk).not.toContain("Каталог версиясы"); expect(kk).toContain("Қалдықты тексеру"); expect(kk).toContain("Сатылымда");
-    for (const markup of [ru, kk]) {
-      expect(markup).toMatch(/12\s\$/); expect(markup).not.toContain("LOCAL-1");
-      for (const english of ["Search by product name or SKU", "Catalog version", "Check stock", ">Product<", ">Price<", ">Active<", "Version 1", "Live data"]) expect(markup).not.toContain(english);
-    }
-  });
-
-  it("translates live inventory, its empty state and its rule", async () => {
-    const model = await loadInventory(apiMock(), { product: id });
-    const ru = withLocale("ru", () => renderToStaticMarkup(<RealInventoryScreen model={model} />));
-    const kk = withLocale("kk", () => renderToStaticMarkup(<RealInventoryScreen model={model} />));
-    const emptyRu = withLocale("ru", () => renderToStaticMarkup(<RealInventoryScreen model={{ mode: "REAL", query: "", products: [], items: [] }} />));
-    const emptyKk = withLocale("kk", () => renderToStaticMarkup(<RealInventoryScreen model={{ mode: "REAL", query: "", products: [], items: [] }} />));
-    expect(ru).toContain("Склад"); expect(ru).toContain("В наличии"); expect(ru).toContain("Отложено"); expect(ru).toContain("Нет в наличии"); expect(ru).toContain("Остатки на момент последнего обновления");
-    expect(kk).toContain("Қойма"); expect(kk).toContain("Қоймада бар"); expect(kk).toContain("Сақтауға қойылған"); expect(kk).toContain("Қоймада жоқ");
-    for (const markup of [emptyRu, emptyKk]) expect(markup).not.toMatch(/Остатки на момент|Соңғы жаңартудағы/);
-    expect(emptyRu).toContain("Найдите товар"); expect(emptyKk).toContain("Тауарды іздеңіз");
-    for (const markup of [ru, kk, emptyRu, emptyKk]) for (const english of ["In stock", "Reserved", "Last recorded", "Open product", "not a live-stock promise", "Search for a product"]) expect(markup).not.toContain(english);
-    expect(kk).toContain(">2<");
-  });
 
   it("shows the order in an owner's words: names, money, date and status, no codes", () => {
     const ru = withLocale("ru", () => renderToStaticMarkup(<RealOrderScreen model={{ mode: "REAL", order }} />));

@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { NextRequest } from "next/server";
 import LoginPage from "@/app/(auth)/login/page";
 import { GET as startLogin } from "@/app/api/auth/login/route";
+import { brand } from "@/lib/brand";
 
 const { beginLogin } = vi.hoisted(() => ({ beginLogin: vi.fn() }));
 vi.mock("@/services/auth/oidc", () => ({ beginOidcLogin: beginLogin }));
@@ -72,8 +73,8 @@ describe("sign-in page", () => {
     expect(markup).toContain('class="button button--primary"');
     expect(markup).not.toContain("signin__brand");
     expect(markup).not.toContain("✓");
-    expect(markup).toContain("Shop Assistant");
+    expect(markup).toContain(brand.name);
     expect(markup).not.toContain("Retail Ops");
-    expect(markup).toContain('class="workspace-mark"');
+    expect(markup).toContain('class="brand-mark"');
   });
 });

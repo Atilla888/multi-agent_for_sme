@@ -1,5 +1,13 @@
 import type { AuthenticatedSession } from "@/types/auth";
 
+/** Shown until the person sets their own name in Settings; the same word in every language. */
+export const defaultProfileName = "User";
+
+/** The signed-in person's name for the sidebar, the phone menu and avatars. */
+export function profileName(session: AuthenticatedSession): string {
+  return session.displayName ?? defaultProfileName;
+}
+
 /** The shop's name (or a short ID while the backend has no name), or the given fallback when there is no active business. */
 export function businessLabel(session: AuthenticatedSession | undefined, fallback: string): string {
   if (session?.businessName) return session.businessName;

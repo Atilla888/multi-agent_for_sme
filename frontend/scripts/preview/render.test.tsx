@@ -13,7 +13,7 @@ import type { ReactNode } from "react";
 const route = vi.hoisted(() => ({ current: "/overview" }));
 vi.mock("next/navigation", () => ({
   usePathname: () => route.current,
-  useRouter: () => ({ push() {}, replace() {}, prefetch() {} }),
+  useRouter: () => ({ push() {}, replace() {}, prefetch() {}, refresh() {} }),
   redirect: (to: string) => { throw new Error(`redirect:${to}`); },
 }));
 
@@ -24,15 +24,14 @@ import { EscalationsScreen, getEscalationsFixtureScreen } from "@/features/escal
 import { CustomersScreen, CustomerDetailScreen, getCustomerFixtureScreen, getCustomerDetailFixture } from "@/features/customers";
 import { OrdersScreen, OrderDetailScreen, getOrdersFixtureScreen, getOrderDetailFixture } from "@/features/orders";
 import { ProductsScreen, getProductsFixtureScreen } from "@/features/products";
-import { InventoryScreen, getInventoryFixtureScreen } from "@/features/inventory";
 import { DocumentsScreen, DocumentDetailScreen, getDocumentsFixtureScreen, getDocumentDetailFixture } from "@/features/documents";
 import { buildSalesDashboard, demoSalesDashboard, SalesDashboard } from "@/features/analytics";
 import { IntegrationsScreen, SettingsScreen, AuditScreen, AgentRunsScreen, getIntegrationsFixtureScreen, getSettingsFixtureScreen, getAuditFixtureScreen, getAgentRunsFixtureScreen } from "@/features/administration";
 import { CustomerWebChatScreen, getWebChatFixtureScreen } from "@/features/webchat";
 import LoginPage from "@/app/(auth)/login/page";
-import { RealCustomerScreen, RealInventoryScreen, RealOrderScreen, RealProductsScreen } from "@/features/integration/components";
+import { RealCatalogScreen, RealCustomerScreen, RealOrderScreen } from "@/features/integration/components";
 import { RealConversationsScreen } from "@/features/integration/RealConversationsScreen";
-import { liveBreakdown, liveConversations, liveSales, liveCustomer, liveInventory, liveOrder, liveProducts } from "./liveStubs";
+import { liveBreakdown, liveCatalog, liveConversations, liveCustomer, liveOrder, liveSales } from "./liveStubs";
 import type { AuthenticatedSession } from "@/types/auth";
 import { testLocale } from "@/test/intl";
 
@@ -47,7 +46,6 @@ const screens: Record<string, () => ReactNode> = {
   orders: () => <OrdersScreen model={getOrdersFixtureScreen({})} />,
   "orders/ORD-1044": () => <OrderDetailScreen model={getOrderDetailFixture("ORD-1044", {})} />,
   products: () => <ProductsScreen model={getProductsFixtureScreen({})} />,
-  inventory: () => <InventoryScreen model={getInventoryFixtureScreen({})} />,
   documents: () => <DocumentsScreen model={getDocumentsFixtureScreen({})} />,
   "documents/doc-shipping": () => <DocumentDetailScreen model={getDocumentDetailFixture("doc-shipping", {})} />,
   analytics: () => <SalesDashboard model={demoSalesDashboard("30d")} />,
@@ -57,8 +55,7 @@ const screens: Record<string, () => ReactNode> = {
   "agent-runs": () => <AgentRunsScreen model={getAgentRunsFixtureScreen({ state: "fixture" })} />,
   // Live-data screens (what the app shows by default), rendered from stub read models.
   "live/conversations": () => <RealConversationsScreen model={liveConversations} />,
-  "live/products": () => <RealProductsScreen model={liveProducts} />,
-  "live/inventory": () => <RealInventoryScreen model={liveInventory} />,
+  "live/products": () => <RealCatalogScreen model={liveCatalog} />,
   "live/customer": () => <RealCustomerScreen model={liveCustomer} />,
   "live/order": () => <RealOrderScreen model={liveOrder} />,
   "live/analytics": () => <SalesDashboard model={{ ...buildSalesDashboard(liveSales, "7d", "live"), breakdown: { current: liveBreakdown, previous: null } }} />,

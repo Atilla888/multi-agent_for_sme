@@ -11,7 +11,7 @@ export function localPreviewEnabled(): boolean {
 
 export const localPreviewIdentity: AuthenticatedSession = {
   subject: "00000000-0000-4000-8000-0000000000aa",
-  displayName: "Demo owner",
+  displayName: null,
   roles: ["OWNER"],
   activeBusinessId: null,
   businessName: "Demo shop",

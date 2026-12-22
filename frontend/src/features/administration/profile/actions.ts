@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { ApiError } from "@/services/api/client";
 import { authenticatedWriteApi } from "@/services/auth/server";
 import { localPreviewEnabled } from "@/services/auth/localPreview";
-import { profileOutcome, validBusinessName } from "./model";
+import { profileOutcome, validBusinessName, validProfileName, type ProfileMessage } from "./model";
 
 /** Saves the business name, then reloads the whole workspace so the sidebar shows it too. */
 export async function renameBusinessAction(formData: FormData): Promise<void> {
@@ -22,4 +22,20 @@ export async function renameBusinessAction(formData: FormData): Promise<void> {
   }
   revalidatePath("/", "layout");
   redirect(`/settings?profile=${outcome}`);
+}
+
+/** Saves the signed-in person's own name, then reloads the workspace so the sidebar shows it at once. */
+export async function renameProfileAction(formData: FormData): Promise<void> {
+  if (localPreviewEnabled()) redirect("/settings?me=preview");
+  const name = validProfileName(String(formData.get("name") ?? ""));
+  if (!name) redirect("/settings?me=invalid");
+  let outcome: ProfileMessage = "saved";
+  try {
+    await (await authenticatedWriteApi()).renameProfile(name);
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error; // Keeps Next.js redirect signals.
+    outcome = profileOutcome(error.status);
+  }
+  revalidatePath("/", "layout");
+  redirect(`/settings?me=${outcome}`);
 }

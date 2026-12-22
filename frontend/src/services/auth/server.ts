@@ -21,7 +21,7 @@ async function devServerSession() {
   return {
     accessToken: token,
     idToken: "",
-    identity: { subject: me.subject, displayName: me.business_name ?? "—", roles: [me.role], activeBusinessId: env.businessId, businessName: me.business_name, expiresAt: "2099-01-01T00:00:00.000Z" },
+    identity: { subject: me.subject, displayName: me.display_name, roles: [me.role], activeBusinessId: env.businessId, businessName: me.business_name, expiresAt: "2099-01-01T00:00:00.000Z" },
   };
 }
 
@@ -36,7 +36,7 @@ export const currentServerSession = cache(async () => {
     const api = readApi(createApiClient({ baseUrl: env.backendUrl, businessId: env.businessId, getAccessToken: async () => session.accessToken }));
     const me = await api.me();
     if (me.subject !== session.identity.subject || me.business_id !== env.businessId) { sessions.take(id); return null; }
-    return { ...session, identity: { ...session.identity, roles: [me.role], businessName: me.business_name } };
+    return { ...session, identity: { ...session.identity, roles: [me.role], displayName: me.display_name, businessName: me.business_name } };
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) { sessions.take(id); return null; }
     throw error;

@@ -41,8 +41,7 @@ export const staffNavigation: readonly NavArea[] = [
     href: "/products",
     icon: "package",
     children: [
-      { key: "products", label: "Products", href: "/products", icon: "tag" },
-      { key: "inventory", label: "Stock", href: "/inventory", icon: "box" },
+      { key: "products", label: "Products and stock", href: "/products", icon: "tag" },
       { key: "orders", label: "Orders", href: "/orders", icon: "package" },
       { key: "customers", label: "Customers", href: "/customers", icon: "users" },
     ],
@@ -76,6 +75,15 @@ export function flatNavigation(): readonly NavItem[] {
     // A group whose own link is one of its children (Business → Customers) is listed by its children only.
     return children.some((item) => item.href === area.href) ? children : [area, ...children];
   });
+}
+
+/** Setup screens, listed apart at the bottom of the sidebar. */
+const setupKeys: readonly NavKey[] = ["documents", "channels", "settings"];
+
+/** The sidebar's two groups: screens for daily work, then setup. Every screen is in exactly one. */
+export function sidebarGroups(): readonly (readonly NavItem[])[] {
+  const items = flatNavigation();
+  return [items.filter((item) => !setupKeys.includes(item.key)), items.filter((item) => setupKeys.includes(item.key))];
 }
 
 export const customerRoute = { label: "Customer Web Chat", href: "/chat" } as const;

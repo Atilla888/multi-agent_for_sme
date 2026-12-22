@@ -7,11 +7,14 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { initials } from "@/components/layout/sessionDisplay";
 import { Avatar, Button, ChannelBadge, ChannelIcon, EmptyState, StateNotice, StatusBadge, Textarea, channelNames } from "@/components/ui";
 import { avatarHue } from "@/components/ui/Avatar";
-import { intlLocale } from "@/i18n/locales";
+import { intlLocale, type AppLocale } from "@/i18n/locales";
 import type { ConversationMessageDto, ConversationRunDto, ConversationSummaryDto } from "@/services/api/reads";
 import type { ProductState } from "@/types/states";
 import { channels, type ConversationsRead } from "./adapters";
+import { ChannelNotConnected } from "./ChannelNotConnected";
 import { conversationState } from "./conversationState";
+import { orderDraft } from "./orderDraft";
+import "@/styles/orders.css";
 
 export { conversationState };
 
@@ -119,11 +122,13 @@ function TimelineEntry({ message, customer, agent, edit }: { readonly message: C
 export function RealConversationsScreen({ model }: { readonly model: ConversationsRead }) {
   const t = useTranslations("integration");
   const states = useTranslations("states");
-  const locale = intlLocale(useLocale());
+  const language = useLocale() as AppLocale;
+  const locale = intlLocale(language);
+  const draft = model.draftOrder ? orderDraft(t, language, model.draftOrder) : "";
 
   const [prevModel, setPrevModel] = useState(model);
   const [liveModel, setLiveModel] = useState<ConversationsRead>(model);
-  const [replyBody, setReplyBody] = useState("");
+  const [replyBody, setReplyBody] = useState(draft);
   const [sending, setSending] = useState(false);
   const [liveLost, setLiveLost] = useState(false);
   const [sendNotice, setSendNotice] = useState<{ state: ProductState; title: string; description: string } | null>(null);
@@ -141,6 +146,8 @@ export function RealConversationsScreen({ model }: { readonly model: Conversatio
   if (prevModel !== model) {
     setPrevModel(model);
     setLiveModel(model);
+    // Text written for one customer must never stay in the field of another.
+    if (draft || prevModel.selected?.conversation.id !== model.selected?.conversation.id) setReplyBody(draft);
     setSendNotice(null);
     setEditingMessageId(null);
     setConfirmClear(false);
@@ -359,11 +366,13 @@ export function RealConversationsScreen({ model }: { readonly model: Conversatio
               : <EmptyState title={t("inbox.emptyThread")} description={t("inbox.emptyThreadDescription")} />}
           </div>
           {sendNotice ? <StateNotice state={sendNotice.state} title={sendNotice.title} description={sendNotice.description} /> : null}
+          {selected.channel_connected === false && selected.conversation.channel ? <div className="conversation-warning"><ChannelNotConnected channel={selected.conversation.channel} /></div> : null}
           <form className="conversation-composer" aria-label={t("inbox.composer.label")} onSubmit={handleSend}>
-            <Textarea id="conversation-message" label={t("inbox.composer.label")} value={replyBody} onChange={(event) => setReplyBody(event.target.value)} placeholder={t("inbox.composer.placeholder")} rows={2} maxLength={2000} disabled={sending} />
+            <Textarea id="conversation-message" label={t("inbox.composer.label")} value={replyBody} onChange={(event) => setReplyBody(event.target.value)} placeholder={t("inbox.composer.placeholder")} rows={draft ? 4 : 2} maxLength={2000} disabled={sending} />
             <Button type="submit" loading={sending} loadingLabel={t("inbox.composer.sending")} disabled={sending || !replyBody.trim()}>{t("inbox.composer.send")}</Button>
             <p className="muted-copy">
-              {t("inbox.composer.sentVia", { channel: selected.conversation.channel ? channelNames[selected.conversation.channel] : t("inbox.connectedChannel") })}
+              {draft && replyBody === draft ? <>{t("inbox.composer.draftNote")} </> : null}
+              {selected.channel_connected === false ? null : t("inbox.composer.sentVia", { channel: selected.conversation.channel ? channelNames[selected.conversation.channel] : t("inbox.connectedChannel") })}
               {liveLost ? <> {t("inbox.composer.liveReconnecting")}</> : null}
             </p>
           </form>

@@ -62,6 +62,14 @@ def require_customer_access(
     raise DomainFailure(ErrorCode.NOT_ACCESSIBLE, "Resource is not accessible")
 
 
+def operator_scope(principal: PrincipalContext) -> UUID | None:
+    """Whose assignments limit this member's lists: None for the owner, who sees everything.
+
+    Only narrows a query; require_customer_access still decides about each record.
+    """
+    return None if principal.staff_role is StaffRole.OWNER else principal.subject_id
+
+
 def require_owner(principal: PrincipalContext, reader: PolicyReader) -> None:
     if (
         principal.business_id != reader.business_id

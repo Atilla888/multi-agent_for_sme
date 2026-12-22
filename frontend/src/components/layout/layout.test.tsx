@@ -8,34 +8,69 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push() {}, replace() {}, prefetch() {} }),
 }));
 
+import { brand } from "@/lib/brand";
+import { attentionTotal, badgeText, StaticAttention } from "./Attention";
 import { PageHeader } from "./PageHeader";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
 import { MobileTabBar } from "./MobileTabBar";
 import { Preferences } from "./Preferences";
+import { isSidebarCollapsed, sidebarCookieValue } from "./sidebarState";
 
 const session: AuthenticatedSession = { subject: "s-1", displayName: "Aruzhan Kassym", roles: ["OWNER"], activeBusinessId: "b-1", expiresAt: "", businessName: "North Shop" };
 
 describe("shell", () => {
-  it("shows the workspace mark and no counts or shortcut hints", () => {
+  it("goes from the platform's name through search and screens to the person and their shop", () => {
     const markup = renderToStaticMarkup(<Sidebar session={session} />);
-    expect(markup).toContain("North Shop");
-    expect(markup).toMatch(/class="workspace-mark"[^>]*>N</);
-    expect(markup).not.toContain("⌘K");
-    expect(markup).not.toContain("nav-count");
+    const order = ['class="brand-mark"', `>${brand.name}</strong>`, 'placeholder="Search"', ">Inbox<", ">Settings<", ">More<", ">Aruzhan Kassym</strong>", ">North Shop</span>", 'aria-label="Sign out"'];
+    const positions = order.map((part) => markup.indexOf(part));
+    expect(positions.every((position) => position >= 0), String(positions)).toBe(true);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    expect(markup).toMatch(/class="avatar avatar--hue-[0-5]"[^>]*>AK</);
+    expect(markup).toContain('href="/settings#profile"');
   });
 
-  it("keeps the Go to search in the sidebar and the current user at the bottom", () => {
+  it("calls the person User until they set a name, in every language and on phones", () => {
+    const unnamed = { ...session, displayName: null };
+    for (const locale of ["en", "ru", "kk"] as const) {
+      expect(withLocale(locale, () => renderToStaticMarkup(<Sidebar session={unnamed} />))).toContain("<strong>User</strong>");
+    }
+    expect(renderToStaticMarkup(<TopBar session={unnamed} />)).toMatch(/topbar__avatar"[^>]*>US</);
+  });
+
+  it("marks only the current screen as active", () => {
     const markup = renderToStaticMarkup(<Sidebar session={session} />);
-    expect(markup).toContain('placeholder="Find a screen…"');
-    expect(markup).toMatch(/class="avatar avatar--hue-[0-5]"[^>]*>AK</);
-    expect(markup.indexOf("Aruzhan Kassym")).toBeGreaterThan(markup.indexOf("Go to…"));
+    expect(markup.match(/nav-item--active/g)).toHaveLength(1);
+    expect(markup).toMatch(/nav-item--active"[^>]*href="\/orders"|href="\/orders"[^>]*aria-current="page"/);
+  });
+
+  it("counts what waits for a person, on that screen only", () => {
+    const at = (total: number) => renderToStaticMarkup(<StaticAttention total={total}><Sidebar session={session} /></StaticAttention>);
+    expect(at(0)).not.toContain("nav-count");
+    expect(at(758).match(/class="nav-count"/g)).toHaveLength(1);
+    expect(at(758)).toMatch(/href="\/escalations".*?99\+.*?Waiting for you: 758.*?<\/a>/);
+    expect([1, 99, 100].map(badgeText)).toEqual(["1", "99", "99+"]);
+  });
+
+  it("ignores an unusable count", () => {
+    expect(attentionTotal({ conversations: 0, orders: 758, total: 758 })).toBe(758);
+    for (const body of [null, {}, { total: "7" }, { total: -1 }, { code: "UNAUTHENTICATED" }]) expect(attentionTotal(body)).toBeNull();
+  });
+
+  it("opens folded when this device remembers it", () => {
+    expect(isSidebarCollapsed(sidebarCookieValue(true))).toBe(true);
+    expect(isSidebarCollapsed(sidebarCookieValue(false))).toBe(false);
+    expect(isSidebarCollapsed(undefined)).toBe(false);
+    const folded = renderToStaticMarkup(<Sidebar session={session} initialCollapsed />);
+    expect(folded).toContain('class="sidebar sidebar--collapsed"');
+    expect(folded).toContain('aria-label="Expand menu"');
+    expect(folded).toContain(">Orders</span>");
   });
 
   it("keeps the top bar to the trail and quick actions", () => {
     const markup = renderToStaticMarkup(<TopBar session={session} />);
     expect(markup).toContain("Orders");
-    expect(markup).not.toContain('placeholder="Find a screen…"');
+    expect(markup).not.toContain('placeholder="Search"');
   });
 
   it("puts title, data tag and actions on one header row and omits an absent description", () => {
@@ -49,7 +84,7 @@ describe("shell", () => {
   it("speaks Russian and Kazakh when chosen", () => {
     const russian = withLocale("ru", () => renderToStaticMarkup(<Sidebar session={session} />));
     expect(russian).toContain("Заказы");
-    expect(russian).toContain('placeholder="Найти раздел…"');
+    expect(russian).toContain('placeholder="Поиск"');
     expect(russian).toContain("Владелец");
     expect(russian).toContain('aria-label="Выйти"');
     expect(russian).not.toContain(">Orders<");

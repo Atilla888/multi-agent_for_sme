@@ -1,4 +1,4 @@
-import { salesRanges, type BucketSize, type DailySales, type SalesBucket, type SalesDashboardModel, type SalesHistory, type SalesRange, type SalesTotals } from "./types";
+import { salesRanges, type BucketSize, type DailySales, type SalesBucket, type SalesComparison, type SalesDashboardModel, type SalesHistory, type SalesRange, type SalesTotals } from "./types";
 
 const dayMs = 86_400_000;
 const isoDay = /^\d{4}-\d{2}-\d{2}$/;
@@ -68,6 +68,25 @@ function bucketsFor(byDay: ReadonlyMap<string, DailySales>, from: string, to: st
   return buckets;
 }
 
+/**
+ * The earlier bucket behind each bar. Short periods shift back by their own length, so the earlier buckets add
+ * up to `previous`. A year and "all time" compare each month with the same month a year earlier.
+ */
+function comparisonFor(byDay: ReadonlyMap<string, DailySales>, buckets: readonly SalesBucket[], range: SalesRange, first: string, last: string, previous: { readonly from: string } | null): SalesComparison | null {
+  if (range !== "all" && !previous) return null;
+  const yearly = range === "year" || range === "all";
+  const length = daysBetween(buckets[0]!.start, last);
+  const earlier = buckets.map((bucket): SalesBucket | null => {
+    const start = yearly ? addMonths(bucket.start, -12) : addDays(bucket.start, -length);
+    if (start < first) return null;
+    // Whole months stay whole (28 or 29 February); a month cut short by the last day is cut on the same date.
+    const end = !yearly ? addDays(bucket.end, -length) : bucket.end === last ? addMonths(bucket.end, -12) : bucketEnd(monthStart(start), "month");
+    const { revenue, units } = totalsFor(byDay, start, end);
+    return { start, end, revenue, units };
+  });
+  return earlier.some(Boolean) ? { kind: yearly ? "year" : "previous", buckets: earlier } : null;
+}
+
 const emptyTotals: SalesTotals = { revenue: 0, units: 0, averagePrice: null, revenuePerDay: 0, days: 0 };
 
 /** Everything the Reports screen draws, computed from daily sales. Days without sales count as zero. */
@@ -76,19 +95,22 @@ export function buildSalesDashboard(history: SalesHistory, range: SalesRange, so
   const base = { source, range, currency: history.currency, otherCurrencies: history.otherCurrencies, bucketSize: bucketSizeFor[range] } as const;
   const first = days[0]?.day;
   const last = days.at(-1)?.day;
-  if (!first || !last) return { ...base, firstDay: null, lastDay: null, from: null, to: null, totals: emptyTotals, previous: null, buckets: [], weekdays: [], bestDays: [], breakdown: null };
+  if (!first || !last) return { ...base, firstDay: null, lastDay: null, from: null, to: null, totals: emptyTotals, previous: null, buckets: [], comparison: null, weekdays: [], bestDays: [], breakdown: null };
 
   const byDay = new Map(days.map((day) => [day.day, day]));
   const period = periodFor(range, first, last);
   // Never compare with a period the records do not fully cover.
   const previous = period.previous && period.previous.from >= first ? { ...period.previous, totals: totalsFor(byDay, period.previous.from, period.previous.to) } : null;
 
-  const weekdayTotals = Array.from({ length: 7 }, () => ({ revenue: 0, count: 0 }));
+  const weekdayTotals = Array.from({ length: 7 }, () => ({ revenue: 0, units: 0, count: 0 }));
   for (let day = period.from; day <= period.to; day = addDays(day, 1)) {
     const slot = weekdayTotals[weekday(day)]!;
     slot.revenue += byDay.get(day)?.revenue ?? 0;
+    slot.units += byDay.get(day)?.units ?? 0;
     slot.count += 1;
   }
+
+  const buckets = bucketsFor(byDay, period.from, period.to, base.bucketSize);
 
   return {
     ...base,
@@ -98,8 +120,9 @@ export function buildSalesDashboard(history: SalesHistory, range: SalesRange, so
     to: period.to,
     totals: totalsFor(byDay, period.from, period.to),
     previous,
-    buckets: bucketsFor(byDay, period.from, period.to, base.bucketSize),
-    weekdays: weekdayTotals.map((slot, index) => ({ weekday: index, averageRevenue: slot.count ? slot.revenue / slot.count : 0 })),
+    buckets,
+    comparison: comparisonFor(byDay, buckets, range, first, last, previous),
+    weekdays: weekdayTotals.map((slot, index) => ({ weekday: index, averageRevenue: slot.count ? slot.revenue / slot.count : 0, averageUnits: slot.count ? slot.units / slot.count : 0 })),
     breakdown: null,
     bestDays: [...days.filter((day) => day.day >= period.from && day.day <= period.to && day.revenue > 0)].sort((a, b) => b.revenue - a.revenue || a.day.localeCompare(b.day)).slice(0, 5),
   };

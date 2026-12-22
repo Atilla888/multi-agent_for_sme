@@ -10,6 +10,7 @@ from platform_backend.domain.errors import DomainFailure, ErrorCode
 from platform_backend.domain.models import Customer, Inventory, Order, Product
 from platform_backend.repositories.postgres import PostgresDatabase
 from platform_backend.security.policy import (
+    operator_scope,
     require_business_access,
     require_customer_access,
     require_owner,
@@ -150,6 +151,13 @@ class QueryService:
                 raise DomainFailure(ErrorCode.NOT_ACCESSIBLE, "Resource is not accessible")
             require_customer_access(principal, repository, order.customer_id)
             return order
+
+    def attention(self, principal: PrincipalContext) -> dict[str, int]:
+        """How many conversations and orders wait for this member of staff."""
+        with self._database.transaction(principal.business_id) as repository:
+            require_business_access(principal, repository)
+            counts = repository.attention_counts(operator_scope(principal))
+        return {**counts, "total": counts["conversations"] + counts["orders"]}
 
     def report(
         self,

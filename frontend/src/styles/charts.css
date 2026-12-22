@@ -1,0 +1,112 @@
+/* ------------------------------------------------------------------------------------------
+   Interactive charts on Reports. Loaded by features/analytics after globals.css.
+   The three series colours pass the chart palette checks (lightness, chroma, colour-blind
+   separation, 3:1 contrast) on the card surface of each theme. The earlier period is neutral on
+   purpose: it is context, not a series of its own.
+   ------------------------------------------------------------------------------------------ */
+.sales-dashboard, .forecast-panel { --chart-actual: #34639b; --chart-forecast: #c2410c; --chart-earlier: var(--foreground-muted); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) :is(.sales-dashboard, .forecast-panel) { --chart-actual: #6c9edb; --chart-forecast: #d67341; }
+}
+:root[data-theme="dark"] :is(.sales-dashboard, .forecast-panel) { --chart-actual: #6c9edb; --chart-forecast: #d67341; }
+
+/* Controls */
+.chart-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.chart-switch { display: inline-flex; padding: 2px; background: var(--surface-muted); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.chart-switch__option { min-height: 26px; padding: 0 10px; color: var(--foreground-muted); background: transparent; border: 1px solid transparent; border-radius: var(--radius-sm); cursor: pointer; font-size: var(--type-small-size); font-weight: 500; white-space: nowrap; transition: color var(--motion-fast), background-color var(--motion-fast); }
+.chart-switch__option:hover { color: var(--foreground); }
+.chart-switch__option[aria-pressed="true"] { color: var(--foreground); background: var(--surface); border-color: var(--border-strong); box-shadow: var(--shadow-sm); }
+.chart-toggle { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 32px; padding: 0 var(--space-2); color: var(--foreground-muted); background: transparent; border: 0; border-radius: var(--radius-sm); cursor: pointer; font-size: var(--type-small-size); font-weight: 500; text-align: left; transition: color var(--motion-fast), background-color var(--motion-fast); }
+.chart-toggle:hover { color: var(--foreground); background: var(--surface-hover); }
+.chart-toggle[aria-pressed="true"] { color: var(--foreground); }
+.chart-toggle__box { position: relative; flex: 0 0 auto; width: 26px; height: 16px; background: var(--border-strong); border-radius: var(--radius-pill); transition: background-color var(--motion-fast); }
+.chart-toggle__box::after { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; background: var(--surface); border-radius: var(--radius-pill); content: ""; transition: transform var(--motion-fast); }
+.chart-toggle[aria-pressed="true"] .chart-toggle__box { background: var(--primary); }
+.chart-toggle[aria-pressed="true"] .chart-toggle__box::after { transform: translateX(10px); }
+
+/* Legend and the keys it shares with the tooltip */
+.chart-legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: 0; padding: 0; color: var(--foreground-muted); font-size: var(--type-caption-size); line-height: var(--type-caption-line); list-style: none; }
+.chart-legend li { display: inline-flex; align-items: center; gap: var(--space-2); }
+.chart-key { display: inline-block; flex: 0 0 auto; width: 14px; height: 0; }
+.chart-key--actual { border-top: 2px solid var(--chart-actual); }
+.chart-key--previous { border-top: 2px solid var(--chart-earlier); }
+.chart-key--predicted { border-top: 2px dashed var(--chart-forecast); }
+.chart-key--bar { width: 10px; height: 10px; background: var(--chart-actual); border-radius: 3px 3px 0 0; }
+.chart-key--earlier { height: 10px; background: color-mix(in srgb, var(--chart-earlier) 16%, transparent); border-top: 2px solid var(--chart-earlier); }
+.chart-key--average { width: 18px; border-top: 1.5px dashed var(--foreground-muted); }
+.chart-key--band { height: 10px; background: color-mix(in srgb, var(--chart-forecast) 20%, transparent); border-radius: 2px; }
+
+/* Plot */
+.chart-plot { position: relative; min-width: 0; cursor: crosshair; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
+.chart-plot:focus-visible, .chart-rows-box:focus-visible { outline-offset: 4px; }
+.chart-svg { display: block; width: 100%; height: 100%; overflow: visible; user-select: none; -webkit-user-select: none; }
+.chart-svg text { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
+.chart-grid { stroke: var(--border); stroke-width: 1; }
+.chart-baseline { stroke: var(--border-strong); stroke-width: 1; }
+.chart-tick { fill: var(--foreground-muted); font-size: 11px; }
+.chart-tick--active { fill: var(--foreground); font-weight: 600; }
+.chart-value { fill: var(--foreground); font-size: 12px; font-weight: 600; }
+.chart-band { fill: var(--surface-hover); }
+.chart-bar { fill: var(--chart-actual); transition: y var(--motion-base), height var(--motion-base), opacity var(--motion-fast); }
+.chart-svg--reading .chart-bar:not(.chart-bar--active) { opacity: 0.45; }
+.chart-earlier { fill: var(--chart-earlier); opacity: 0.16; transition: y var(--motion-base), height var(--motion-base); }
+.chart-earlier-cap { fill: var(--chart-earlier); stroke: var(--surface); stroke-width: 1; paint-order: stroke; transition: y var(--motion-base); }
+.chart-average { stroke: var(--foreground-muted); stroke-width: 1.5; stroke-dasharray: 6 4; pointer-events: none; }
+.chart-line { fill: none; stroke: var(--chart-actual); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.chart-line--predicted { stroke: var(--chart-forecast); stroke-dasharray: 5 5; }
+.chart-area { fill: var(--chart-actual); opacity: 0.1; }
+.chart-band-range { fill: var(--chart-forecast); opacity: 0.16; }
+.chart-crosshair { stroke: var(--foreground-muted); stroke-width: 1; }
+.chart-range { stroke: var(--chart-forecast); stroke-width: 6; stroke-linecap: round; opacity: 0.4; }
+.chart-dot { fill: var(--chart-actual); stroke: var(--surface); stroke-width: 2; }
+.chart-dot--predicted { fill: var(--chart-forecast); }
+
+/* Reading beside the mark */
+.chart-tip { position: absolute; z-index: 5; top: 0; left: 0; width: max-content; max-width: min(280px, 100%); display: grid; gap: 3px; padding: var(--space-2) var(--space-3); color: var(--foreground-muted); background: var(--surface-elevated); border: 1px solid var(--border-strong); border-radius: var(--radius-md); box-shadow: var(--shadow-floating); font-size: var(--type-small-size); line-height: var(--type-small-line); pointer-events: none; transition: transform var(--motion-fast); animation: chart-tip-in var(--motion-fast); }
+@keyframes chart-tip-in { from { opacity: 0; } }
+.chart-tip p { margin: 0; }
+.chart-tip__title { padding-bottom: 2px; color: var(--foreground-muted); }
+.chart-tip__row { display: flex; align-items: center; gap: var(--space-2); }
+.chart-tip strong { color: var(--foreground); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chart-tip__deltas { display: grid; gap: 2px; margin-top: 3px; padding-top: 5px; border-top: 1px solid var(--border); }
+.chart-tip__delta { display: flex; align-items: baseline; gap: var(--space-1); }
+.chart-tip__delta--up > :not(:last-child) { color: var(--status-success); }
+.chart-tip__delta--down > :not(:last-child) { color: var(--status-danger); }
+
+/* Horizontal bars: models and weekdays */
+.chart-rows-box { position: relative; min-width: 0; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
+/* Rows share the list's columns (subgrid), so every bar starts and ends on the same lines. */
+.chart-rows { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(80px, 2fr) minmax(104px, auto); column-gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.chart-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; margin-inline: calc(-1 * var(--space-2)); padding: 7px var(--space-2); border-radius: var(--radius-sm); font-size: var(--type-small-size); line-height: var(--type-small-line); transition: background-color var(--motion-fast); }
+.chart-rows--ranked { grid-template-columns: 24px minmax(140px, 1.1fr) minmax(80px, 2fr) auto; }
+.chart-row--active { background: var(--surface-hover); }
+.chart-row__rank { display: inline-grid; place-items: center; width: 24px; height: 24px; color: var(--foreground-muted); background: var(--surface-muted); border-radius: var(--radius-pill); font-size: var(--type-caption-size); font-variant-numeric: tabular-nums; }
+.chart-row__name { min-width: 0; display: flex; align-items: center; gap: var(--space-2); font-weight: 500; }
+.chart-row__name > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chart-row__name .sales-badge { flex: 0 0 auto; }
+.chart-row__track { display: block; height: 12px; background: color-mix(in srgb, var(--foreground) 5%, transparent); border-radius: 0 4px 4px 0; }
+.chart-row__bar { display: block; height: 100%; background: var(--chart-actual); border-radius: 0 4px 4px 0; transition: width var(--motion-base), opacity var(--motion-fast); }
+.chart-rows--reading .chart-row:not(.chart-row--active) .chart-row__bar { opacity: 0.45; }
+.chart-row__figures { display: grid; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chart-row__figures strong { font-weight: 600; }
+.chart-row__figures > span { color: var(--foreground-muted); font-size: var(--type-caption-size); }
+
+/* Forecast */
+.forecast-panel__result { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); transition: opacity var(--motion-fast); }
+.forecast-panel__result--refreshing { opacity: 0.5; }
+.forecast-panel__result > * { margin: 0; }
+
+@media (pointer: coarse) { .chart-switch__option { min-height: 36px; } .chart-toggle { min-height: 40px; } }
+@media (max-width: 560px) {
+  .chart-card .chart-controls { width: 100%; justify-content: space-between; }
+  .chart-toggle { padding-inline: 0; }
+  .chart-rows { grid-template-columns: minmax(0, 1fr) auto; }
+  .chart-row { row-gap: 6px; }
+  .chart-row__track { grid-column: 1 / -1; grid-row: 2; }
+  .chart-rows--ranked { grid-template-columns: 24px minmax(0, 1fr) auto; }
+  .chart-rows--ranked .chart-row__track { grid-column: 2 / -1; }
+  .chart-tip { max-width: min(240px, 100%); }
+  .forecast-panel__model { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .forecast-panel__model dd { margin-bottom: var(--space-2); overflow-wrap: anywhere; }
+}
+@media (forced-colors: active) { .chart-bar, .chart-row__bar { fill: CanvasText; background: CanvasText; forced-color-adjust: none; } .chart-earlier-cap { fill: GrayText; } }
